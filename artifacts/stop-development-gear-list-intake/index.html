@@ -1,0 +1,963 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Stop Development -- Gear List Intake</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: Main Light hub look. Black top bar with a red rule, warm neutral page, then one wide review grid as the working surface. */
+:root{
+  --bg:#F7F7F5; --surface:#FFFFFF; --sunk:#F1F0EC; --line:#E2E0DA; --line-strong:#C8C6BD;
+  --fg:#1B1B1A; --muted:#6E6D68; --accent:#E30613; --accent-hover:#c9050f; --accent-fg:#ffffff; --accent-soft:#FBE4E5;
+  --ok:#1F6B2A; --ok-soft:#DFF3E0; --warn:#8C5800; --warn-soft:#FCEFC8;
+  --bad:#9C1F1F; --bad-soft:#F8D7D7; --sub:#6b3fb5; --sub-soft:#ece3fa; --info:#1F5FA8; --info-soft:#DCE9F7;
+  --bar-bg:#000000; --bar-text:#FFFFFF; --bar-muted:#9a9a96; --bar-line:#3a3a38; --ml-red:#E30613;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 12px rgba(0,0,0,.06);
+  /* bar tokens stay black in both themes, as on the hubs */
+  --font-display:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131312; --surface:#1E1E1C; --sunk:#232321; --line:#353431; --line-strong:#4A4944;
+  --fg:#ECECE6; --muted:#9A9994; --accent:#f04347; --accent-hover:#E30613; --accent-fg:#ffffff; --accent-soft:#3a1c1d;
+  --ok:#86d192; --ok-soft:#1F3A26; --warn:#e3b74e; --warn-soft:#3a3010;
+  --bad:#f09a9a; --bad-soft:#3f1d1d; --sub:#c3a4ff; --sub-soft:#2c2146; --info:#8fb8ea; --info-soft:#1c2c40;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.5); color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#131312; --surface:#1E1E1C; --sunk:#232321; --line:#353431; --line-strong:#4A4944;
+  --fg:#ECECE6; --muted:#9A9994; --accent:#f04347; --accent-hover:#E30613; --accent-fg:#ffffff; --accent-soft:#3a1c1d;
+  --ok:#86d192; --ok-soft:#1F3A26; --warn:#e3b74e; --warn-soft:#3a3010;
+  --bad:#f09a9a; --bad-soft:#3f1d1d; --sub:#c3a4ff; --sub-soft:#2c2146; --info:#8fb8ea; --info-soft:#1c2c40;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.5); color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1320px;margin:0 auto;padding-block:14px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1,h2{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:14px;font-weight:800;line-height:1.1;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+h2{font-size:16px;font-weight:700}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r);padding:7px 12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn{font-size:12.5px;font-weight:600}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--ml-red);border-color:var(--ml-red);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
+.btn.small{padding:4px 8px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=text],input[type=number],input[type=search],textarea,select{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;min-width:0;width:100%}
+textarea{resize:vertical}
+
+.appbar{background:var(--bar-bg);color:var(--bar-text);border-bottom:3px solid var(--ml-red);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .logo{width:34px;height:34px;flex:none;display:inline-flex}
+.brand .logo svg{width:100%;height:100%;display:block}
+.badge-beta{background:#F59E0B;color:#000;font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;padding:2px 9px;border-radius:10px}
+.top-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top-actions select{width:auto;max-width:240px;background:#000;color:var(--bar-text);border-color:var(--bar-line);font-size:12px}
+.appbar .btn{background:none;border-color:var(--bar-line);color:var(--bar-text);font-size:11.5px}
+.appbar .btn:hover{border-color:var(--ml-red);color:var(--bar-text)}
+.appbar :focus-visible{outline-color:var(--ml-red)}
+.sub{color:var(--muted);font-size:13px;max-width:80ch}
+.catbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong);display:inline-block;margin-right:6px}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:var(--shadow)}
+.intake{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:14px}
+@media (max-width:720px){.intake{grid-template-columns:minmax(0,1fr)}}
+.drop{border:1.5px dashed var(--line-strong);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;justify-content:center;background:var(--bg)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.intake-main{display:flex;flex-direction:column;gap:8px;min-width:0}
+#srcText{min-height:120px;font-family:var(--font-mono);font-size:12.5px;white-space:pre;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.status{font-size:13px;color:var(--muted)} .status.err{color:var(--bad)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.banner{background:var(--warn-soft);color:var(--fg);border-radius:var(--r);padding:8px 12px;font-size:13px}
+.job{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.job label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gnotes{margin:0;padding-left:18px;color:var(--fg);font-size:13px;max-width:100ch}
+.gnotes li{margin:2px 0}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:13px}
+.chip{font-weight:600;font-size:12.5px}
+.chip:hover{border-color:var(--ml-red)}
+.chip[aria-pressed=true]{background:var(--ml-red);color:#fff;border-color:var(--ml-red)}
+.chip b{font-variant-numeric:tabular-nums;font-weight:600}
+
+.tablewrap{border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:var(--shadow)}
+/* wide screens: the page scrolls and the column headings stay pinned; narrow screens: the table scrolls inside its own box */
+@media (min-width:1040px){.tablewrap{overflow:visible} th{top:env(safe-area-inset-top,0px)} th:first-child{border-top-left-radius:var(--r)} th:last-child{border-top-right-radius:var(--r)}}
+@media (max-width:1039.98px){.tablewrap{overflow:auto;max-height:82vh}}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bar-bg)}
+table{border-collapse:collapse;width:100%;min-width:980px}
+th{position:sticky;top:0;z-index:3;background:var(--sunk);text-align:left;padding:7px 8px;box-shadow:0 1px 0 var(--line-strong)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;color:var(--muted);width:38px;text-align:right;padding-top:11px}
+td.src{width:26%;font-size:13px}
+td.src .sec{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+td.code{width:27%}
+td.qty{width:78px} td.qty input{text-align:right;font-variant-numeric:tabular-nums}
+td.st{width:112px;padding-top:9px} td.act{width:176px;padding-top:7px}
+.acts{display:flex;gap:2px;align-items:center;white-space:nowrap}
+.ib.wrong:hover{border-color:var(--bad);color:var(--bad)}
+tr.inc td{background:var(--bg);padding-block:3px;font-size:12.5px;color:var(--muted);border-bottom-style:dashed}
+tr.inc .c{font-family:var(--font-mono);font-weight:600;color:var(--fg)}
+tr.inc td.qty{text-align:right;padding-right:17px;font-variant-numeric:tabular-nums;color:var(--fg)}
+tr.blank td{background:var(--bg)}
+tr.blank td.num{color:var(--accent);font-weight:700}
+tr.sech td{background:var(--bar-bg);color:var(--bar-text);box-shadow:inset 4px 0 0 var(--ml-red);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;border-bottom:1px solid var(--line-strong);border-top:1px solid var(--line-strong)}
+tr.sech .muted{color:inherit;opacity:.7;font-weight:500;letter-spacing:.04em;margin-left:8px}
+.secsel{display:block;margin-top:5px;padding:2px 4px;font-size:12px;width:auto;color:var(--muted)}
+.pill.extra{background:var(--info-soft);color:var(--info)}
+.pill{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pill.inc{background:var(--sunk);color:var(--muted)}
+.codebtn{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:5px 8px;cursor:pointer}
+.codebtn:hover{border-color:var(--accent)}
+.codebtn .c{font-family:var(--font-mono);font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.codebtn .d{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+tr.k-unmatched .codebtn{border-color:var(--bad)} tr.k-review .codebtn{border-color:var(--warn)} tr.k-subrent .codebtn{border-color:var(--sub)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.matched{background:var(--ok-soft);color:var(--ok)} .pill.review{background:var(--warn-soft);color:var(--warn)}
+.pill.subrent{background:var(--sub-soft);color:var(--sub)} .pill.unmatched{background:var(--bad-soft);color:var(--bad)}
+.rev{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.ib{border:1px solid transparent;background:none;border-radius:4px;padding:3px 6px;cursor:pointer;color:var(--muted);font-size:13px;line-height:1.1}
+.ib:hover{border-color:var(--line-strong);color:var(--fg)}
+.ib.done{color:var(--ok)} .ib.todo{border-color:var(--warn);color:var(--warn);font-weight:700}
+td.notes textarea{font-size:13px;min-height:32px;field-sizing:content}
+.flag{font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+dialog{border:1px solid var(--line-strong);border-top:3px solid var(--ml-red);border-radius:8px;box-shadow:var(--shadow);background:var(--surface);color:var(--fg);padding:0;width:min(640px,calc(100vw - 32px));max-height:min(80vh,640px)}
+dialog::backdrop{background:rgba(10,15,25,.45)}
+.dlg{display:flex;flex-direction:column;gap:10px;padding:16px;max-height:inherit}
+.dlg .asked{background:var(--sunk);border-radius:var(--r);padding:8px 10px;font-size:13px;overflow-wrap:anywhere}
+.results{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:60px}
+.res{display:flex;gap:10px;align-items:baseline;text-align:left;border:1px solid transparent;background:none;border-radius:var(--r);padding:6px 8px;cursor:pointer;width:100%}
+.res:hover,.res.sel{background:var(--accent-soft);border-color:var(--accent)}
+.res .c{font-family:var(--font-mono);font-weight:600;font-size:13px;flex:0 0 auto;max-width:45%;overflow-wrap:anywhere}
+.res .d{flex:1;min-width:0;font-size:13px} .res .m{font-size:11.5px;color:var(--muted);flex:0 0 auto}
+.grp{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 8px 2px}
+.asrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.asrow .w,.asrow .t{overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--surface);color:var(--fg);border:1px solid var(--line-strong);border-left:4px solid var(--ml-red);box-shadow:var(--shadow);border-radius:8px;padding:9px 14px;font-size:13px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);z-index:20}
+#toast button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;font-weight:600}
+#csvout{font-family:var(--font-mono);font-size:12px;min-height:160px}
+</style>
+
+<header class="appbar">
+  <div class="brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <h1>Gear List Intake</h1>
+    <span class="badge-beta">Beta</span>
+  </div>
+  <div class="top-actions">
+    <select id="draftSel" aria-label="Saved lists"><option value="">Saved lists…</option></select>
+    <button class="btn" id="newBtn">New list</button>
+    <button class="btn" id="themeBtn" aria-label="Switch between light and dark"><span id="themeIcon">☀</span> <span id="themeLbl">Light</span></button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="sub">Turn a customer's gear list into Rental Advantage item codes. Review the matches, fix what's flagged, then export.</div>
+
+  <div class="catbar" id="catbar"><span><span class="dot"></span>Checking for the RA item catalog…</span></div>
+
+  <section class="panel" id="intakePanel">
+    <div class="intake">
+      <div class="drop" id="drop">
+        <span class="lbl">Customer's list</span>
+        <div>Drop a PDF, spreadsheet, image or text file here, or paste the list or email into the text box.</div>
+        <input type="file" id="fileIn" multiple accept=".pdf,.xlsx,.xls,.csv,.txt,.eml,.md,image/*" hidden>
+        <button class="btn" id="pickFile">Choose file</button>
+        <div class="status" id="fileStatus"></div>
+      </div>
+      <div class="intake-main">
+        <label class="lbl" for="srcText">List text</label>
+        <textarea id="srcText" spellcheck="false" placeholder="Paste a gear list or email here. Any layout works."></textarea>
+        <div class="row">
+          <button class="btn primary" id="readBtn">Read gear list</button>
+          <button class="btn" id="manualBtn" title="Start an empty list and type the lines in yourself">Enter a list by hand</button>
+          <span class="status" id="readStatus"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="review" style="display:flex;flex-direction:column;gap:12px">
+    <div class="banner" id="exBanner" hidden>Example list. It shows what a reviewed list looks like and isn't saved. Read a customer's list above to start your own.</div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="job">
+        <label><span class="lbl">List name</span><input type="text" id="j-name"></label>
+        <label><span class="lbl">Customer</span><input type="text" id="j-customer"></label>
+        <label><span class="lbl">Show</span><input type="text" id="j-show"></label>
+        <label><span class="lbl">Delivery</span><input type="text" id="j-delivery"></label>
+        <label><span class="lbl">Return</span><input type="text" id="j-ret"></label>
+      </div>
+      <div id="gnotesBox" hidden>
+        <div class="lbl" style="margin-bottom:4px">Customer's general notes</div>
+        <ul class="gnotes" id="gnotes"></ul>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <span class="status" id="saveStatus"></span>
+        <label class="row" style="gap:5px;font-size:13px"><input type="checkbox" id="incToggle" checked style="width:auto"> Included items</label>
+        <button class="btn small" id="rematchBtn" title="Match again every line you haven't reviewed">Re-match unreviewed</button>
+        <button class="btn small" id="addBtn">Add line</button>
+        <button class="btn small" id="delDraftBtn">Delete list</button>
+        <button class="btn" id="csvBtn">Export CSV</button>
+        <button class="btn primary" id="xlsxBtn">Export Excel</button>
+      </div>
+    </div>
+    <div class="status" id="exportStatus"></div>
+    <div id="csvFallback" hidden>
+      <div class="lbl" style="margin-bottom:4px">Export text (copy and save as .csv)</div>
+      <textarea id="csvout" readonly></textarea>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th class="lbl">#</th><th class="lbl">Customer asked for</th><th class="lbl">RA item</th><th class="lbl">Qty</th><th class="lbl">Notes</th><th class="lbl">Status</th><th class="lbl">Line</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<dialog id="picker">
+  <div class="dlg">
+    <div class="row" style="justify-content:space-between"><h2>Assign RA item</h2><button class="btn small" id="pkClose">Close</button></div>
+    <div class="asked" id="pkAsked"></div>
+    <input type="search" id="pkSearch" placeholder="Search by item code, description, make or part number" autocomplete="off">
+    <div class="results" id="pkResults"></div>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn small" id="pkBlank">No RA match (BLANKBLANK)</button>
+    </div>
+    <div id="pkRemBox" style="display:flex;flex-direction:column;gap:4px">
+      <label class="row" style="gap:6px"><input type="checkbox" id="pkRemember" checked style="width:auto"> <span id="pkRemLbl">Save as a team assignment, so this wording always matches the item you pick</span></label>
+      <input type="text" id="pkAs" aria-label="Wording to remember" placeholder="Wording to remember">
+    </div>
+  </div>
+</dialog>
+<dialog id="assignDlg">
+  <div class="dlg">
+    <div class="row" style="justify-content:space-between"><h2>Team assignments</h2><button class="btn small" id="asClose">Close</button></div>
+    <div class="muted">Each assignment ties a customer's wording to one RA item. Matching uses these first, for everyone on the team.</div>
+    <div class="row" style="flex-wrap:nowrap"><input type="text" id="asNew" placeholder="Customer wording, e.g. Breakout Edison" aria-label="Customer wording"><button class="btn primary" id="asAdd">Choose RA item</button></div>
+    <div class="status err" id="asMsg"></div>
+    <input type="search" id="asFilter" placeholder="Search assignments" aria-label="Search assignments">
+    <div class="results" id="asList"></div>
+  </div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RA_SERVER = "Rental Advantage DB", RA_TOOL = "mysql_query";
+const BLANK = "BLANKBLANK";
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9.'"/]+/g, " ").trim();
+const key = c => String(c || "").trim().toUpperCase();
+
+const S = { cap:{}, catalog:[], byCode:new Map(), catAt:0, catRent:"", catSale:"", aliases:new Map(), rejects:new Map(), inc:new Map(), incCount:0, showInc:true, drafts:[], draft:null, filter:"all", images:[], busy:false, uid:null, seq:1 };
+
+/* ---------- example (shown until a real list is read or opened) ---------- */
+const EX_ITEMS = {
+  ETCLUSTR3:["S4 LED Series 3 Lustr with XDLT Shutter Barrel, Black","ETC","LEDLIGHT"],
+  MACAURAXIP:["Martin Mac Aura XIP IP LED Wash","MARTIN","MOVLIGHT"],
+  GRANDMA3LIGHT:["grandMA3 light - 16,384 Parameter Console","MALIGHT","CONSOLES"],
+  DMX10:["Cable -- 5pin DMX -- 10'","TMB","CABLE"],
+  L62025:["Cable -- L6-20 12/3 -- 25'","TMB","CABLE"],
+  CHEESEBORORIGIDBLKALUM:["Rigid Cheeseboro Aluminum (Black)","TMB","RIGGINGHARDWARE"],
+  SANDBAG:["Sandbag 25 lb.","Main Light","GRIPGEAR"],
+  SUBRENTS30:["Arri S30","Main Light","SUBRENT"],
+  MLGAFFBLACK2:["Main Light Gaffers Tape Black 2\"x 55yd","Main Light","TAPE"],
+  ETAPEBLACK:["Electrical Tape Black","","TAPE"],
+  SHIPCHARGES:["Shipping Charges","","PRODUCTION"],
+  BLANKBLANK:["","Main Light","SALEITEMS"]
+};
+function exampleDraft(){
+  const r = (text, qty, code, ok, note, extra) => Object.assign({ id:"e"+(S.seq++), text, qty, code, ok, note:note||"", section:"", alts:[], split:false, sec:"rental" }, extra||{});
+  return { example:true, id:null, name:"Example: Spring Gala", job:{customer:"Example Productions", show:"Spring Gala", delivery:"May 14, 9:00 AM", ret:"May 17", venue:"", contact:""},
+    gnotes:["All fixtures to include clamps and black safety cable.","Present any substitutions at time of quote."], src:"",
+    rows:[
+      r("ETC S4 LED Series 3 Lustr - 26deg", 12, "ETCLUSTR3", true, "Lens tube is a separate RA item"),
+      r("Martin Mac Aura XB", 12, "MACAURAXIP", false, "Aura XB not in catalog. Customer accepts other compact RGBW wash.", {section:"Moving heads"}),
+      r("GrandMA3 Light", 1, "GRANDMA3LIGHT", true),
+      r("XLR5 10'", 60, "DMX10", true, "", {section:"Cable"}),
+      r("L6-20 25'", 20, "L62025", true),
+      r("Cheeseboro Aluminum Rigid", 20, "CHEESEBORORIGIDBLKALUM", false, "Black or silver not stated"),
+      r("25lb Black Sandbags", 24, "SANDBAG", true),
+      r("ARRI Skypanel S30-C w. psu, TVMP, clamp, safety and barndoor", 12, "SUBRENTS30", false, "", {extras:["psu","TVMP","clamp","safety","barndoor"]}),
+      r("5 channel cable ramps (Yellow Jackets or similar)", 12, BLANK, false),
+      r("2\" Gaff Tape Black", 2, "MLGAFFBLACK2", true, "", {sec:"sales", section:"Consumables"}),
+      r("Electrical Tape Black", 10, "ETAPEBLACK", true, "", {sec:"sales"}),
+      r("Van Delivery 9A to 11A", 1, "SHIPCHARGES", false, "", {sec:"ship", section:"Trucking"})
+    ] };
+}
+
+/* ---------- catalog ---------- */
+function setCatalog(items, at){
+  S.catalog = items; S.catAt = at || 0; S.byCode = new Map();
+  for (const it of items){ it.k = key(it.code); it.hay = norm([it.code,it.d,it.mk,it.pn,it.cat].join(" ")); it.sq = it.hay.replace(/ /g,""); if (it.r === undefined || it.r === null){ it.r = 1; it.s = 0; } S.byCode.set(it.k, it); }
+  const line = (it, pop) => [it.k, it.d || "(no description)", it.mk || "", it.cat || "", it.ty && it.ty !== "STANDARD" ? it.ty : "", pop || 0].join(" | ");
+  S.catRent = items.filter(it => it.r).map(it => line(it, it.pop)).join("\n");
+  S.catSale = items.filter(it => (it.s && !it.r) || it.k === BLANK).map(it => line(it, it.spop)).join("\n");
+  S.nRent = items.filter(it => it.r).length; S.nSale = items.filter(it => it.s && !it.r).length;
+  renderCatbar(); renderRows();
+}
+function setIncludes(arr){
+  S.inc = new Map(); S.incCount = arr.length;
+  for (const a of arr){ const pk = key(a[0]); if (!S.inc.has(pk)) S.inc.set(pk, []); S.inc.get(pk).push({code:a[1], k:key(a[1]), d:a[2], q:Number(a[3]) || 1, nc:!!a[4], ci:!!a[5], ty:a[6], cap:Number(a[7]) || 0, so:Number(a[8]) || 0}); }
+  for (const l of S.inc.values()) l.sort((x,y) => x.so - y.so);
+}
+/* required (non-optional) items RA includes with an item, nested where RA says child items are included */
+function rowIncludes(r){ return includesFor(r.code, r.qty, 0, null, r.xinc && r.xinc.length ? new Set(r.xinc) : null); }
+function includesFor(code, qty, depth, seen, skip){
+  const out = [], pk = key(code), list = S.inc.get(pk); if (!list || !(qty > 0)) return out;
+  seen = seen || new Set([pk]);
+  for (const c of list){
+    if (skip && skip.has(c.k)) continue;
+    const cased = c.ty === "CONTAINER" && c.cap > 1, n = cased ? Math.ceil(qty * c.q / c.cap) : qty * c.q;
+    out.push({code:c.code, k:c.k, d:c.d, qty:n, nc:c.nc, parent:pk, cased, cap:c.cap});
+    if (c.ci && (depth || 0) < 4 && !seen.has(c.k)){ const s2 = new Set(seen); s2.add(c.k); for (const x of includesFor(c.code, n, (depth || 0) + 1, s2, skip)) out.push(x); }
+  }
+  return out;
+}
+function incIndex(){ const m = new Map(); if (!S.draft || !S.showInc) return m;
+  for (const r of S.draft.rows) if (secOf(r) === "rental") for (const c of rowIncludes(r)) if (!m.has(c.k)) m.set(c.k, key(r.code)); return m; }
+const SECS = ["rental","sales","ship"], SECLABEL = {rental:"Rental items", sales:"Sales items", ship:"Shipping"}, SECTYPE = {rental:"RENTAL", sales:"SALE", ship:"SHIPPING"};
+function secOf(r){ return SECS.indexOf(r.sec) >= 0 ? r.sec : "rental"; }
+function isBlank(r){ return !!r.manual && !r.text && !key(r.code); }
+function newRow(){ return { id:"r"+(S.seq++), text:"", qty:1, code:"", ok:false, note:"", section:"", alts:[], split:false, manual:true, kind:"item", sec:"rental", extras:[], xinc:[] }; }
+function ensureBlank(d){ if (d.manual && !d.rows.some(isBlank)) d.rows.push(newRow()); }
+/* a typed line fills itself in when it is an exact item code or a saved team assignment */
+function autoFill(r){ if (key(r.code) || !r.text) return; const ex = S.byCode.get(key(r.text)), a = ex ? null : findAlias(r.text), it = ex || (a && item(a.code));
+  if (it && it.k !== BLANK){ r.code = it.code; r.ok = true; r.via = ex ? "" : "alias"; } }
+function sortSecs(d){ const rk = r => isBlank(r) ? 9 : SECS.indexOf(secOf(r)); let sorted = true; for (let i = 1; i < d.rows.length; i++) if (rk(d.rows[i-1]) > rk(d.rows[i])){ sorted = false; break; }
+  if (!sorted) d.rows = d.rows.map((r, i) => [r, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]); }
+function item(code){
+  const k = key(code); if (!k) return null;
+  const it = S.byCode.get(k); if (it) return it;
+  const ex = EX_ITEMS[k]; return ex ? { code:k, k, d:ex[0], mk:ex[1], cat:ex[2] } : null;
+}
+function isSub(code){ const it = item(code); return !!it && (it.cat === "SUBRENT" || /^SUBRENT/.test(it.k)); }
+function search(q, n, sec){
+  const toks = norm(q).split(" ").filter(Boolean); if (!toks.length) return [];
+  const uq = key(q), out = [];
+  for (const it of S.catalog){
+    if (sec === "sales" ? !it.s : sec === "rental" ? !it.r : false) continue;
+    let s = 0, hit = 0;
+    for (let j = 0; j < toks.length; j++){
+      const t = toks[j], i = it.hay.indexOf(t);
+      if (i >= 0){ hit++; s += (i === 0 || it.hay[i-1] === " ") ? 2.5 : 1.2; continue; }
+      /* "breakout" finds "Break Out", and "power con" finds "Powercon" */
+      if (t.length >= 5 && it.sq.indexOf(t) >= 0){ hit++; s += 1.8; continue; }
+      const nx = toks[j+1], pv = toks[j-1];
+      if ((nx && it.hay.indexOf(t + nx) >= 0) || (pv && it.hay.indexOf(pv + t) >= 0)){ hit++; s += 1.8; }
+    }
+    if (hit < Math.ceil(toks.length * 0.6)) continue;
+    if (it.k === uq) s += 20; else if (it.k.startsWith(uq)) s += 6;
+    s += Math.log10(((sec === "sales" ? it.spop : it.pop) || 0) + 1) * 0.6 + (hit === toks.length ? 3 : 0);
+    out.push([s, it]);
+  }
+  out.sort((a,b) => b[0]-a[0]);
+  return out.slice(0, n || 12).map(x => x[1]);
+}
+function renderCatbar(msg, cls){
+  const el = $("catbar"), n = S.catalog.length;
+  const when = S.catAt ? new Date(S.catAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}) : "";
+  let h;
+  if (msg) h = `<span><span class="dot ${cls||"warn"}"></span>${msg}</span>`;
+  else if (n) h = `<span><span class="dot ${S.incCount ? "ok" : "warn"}"></span><b>${(S.nRent || 0).toLocaleString()}</b> rental and <b>${(S.nSale || 0).toLocaleString()}</b> sales items loaded from Rental Advantage${when ? ", as of " + esc(when) : ""}. ${S.incCount ? S.incCount.toLocaleString() + " included-item rules." : "Included items aren't loaded yet: refresh from RA."}</span>`;
+  else h = `<span><span class="dot bad"></span>The RA item catalog isn't loaded yet, so lines can't be matched.</span>`;
+  h += ` <button class="btn small" id="catBtn">${n ? "Refresh from RA" : "Load catalog from RA"}</button>`;
+  if (S.cap.db) h += ` <button class="btn small" id="asBtn">Team assignments (${S.aliases.size})</button>`;
+  el.innerHTML = h; $("catBtn").onclick = refreshCatalog; $("catBtn").disabled = !!S.catBusy;
+  if ($("asBtn")) $("asBtn").onclick = () => { $("asFilter").value = ""; $("asNew").value = ""; $("asMsg").textContent = ""; renderAssign(); $("assignDlg").showModal(); };
+}
+async function loadCatalogFromDb(){
+  const db = S.cap.db; if (!db) { renderCatbar(); return; }
+  try {
+    const snap = await db.collection("catalog").get();
+    let meta = null; const parts = [], iparts = [];
+    snap.docs.forEach(d => { const v = d.data() || {}; if (d.id === "meta") meta = v; else if (d.id[0] === "i") iparts.push([d.id, v.data]); else parts.push([d.id, v.data]); });
+    if (meta && parts.length){
+      parts.sort((a,b) => a[0] < b[0] ? -1 : 1); iparts.sort((a,b) => a[0] < b[0] ? -1 : 1);
+      let inc = []; for (const p of iparts) inc = inc.concat(JSON.parse(p[1])); setIncludes(inc);
+      let items = []; for (const p of parts) items = items.concat(JSON.parse(p[1]));
+      setCatalog(items.map(a => ({code:a[0], d:a[1], mk:a[2], cat:a[3], ty:a[4], pn:a[5], pop:a[6], r:a[7], s:a[8], spop:a[9]})), meta.at);
+      return;
+    }
+  } catch(e){}
+  renderCatbar();
+}
+function mcpMsg(e){
+  const c = e && e.code;
+  if (c === "server_not_connected") return "Rental Advantage DB isn't connected for you. Add it in claude.ai Settings → Connectors, then try again.";
+  if (c === "needs_reauth") return "Rental Advantage DB needs reconnecting in claude.ai Settings → Connectors.";
+  if (c === "not_in_manifest" || c === "approval_required" || c === "not_granted" || c === "consent_required") return "This page wasn't allowed to read Rental Advantage. Allow it in the page's Permissions menu, then try again.";
+  if (c === "blocked_by_policy") return "Your organization's policy blocks this page from reading Rental Advantage.";
+  if (c === "server_unavailable") return "Rental Advantage didn't answer. Try again in a moment.";
+  return "Couldn't read Rental Advantage" + (e && e.message ? ": " + String(e.message).slice(0,160) : ".");
+}
+async function refreshCatalog(){
+  const mcp = S.cap.mcp;
+  if (!mcp){ renderCatbar("Reading Rental Advantage isn't available in this view. Open the page in claude.ai with the Rental Advantage DB connector turned on.", "bad"); return; }
+  S.catBusy = true; renderCatbar('<span class="spin"></span>Loading items from Rental Advantage…');
+  try {
+    let last = 0, all = [];
+    for (let guard = 0; guard < 60; guard++){
+      const q = "SELECT i.id, i.title AS code, i.description AS d, m.title AS mk, c.title AS cat, t.title AS ty, i.part_number AS pn, i.is_rent_item AS r, i.is_sale_item AS s, COALESCE(p.n,0) AS pop, COALESCE(sp.n,0) AS spop FROM mli_items i LEFT JOIN mli_item_makes m ON m.id=i.item_make_id LEFT JOIN mli_item_categories c ON c.id=i.item_category_id LEFT JOIN mli_item_types t ON t.id=i.item_type_id LEFT JOIN (SELECT item_id, COUNT(*) AS n FROM mli_order_items WHERE created >= DATE_SUB(CURDATE(), INTERVAL 24 MONTH) GROUP BY item_id) p ON p.item_id=i.id LEFT JOIN (SELECT item_id, COUNT(*) AS n FROM mli_order_sale_items WHERE created >= DATE_SUB(CURDATE(), INTERVAL 24 MONTH) GROUP BY item_id) sp ON sp.item_id=i.id WHERE i.is_active=1 AND (i.is_rent_item=1 OR (i.is_sale_item=1 AND (t.title IS NULL OR t.title<>'PART'))) AND i.id > " + last + " ORDER BY i.id LIMIT 400";
+      const res = await mcp.callTool(RA_SERVER, RA_TOOL, {query:q}, {cache:false});
+      let p = res && res.payload; if (typeof p === "string"){ try { p = JSON.parse(p); } catch(e){ p = null; } }
+      const rows = p && Array.isArray(p.rows) ? p.rows : Array.isArray(p) ? p : null;
+      if (!rows) throw {message:"unexpected reply"};
+      if (!rows.length) break;
+      for (const r of rows) all.push({code:String(r.code||""), d:(r.d||"").trim(), mk:r.mk||"", cat:r.cat||"", ty:r.ty||"", pn:(r.pn||"").trim(), pop:Number(r.pop)||0, r:Number(r.r)?1:0, s:Number(r.s)?1:0, spop:Number(r.spop)||0});
+      last = Number(rows[rows.length-1].id); if (!(last > 0)) break;
+      renderCatbar('<span class="spin"></span>Loading items from Rental Advantage… ' + all.length);
+    }
+    if (!all.length) throw {message:"no items came back"};
+    const incs = []; last = 0;
+    for (let guard = 0; guard < 60; guard++){
+      renderCatbar('<span class="spin"></span>Loading included items from Rental Advantage… ' + incs.length);
+      const q = "SELECT inc.id, p.title AS parent, c.title AS child, c.description AS d, inc.quantity AS q, inc.is_no_charge AS nc, inc.is_child_items_included AS ci, ct.title AS ty, c.unit_capacity AS cap, inc.sort_order AS so FROM mli_item_includes inc JOIN mli_items p ON p.id=inc.item_id AND p.is_active=1 JOIN mli_items c ON c.id=inc.include_id AND c.is_active=1 LEFT JOIN mli_item_types ct ON ct.id=c.item_type_id WHERE inc.is_active=1 AND inc.is_optional=0 AND inc.id > " + last + " ORDER BY inc.id LIMIT 400";
+      const res = await mcp.callTool(RA_SERVER, RA_TOOL, {query:q}, {cache:false});
+      let p = res && res.payload; if (typeof p === "string"){ try { p = JSON.parse(p); } catch(e){ p = null; } }
+      const rows = p && Array.isArray(p.rows) ? p.rows : Array.isArray(p) ? p : null;
+      if (!rows) throw {message:"unexpected reply"};
+      if (!rows.length) break;
+      for (const r of rows) incs.push([String(r.parent||""), String(r.child||""), (r.d||"").trim(), Number(r.q)||1, Number(r.nc)?1:0, Number(r.ci)?1:0, r.ty||"", Number(r.cap)||0, Number(r.so)||0]);
+      last = Number(rows[rows.length-1].id); if (!(last > 0)) break;
+    }
+    const at = Date.now(); S.catBusy = false; setIncludes(incs); setCatalog(all, at);
+    const db = S.cap.db;
+    if (db){ try {
+      const arr = all.map(i => [i.code,i.d,i.mk,i.cat,i.ty,i.pn,i.pop,i.r,i.s,i.spop]), n = Math.ceil(arr.length/500);
+      for (let i = 0; i < n; i++) await db.doc("catalog/p" + String(i).padStart(2,"0")).set({data:JSON.stringify(arr.slice(i*500,(i+1)*500))});
+      const ni = Math.ceil(incs.length/700);
+      for (let i = 0; i < ni; i++) await db.doc("catalog/i" + String(i).padStart(2,"0")).set({data:JSON.stringify(incs.slice(i*700,(i+1)*700))});
+      const old = await db.collection("catalog").get();
+      for (const d of old.docs){ const m = /^([pi])(\d+)$/.exec(d.id); if (m && Number(m[2]) >= (m[1] === "p" ? n : ni)) await db.doc("catalog/" + d.id).delete(); }
+      await db.doc("catalog/meta").set({at, count:arr.length, parts:n, incParts:ni});
+    } catch(e){ toast("Catalog loaded, but it couldn't be saved for teammates."); } }
+  } catch(e){ S.catBusy = false; renderCatbar(esc(mcpMsg(e)), "bad"); }
+}
+
+/* ---------- file intake ---------- */
+async function pdfText(buf){
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise; let out = "", chars = 0; const imgs = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const page = await pdf.getPage(p), tc = await page.getTextContent();
+    const lines = new Map();
+    for (const it of tc.items){ if (!it.str || !it.str.trim()) continue;
+      const y = Math.round(it.transform[5] / 3) * 3, x = it.transform[4];
+      if (!lines.has(y)) lines.set(y, []); lines.get(y).push({x, w:it.width||0, s:it.str}); }
+    const ys = [...lines.keys()].sort((a,b) => b-a); let txt = "";
+    for (const y of ys){ const a = lines.get(y).sort((m,n) => m.x-n.x); let line = "", end = null;
+      for (const t of a){ const col = Math.round(t.x / 4.4); /* keep columns aligned so blank cells stay visible */
+        if (end !== null && t.x - end > 1.5) line += " "; if (line.length < col) line = line.padEnd(col); line += t.s; end = t.x + t.w; }
+      txt += line.replace(/\s+$/,"") + "\n"; }
+    chars += txt.replace(/\s/g,"").length; out += (pdf.numPages > 1 ? "--- page " + p + " ---\n" : "") + txt + "\n";
+    if (chars < 40 * p && imgs.length < 6){ const vp = page.getViewport({scale:1.6}), cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+      await page.render({canvasContext:cv.getContext("2d"), viewport:vp}).promise;
+      const b = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85)); if (b) imgs.push(b); }
+  }
+  return chars < 40 * pdf.numPages ? {text:"", imgs} : {text:out, imgs:[]};
+}
+async function takeFiles(files){
+  const st = $("fileStatus"); let added = [], text = $("srcText").value;
+  for (const f of files){
+    st.className = "status"; st.innerHTML = '<span class="spin"></span>Reading ' + esc(f.name) + "…";
+    try {
+      const n = f.name.toLowerCase();
+      if (n.endsWith(".pdf") || f.type === "application/pdf"){
+        const r = await pdfText(await f.arrayBuffer());
+        if (r.text) text += (text ? "\n\n" : "") + r.text; else S.images.push(...r.imgs);
+      } else if (/\.(xlsx|xls|csv)$/.test(n)){
+        const wb = XLSX.read(await f.arrayBuffer(), {type:"array"});
+        for (const sn of wb.SheetNames){ const csv = XLSX.utils.sheet_to_csv(wb.Sheets[sn], {blankrows:false}); if (csv.trim()) text += (text ? "\n\n" : "") + "--- sheet " + sn + " ---\n" + csv; }
+      } else if (f.type.startsWith("image/")) S.images.push(f);
+      else text += (text ? "\n\n" : "") + await f.text();
+      added.push(f.name);
+    } catch(e){ st.className = "status err"; st.textContent = "Couldn't read " + f.name + ". Try pasting its text instead."; return; }
+  }
+  $("srcText").value = text; S.fileName = added[0] || S.fileName;
+  st.className = "status"; st.textContent = added.join(", ") + (S.images.length ? " · " + S.images.length + " page image" + (S.images.length > 1 ? "s" : "") + " attached (no selectable text, Claude will read the image)" : "");
+}
+
+/* ---------- Claude: parse, then match ---------- */
+const PARSE = `You are reading a gear list that a customer sent to a lighting and rigging rental shop. Layouts vary wildly (shop orders, bid packages, pull lists, revision lists, emails, spreadsheets). Extract every piece of equipment requested, in the order it appears.
+
+Rules:
+- One output line per requested item. "qty" is the integer quantity requested, or null if none is given.
+- "text" is the customer's own wording for the item, verbatim, with any separate detail, size or length column merged in (Item "XLR5" + Detail "10'" becomes "XLR5 10'"). Leave the quantity out of it.
+- Skip headers, contact details, addresses, dates, general conditions, page furniture and section headings. Skip category subtotal rows: a heading carrying a number that is only the sum or count of the rows under it.
+- Revision lists with New Qty and Old Qty columns: use the new quantity. If it changed, set note to "Qty changed from N". If the new quantity is 0, keep the line with qty 0 and note "Removed in this revision (was N)".
+- Kits followed by indented component rows: output the kit as kind "item" and each component row as kind "component".
+- When one line asks for several separately rentable things (a console "with 2 touch screens and UPS"), output the main item and one more line per extra thing, each extra with "split": true. Accessories named together with a primary item on its own line (power supply, TVMP adapter, clamp, safety cable, barndoor, power whip, gel frame, yoke) are not split out: keep them in "text" and list each one in that line's "extras" array, in the customer's words. A list-wide statement such as "all fixtures include clamps and safeties" is a general note, not extras.
+- Vague or to-be-determined requests ("cable package TBD", "additional cabling as per production electrician", "network switch for lighting network") are kind "placeholder".
+- Consumables and expendables that are sold, not rented (tape, gel sheets, markers and pens, tie line, zip ties, blackwrap, foam core, spare lamps, fluid) are kind "sale".
+- Trucking, delivery, pickup, freight and shipping lines are kind "shipping".
+- Labor and anything else that is not equipment is kind "other".
+- "note" holds what the customer said about that line: accepted substitutions, colour, "with clamps", and so on. Keep it short.
+- "section" is the nearest section heading, or "".
+Also return "job" (customer, show, venue, delivery, ret, contact: strings, "" if unknown) and "general_notes": short strings for list-wide instructions that affect the order (all fixtures include clamps and safeties, totals include spares, no substitutions, placeholders requested).
+
+Reply with only JSON in this shape:
+{"job":{"customer":"","show":"","venue":"","delivery":"","ret":"","contact":""},"general_notes":[""],"lines":[{"qty":12,"text":"Martin Mac Aura XB","note":"","section":"Moving heads","kind":"item","split":false,"extras":[]}]}
+
+The gear list follows.
+`;
+const MATCH = `You match lines from a customer's rental gear list to a rental shop's item catalog.
+
+CATALOG, one item per line as: CODE | description | make | category | type | times rented in 24 months
+<<CATALOG>>
+<<MODE>>
+TEAM ASSIGNMENTS: customer wording the shop has already assigned to an item. Use the assigned code for the same or near-identical wording.
+<<KNOWN>>
+
+REJECTED MATCHES: the shop marked these wrong. Never choose that code for the same or near-identical wording.
+<<REJECTED>>
+
+For each line choose the single best catalog item and copy its CODE exactly.
+- Match on what the item is, using the catalog description, make and category as well as the code. Codes are abbreviations (BRKOUTED6 is "Break Out -- F Edison 12ga 120v -- 6' (6 Circuit)"), so read the descriptions. Ignore differences in spacing, hyphens, spelling and word order: "Breakout Edison" is "Break Out -- F Edison".
+- When the customer leaves out a size or length and the catalog has several sizes of the same thing, do not answer "none": choose the most rented size with conf "medium", say which attribute was unstated in why, and list the other sizes in alts.
+- conf "high": clearly the same product (make, model, size, length and connector all agree). "medium": very likely, but an attribute is unstated or the request is generic and you chose the shop's usual item. "low": a best guess. "none": nothing in the catalog is suitable.
+- When conf is "none" use code "BLANKBLANK".
+- Prefer items the shop owns. Choose an item in category SUBRENT only when no other item matches. Avoid OBSOLETE, RETIRED and CLEARANCE items, and avoid CASE items unless a case is what was asked for. When two items fit equally, prefer the one rented more often.
+- Lens degrees, lengths and connector types must agree. If the exact cable length isn't stocked, pick the next longer one with conf "medium" and say so in why.
+- Customer shorthand: XLR5 is 5-pin DMX; FED and MED are stage-pin/Edison adapters; True1 is PowerCon True1; Leko or S4 is ETC Source Four; cheeseboro is a pipe coupler.
+- If the catalog keeps a fixture body and its lens tube as separate items, match the body and put the lens tube in "add".
+- If the requested item isn't in the catalog but the customer's note names accepted substitutions that are, keep "BLANKBLANK" and list those codes in alts.
+- Lines of kind "placeholder" or "other" are "BLANKBLANK" unless a catalog item obviously fits.
+- "alts": up to 4 other plausible codes, best first. "why": at most 14 words, only when conf is not "high".
+- "add": optional extra catalog items this line needs as separate rows, [{"code":"","qty":1,"why":""}]. Use it only for a separate item the customer's wording clearly calls for (a lens tube, a named accessory). Do not add routine hardware, bolts, clamps, safeties or cases: the shop's system adds those itself.
+
+Reply with only a JSON array, one object per line, in the same order:
+[{"i":0,"code":"DMX10","conf":"high","alts":[],"why":"","add":[]}]
+
+LINES:
+`;
+function sampleMsg(e){
+  const c = e && e.code;
+  if (c === "not_granted") return "Claude wasn't allowed for this page. Allow it in the page's Permissions menu, then try again.";
+  if (c === "rate_limited" || c === "queue_overflow") return "Claude is busy. Wait a minute and try again.";
+  if (c === "prompt_too_large") return "That list is too long to read in one go. Split it into two lists.";
+  if (c === "invalid_json") return "Claude's reply couldn't be read. Try again.";
+  if (c === "refused") return "Claude declined to read this text.";
+  return "Something went wrong reading the list" + (e && e.message ? ": " + String(e.message).slice(0,140) : ".") + " Try again.";
+}
+function setRead(msg, err, spin){ const el = $("readStatus"); el.className = "status" + (err ? " err" : ""); el.innerHTML = (spin ? '<span class="spin"></span>' : "") + esc(msg || ""); }
+
+async function readList(){
+  if (S.busy) return;
+  const text = $("srcText").value.trim();
+  if (!text && !S.images.length){ setRead("Add a file or paste the list first.", true); return; }
+  const sample = S.cap.sample;
+  if (!sample){ setRead("Claude isn't available in this view. Open the page in claude.ai while signed in.", true); return; }
+  S.busy = true; $("readBtn").disabled = true; setRead("Reading the list…", false, true);
+  try {
+    const opts = {modelTier:"default", cache:false};
+    if (S.images.length){ const lim = await sample.limits().catch(() => null); if (lim && lim.images) opts.images = S.images.slice(0, lim.images.maxCount); else if (!text) throw {message:"this file has no selectable text and images can't be read here; paste the text instead"}; }
+    const parsed = await sample.json(PARSE + "\n" + (text || "(The list is in the attached image.)").slice(0, 180000), opts);
+    const lines = parsed && Array.isArray(parsed.lines) ? parsed.lines : [];
+    if (!lines.length){ setRead("No equipment lines were found in that text.", true); return; }
+    const j = parsed.job || {};
+    const d = { example:false, id:null, name:j.show || j.customer || S.fileName || "Untitled list",
+      job:{customer:j.customer||"", show:j.show||"", venue:j.venue||"", delivery:j.delivery||"", ret:j.ret||"", contact:j.contact||""},
+      gnotes:(parsed.general_notes||[]).filter(x => x && String(x).trim()).map(String).slice(0,20), src:text.slice(0,60000), rows:[] };
+    for (const l of lines){
+      const notes = [];
+      if (l.kind === "component") notes.push("Component of the kit above; check it isn't counted twice");
+      if (l.kind === "placeholder") notes.push("Placeholder requested by customer");
+      if (l.split) notes.push("Split from one customer line");
+      let qty = Number.isFinite(Number(l.qty)) && l.qty !== null && l.qty !== "" ? Math.round(Number(l.qty)) : null;
+      if (qty === null){ qty = 1; notes.push("Qty not given, assumed 1"); }
+      if (l.note) notes.push(String(l.note));
+      d.rows.push({ id:"r"+(S.seq++), text:String(l.text||"").trim(), qty, code:"", ok:false, note:notes.join(". "), section:l.section||"", alts:[], split:!!l.split, kind:l.kind||"item", sec:l.kind === "sale" ? "sales" : l.kind === "shipping" ? "ship" : "rental", extras:(Array.isArray(l.extras) ? l.extras : []).map(x => String(x).trim()).filter(Boolean).slice(0,12) });
+    }
+    S.draft = d; S.filter = "all"; renderAll();
+    await matchRows(d.rows);
+    scheduleSave();
+  } catch(e){ setRead(sampleMsg(e), true); }
+  finally { S.busy = false; $("readBtn").disabled = false; }
+}
+
+async function matchRows(rows){
+  rows = rows.filter(r => !r.part);
+  if (!rows.length) return;
+  if (!S.catalog.length){ setRead("Lines were read but not matched: load the RA catalog, then use Re-match.", true); return; }
+  const sample = S.cap.sample; if (!sample){ setRead("Claude isn't available in this view.", true); return; }
+  const todo = [];
+  for (const r of rows){
+    if (secOf(r) === "ship"){ const sh = S.byCode.get("SHIPCHARGES"); r.code = sh ? sh.code : BLANK; r.ok = false; r.alts = []; continue; }
+    const a = findAlias(r.text), rj0 = S.rejects.get(norm(r.text));
+    if (a && item(a.code) && !r.split && !(rj0 && rj0.has(key(a.code)))){ r.code = item(a.code).code; r.ok = !hasExtras(r); r.alts = []; r.via = "alias";
+      const d = S.draft, at = d ? d.rows.indexOf(r) : -1;
+      if (at >= 0 && a.parts && a.parts.length && !d.rows.some(o => o.part && o.grp === r.id)){ let k = at;
+        for (const x of a.parts){ const pi = item(x.code); if (!pi) continue; d.rows.splice(++k, 0, { id:"r"+(S.seq++), text:r.text, qty:Math.max(1, Math.round(r.qty * (x.per || 1))), code:pi.code, ok:true, note:"", section:r.section, alts:[], split:true, part:true, grp:r.id, kind:"item", sec:secOf(r), extras:[], xinc:[], via:"alias" }); } } }
+    else todo.push(r);
+  }
+  renderRows();
+  const allTodo = todo; let done = 0;
+  for (const sec of ["rental","sales"]){ const todo = allTodo.filter(r => secOf(r) === sec); if (!todo.length) continue;
+  let cat = sec === "sales" ? S.catSale : S.catRent;
+  if (sec === "sales" && cat.split("\n").length < 3){ for (const r of todo){ r.code = BLANK; r.ok = false; } setRead("Sales items aren't in the loaded catalog yet: refresh from RA, then use Re-match.", true); renderRows(); continue; }
+  if (cat.length > 200000){ const keep = new Set([BLANK]); for (const r of todo) for (const it of search(r.text, 15, sec)) keep.add(it.k); cat = cat.split("\n").filter(l => keep.has(l.split(" | ")[0])).join("\n"); }
+  const known = [...S.aliases.values()].filter(a => a.raw).slice(0, 400).map(a => JSON.stringify(a.raw) + " => " + a.code).join("\n") || "(none yet)";
+  const mode = sec === "sales" ? "\nThese lines are consumables to be SOLD, and the catalog above is the shop's sale items. Gel is listed by maker and number: R or Rosco is Roscolux, L is Lee, G is GAM. Tape is listed by type, width and colour.\n" : "";
+  const prompt = MATCH.replace("<<CATALOG>>", cat).replace("<<MODE>>", mode).replace("<<KNOWN>>", known).replace("<<REJECTED>>", (S.rejectList || []).slice(0, 300).map(a => JSON.stringify(a.raw || a.text) + " is NOT " + a.code).join("\n") || "(none yet)");
+  for (let i = 0; i < todo.length; i += 40){
+    const batch = todo.slice(i, i+40);
+    setRead("Matching " + (sec === "sales" ? "sales" : "rental") + " lines " + (i+1) + "–" + (i+batch.length) + " of " + todo.length + " to the catalog…", false, true);
+    let res;
+    try { res = await sample.json(prompt + JSON.stringify(batch.map((r, n) => ({i:n, qty:r.qty, text:r.text, note:r.note, section:r.section, kind:r.kind}))), {modelTier:"default", cache:false}); }
+    catch(e){ setRead(sampleMsg(e), true); renderRows(); return; }
+    if (!Array.isArray(res)) res = [];
+    const d = S.draft;
+    for (const m of res){
+      const r = batch[m && m.i]; if (!r) continue;
+      const rj = S.rejects.get(norm(r.text)) || new Set();
+      let it = item(m.code), conf = m.conf;
+      const alts = (Array.isArray(m.alts) ? m.alts : []).map(c => item(c)).filter(Boolean).map(x => x.k).filter(k => !rj.has(k));
+      if (it && rj.has(it.k)){ it = alts.length ? item(alts[0]) : null; conf = "low"; }
+      r.code = it ? it.code : BLANK;
+      r.alts = alts.filter(k => k !== key(r.code)).slice(0,4);
+      const found = it && key(r.code) !== BLANK;
+      r.ok = !!found && conf === "high" && !isSub(r.code) && !hasExtras(r);
+      if (m.why && m.conf !== "high" ){ const w = String(m.why).trim(); if (w && r.note.indexOf(w) < 0) r.note = (r.note ? r.note + ". " : "") + w; }
+      if (d && Array.isArray(m.add)){ let at = d.rows.indexOf(r);
+        const incl = found ? includesFor(r.code, r.qty) : [];
+        for (const a of m.add){ const ai = item(a && a.code); if (!ai || at < 0 || ai.k === key(r.code) || ai.k === BLANK) continue;
+          /* RA already includes it with the matched item: say so on the line instead of adding it a second time */
+          const inc = incl.find(c => c.k === ai.k);
+          if (inc){ const w = ai.k + " asked for by the customer is already included with this item (" + inc.qty + ")"; if (r.note.indexOf(w) < 0) r.note = (r.note ? r.note + ". " : "") + w; continue; }
+          if (d.rows.some(o => o.part && o.grp === r.id && key(o.code) === ai.k)) continue;
+          d.rows.splice(++at, 0, { id:"r"+(S.seq++), text:r.text, qty:Number(a.qty) > 0 ? Math.round(Number(a.qty)) : r.qty, code:ai.code, ok:false, note:"Suggested by the matcher" + (a.why ? ": " + a.why : ""), section:r.section, alts:[], split:true, part:true, grp:r.id, kind:"item", sec:secOf(r), extras:[], xinc:[] }); } }
+    }
+    renderRows();
+  }
+  }
+  const left = (S.draft ? S.draft.rows : rows).filter(r => !r.ok).length;
+  setRead(left ? left + " line" + (left > 1 ? "s need" : " needs") + " review below." : "Every line matched. Check it over, then export.");
+}
+
+/* ---------- review grid ---------- */
+function kindOf(r){ const k = key(r.code); if (!k || k === BLANK) return "unmatched"; if (isSub(r.code)) return "subrent"; return r.ok ? "matched" : "review"; }
+const KLABEL = {matched:"Matched", review:"Check", subrent:"Sub-rental", unmatched:"No match"};
+function hasExtras(r){ return !!(r.extras && r.extras.length); }
+function extrasFlag(r){ return hasExtras(r) ? "EXTRAS TO REVIEW: " + r.extras.join(", ") + (kindOf(r) === "subrent" ? " (grouped with a sub-rental item, likely supplied by the sub-vendor)" : " (grouped with this item, check they are covered)") : ""; }
+function flagOf(r, idx){ const k = kindOf(r), f = k === "unmatched" ? "NO RA MATCH: " + r.text : k === "subrent" ? "SUB-RENTAL, not owned" : k === "review" && !r.ok ? "CHECK MATCH" : "";
+  const par = idx && k !== "unmatched" ? idx.get(key(r.code)) : null;
+  return [f, par && par !== key(r.code) ? "ALSO INCLUDED WITH " + par + ", check it isn't counted twice" : "", extrasFlag(r)].filter(Boolean).join(". "); }
+function exportNote(r, idx){ return [flagOf(r, idx), r.part ? "Additional item for the same customer line" : "", r.note, S.showInc && r.xinc && r.xinc.length && secOf(r) === "rental" ? "Customer does not need included: " + r.xinc.join(", ") : ""].filter(Boolean).join(". "); }
+function counts(){ const c = {all:0, todo:0, subrent:0, unmatched:0, extras:0}; if (!S.draft) return c;
+  for (const r of S.draft.rows){ if (isBlank(r)) continue; c.all++; if (!r.ok) c.todo++; if (hasExtras(r)) c.extras++; const k = kindOf(r); if (k === "subrent") c.subrent++; if (k === "unmatched") c.unmatched++; } return c; }
+function renderChips(){
+  const c = counts(), defs = [["all","All lines",c.all],["todo","To review",c.todo],["subrent","Sub-rental",c.subrent],["unmatched","No match",c.unmatched],["extras","Extras",c.extras]];
+  $("chips").innerHTML = defs.map(d => `<button class="chip" data-f="${d[0]}" aria-pressed="${S.filter === d[0]}">${d[1]} <b>${d[2]}</b></button>`).join("");
+}
+function renderRows(){
+  const d = S.draft, tb = $("rows"); if (!d){ tb.innerHTML = ""; return; }
+  renderChips();
+  ensureBlank(d); sortSecs(d);
+  const f = S.filter, ix = incIndex(); let h = "", n = 0, cur = "";
+  const secN = {}; for (const r of d.rows) if (!isBlank(r)) secN[secOf(r)] = (secN[secOf(r)] || 0) + 1;
+  d.rows.forEach((r, idx) => {
+    const k = kindOf(r);
+    if (isBlank(r)){ if (f !== "all") return; n++;
+      if (cur !== "new"){ cur = "new"; h += `<tr class="sech"><td colspan="7">Add a line</td></tr>`; }
+      h += `<tr class="blank" data-id="${r.id}"><td class="num">＋</td>
+      <td class="src"><input type="text" id="t-${r.id}" data-a="text" placeholder="Type what the customer asked for, or an item code" aria-label="What the customer asked for"></td>
+      <td class="code"><button class="codebtn" id="c-${r.id}" data-a="pick" title="Pick an RA item for this line"><div class="d">Or pick the RA item here</div></button></td>
+      <td class="qty"><input type="number" min="0" step="1" id="q-${r.id}" data-a="qty" value="${esc(r.qty)}" aria-label="Quantity"></td>
+      <td colspan="3" class="muted" style="padding-top:11px;font-size:12.5px">A new blank line appears each time you fill this one.</td></tr>`; return; }
+    if (f === "todo" && r.ok) return; if (f === "subrent" && k !== "subrent") return; if (f === "unmatched" && k !== "unmatched") return; if (f === "extras" && !hasExtras(r)) return;
+    n++;
+    if (secOf(r) !== cur){ cur = secOf(r); h += `<tr class="sech"><td colspan="7">${SECLABEL[cur]} <span class="muted">${secN[cur]} line${secN[cur] === 1 ? "" : "s"}</span></td></tr>`; }
+    const it = item(r.code), code = key(r.code) || BLANK, flag = flagOf(r, ix), real = code !== BLANK;
+    h += `<tr class="k-${k}" data-id="${r.id}">
+      <td class="num">${idx+1}</td>
+      <td class="src">${r.part ? `<div class="muted">↳ Also needed for: ${esc(r.text)}</div>` : r.manual ? `<input type="text" id="t-${r.id}" data-a="text" value="${esc(r.text)}" placeholder="What the customer asked for" aria-label="What the customer asked for">` : `${r.section ? `<div class="sec">${esc(r.section)}</div>` : ""}<div>${esc(r.text) || '<span class="muted">(added line)</span>'}</div>`}</td>
+      <td class="code"><button class="codebtn" id="c-${r.id}" data-a="pick" title="Assign an RA item to this line"><div class="c">${esc(code)}</div><div class="d">${it && it.d ? esc(it.d) : code === BLANK ? "No RA item. Click to assign one." : "Not in the loaded catalog"}</div></button></td>
+      <td class="qty"><input type="number" min="0" step="1" id="q-${r.id}" data-a="qty" value="${esc(r.qty)}" aria-label="Quantity"></td>
+      <td class="notes">${flag ? `<div class="flag">${esc(flag.length > 220 ? flag.slice(0,220) + "…" : flag)}</div>` : ""}<textarea id="n-${r.id}" data-a="note" rows="1" aria-label="Notes">${esc(r.note)}</textarea></td>
+      <td class="st"><span class="pill ${k}">${KLABEL[k]}</span>${hasExtras(r) ? ' <span class="pill extra" style="margin-top:4px">Extras</span>' : ""}${r.via === "alias" ? '<span class="rev">Saved team match</span>' : ""}<select class="secsel" data-a="sec" id="s-${r.id}" aria-label="Section" title="Move this line to another section">${SECS.map(x => `<option value="${x}"${x === secOf(r) ? " selected" : ""}>${x === "rental" ? "Rental" : x === "sales" ? "Sales" : "Shipping"}</option>`).join("")}</select></td>
+      <td class="act"><div class="acts"><button class="ib ${r.ok ? "done" : "todo"}" data-a="ok" title="${r.ok ? "Reviewed. Click to mark as not reviewed" : "This match is right: mark the line as reviewed"}">${r.ok ? "✓ OK" : "Mark OK"}</button>${real ? `<button class="ib wrong" data-a="wrong" title="This match is wrong: remember that for the team and choose the right item">✗ Wrong</button>` : ""}</div><div class="acts"><button class="ib" data-a="up" title="Move up">↑</button><button class="ib" data-a="down" title="Move down">↓</button><button class="ib" data-a="dup" title="Duplicate this line">⧉</button>${r.text ? `<button class="ib" data-a="addpart" title="This customer line needs more than one RA item: add another item to it">＋ Item</button>` : ""}<button class="ib" data-a="del" title="Delete this line">🗑</button></div></td>
+    </tr>`;
+    if (S.showInc && real && secOf(r) === "rental"){ for (const c of rowIncludes(r)) h += `<tr class="inc" data-id="${r.id}"><td></td><td class="src">↳ Included with ${esc(c.parent)}</td><td><span class="c">${esc(key(c.code))}</span> ${esc(c.d || "")}</td><td class="qty">${c.qty}</td><td>${c.cased ? "Holds " + c.cap + " each" : ""}${c.cased && c.nc ? " · " : ""}${c.nc ? "No charge" : ""}</td><td><span class="pill inc">Included</span></td><td><button class="ib" data-a="xinc" data-c="${esc(c.k)}" title="Remove this included item from this line only">🗑 Remove</button></td></tr>`;
+      if (r.xinc && r.xinc.length) h += `<tr class="inc" data-id="${r.id}"><td></td><td colspan="5">Removed from this line: <span class="c">${esc(r.xinc.join(", "))}</span></td><td><button class="ib" data-a="rinc" title="Put the removed included items back">Restore</button></td></tr>`; }
+  });
+  tb.innerHTML = h || `<tr><td colspan="7" class="empty">${d.rows.length ? "No lines in this view." : "This list has no lines yet. Use Add line."}</td></tr>`;
+}
+function renderJob(){
+  const d = S.draft; if (!d) return;
+  $("j-name").value = d.name || ""; $("j-customer").value = d.job.customer || ""; $("j-show").value = d.job.show || ""; $("j-delivery").value = d.job.delivery || ""; $("j-ret").value = d.job.ret || "";
+  $("exBanner").hidden = !d.example; $("delDraftBtn").hidden = !d.id;
+  $("gnotesBox").hidden = !d.gnotes.length; $("gnotes").innerHTML = d.gnotes.map(g => "<li>" + esc(g) + "</li>").join("");
+}
+function renderAll(){ renderJob(); renderRows(); renderDraftSel(); $("csvFallback").hidden = true; $("exportStatus").textContent = ""; }
+function rowById(id){ return S.draft && S.draft.rows.find(r => r.id === id); }
+
+$("rows").addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b || b.tagName === "INPUT" || b.tagName === "TEXTAREA") return;
+  const tr = b.closest("tr"), r = rowById(tr.dataset.id), d = S.draft; if (!r) return;
+  const i = d.rows.indexOf(r), a = b.dataset.a;
+  if (a === "xinc"){ r.xinc = (r.xinc || []).concat(b.dataset.c); renderRows(); scheduleSave(); toast(b.dataset.c + " removed from this line.", "Undo", () => { r.xinc = (r.xinc || []).filter(k => k !== b.dataset.c); renderRows(); scheduleSave(); }); return; }
+  if (a === "rinc"){ r.xinc = []; renderRows(); scheduleSave(); return; }
+  if (a === "pick"){ openPicker(r); return; }
+  if (a === "wrong"){ const bad = key(r.code);
+    if (r.text && !r.split) saveReject(r.text, bad);
+    r.alts = (r.alts || []).filter(k => k !== bad); r.code = ""; r.ok = false; r.via = ""; renderRows(); scheduleSave(); openPicker(r, null, bad); return; }
+  if (a === "ok") r.ok = !r.ok;
+  else if (a === "up" && i > 0 && secOf(d.rows[i-1]) === secOf(r)){ d.rows.splice(i,1); d.rows.splice(i-1,0,r); }
+  else if (a === "down" && i < d.rows.length-1 && secOf(d.rows[i+1]) === secOf(r)){ d.rows.splice(i,1); d.rows.splice(i+1,0,r); }
+  else if (a === "addpart"){ const gid = r.part ? r.grp : r.id; let k = i; while (k + 1 < d.rows.length && d.rows[k+1].part && d.rows[k+1].grp === gid) k++;
+    const head = d.rows.find(o => o.id === gid) || r;
+    const nr = { id:"r"+(S.seq++), text:head.text, qty:head.qty, code:"", ok:false, note:"", section:head.section, alts:[], split:true, part:true, grp:gid, kind:"item", sec:secOf(head), extras:[], xinc:[] };
+    d.rows.splice(k+1, 0, nr); S.filter = "all"; renderRows(); scheduleSave(); openPicker(nr); return; }
+  else if (a === "dup") d.rows.splice(i+1, 0, Object.assign({}, r, {id:"r"+(S.seq++), alts:r.alts.slice(), split:true, ok:false}));
+  else if (a === "del"){ d.rows.splice(i,1); toast("Line deleted.", "Undo", () => { d.rows.splice(i,0,r); renderRows(); scheduleSave(); }); }
+  renderRows(); scheduleSave();
+});
+$("rows").addEventListener("change", e => {
+  const t = e.target, tr = t.closest("tr"), r = tr && rowById(tr.dataset.id); if (!r) return;
+  if (t.dataset.a === "text"){ r.text = t.value.trim(); autoFill(r); scheduleSave();
+    /* redraw after focus has moved on, then put the cursor back where the user tabbed to */
+    setTimeout(() => { const id = document.activeElement && document.activeElement.id; renderRows(); const el = id && $(id); if (el) el.focus(); }, 0); return; }
+  if (t.dataset.a === "qty"){ const v = Math.max(0, Math.round(Number(t.value) || 0)); r.qty = v; t.value = v; }
+  if (t.dataset.a === "note") r.note = t.value;
+  if (t.dataset.a === "sec"){ r.sec = t.value; r.ok = false; renderRows(); scheduleSave(); toast("Moved to " + SECLABEL[secOf(r)] + ". Check the RA item still fits."); return; }
+  renderChips(); scheduleSave();
+});
+$("incToggle").onchange = e => { S.showInc = e.target.checked; renderRows(); };
+$("chips").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; S.filter = b.dataset.f; renderRows(); });
+$("addBtn").onclick = () => { if (!S.draft) return; S.draft.rows.push({id:"r"+(S.seq++), text:"", qty:1, code:"", ok:false, note:"", section:"", alts:[], split:false, manual:true, kind:"item", sec:"rental", extras:[], xinc:[]}); S.filter = "all"; renderRows(); scheduleSave(); const r = S.draft.rows[S.draft.rows.length-1]; openPicker(r); };
+$("rematchBtn").onclick = async () => { if (!S.draft || S.busy) return; const rows = S.draft.rows.filter(r => !r.ok && r.text); if (!rows.length){ toast("Nothing to re-match: every line is reviewed."); return; }
+  S.busy = true; try { await matchRows(rows); scheduleSave(); } finally { S.busy = false; } };
+for (const [id, f] of [["j-name","name"],["j-customer","customer"],["j-show","show"],["j-delivery","delivery"],["j-ret","ret"]])
+  $(id).addEventListener("change", e => { const d = S.draft; if (!d) return; if (f === "name") d.name = e.target.value; else d.job[f] = e.target.value; scheduleSave(); renderDraftSel(); });
+
+/* ---------- item picker ---------- */
+let PK = {row:null, list:[], sel:0};
+function openPicker(r, aliasText, wrong){
+  PK.row = r; PK.text = r ? r.text : aliasText; PK.sel = 0;
+  $("pkAsked").innerHTML = `<span class="lbl">${r ? "Customer asked for" : "Wording to assign"}</span><br>${esc(PK.text) || '<span class="muted">(added line)</span>'}` + (wrong ? `<div style="margin-top:6px"><b>${esc(wrong)}</b> is marked as a wrong match for this wording and won't be suggested for it again. Choose the right item, or close to leave the line unmatched.</div>` : "");
+  $("pkSearch").value = ""; $("pkAs").value = PK.text || ""; $("pkRemember").checked = (!(r && r.split) || !!(r && r.part)) && !!PK.text;
+  $("pkAs").hidden = !!(r && groupOf(r)); $("pkRemLbl").textContent = r && (r.part || groupOf(r)) ? "Save this whole set of items as the team assignment for this wording" : "Save as a team assignment, so this wording always matches the item you pick";
+  $("pkRemBox").hidden = !S.cap.db || !r; $("pkBlank").hidden = !r;
+  renderPicker(); $("picker").showModal(); $("pkSearch").focus();
+}
+function renderPicker(){
+  const r = PK.row, q = $("pkSearch").value.trim(); let h = "", list = [];
+  const rj = S.rejects.get(norm(PK.text)) || new Set();
+  const add = (title, items) => { items = items.filter(it => !rj.has(it.k)); if (!items.length) return; h += `<div class="grp">${title}</div>`; for (const it of items){ h += `<button class="res${list.length === PK.sel ? " sel" : ""}" data-i="${list.length}"><span class="c">${esc(it.k)}</span><span class="d">${esc(it.d || "")}</span><span class="m">${esc(it.mk || "")}${it.cat ? " · " + esc(it.cat) : ""}</span></button>`; list.push(it); } };
+  if (!S.catalog.length) h = '<div class="empty">The RA catalog isn\'t loaded, so there is nothing to search yet.</div>';
+  else if (q) add("Search results", search(q, 14, r ? secOf(r) : undefined));
+  else { const alts = r ? r.alts : []; add("Suggested", alts.map(item).filter(Boolean)); add("Similar to this wording", search(PK.text, 10, r ? secOf(r) : undefined).filter(it => alts.indexOf(it.k) < 0)); }
+  if (S.catalog.length && !list.length) h = '<div class="empty">No items found. Try fewer words, or the make.</div>';
+  PK.list = list; if (PK.sel >= list.length) PK.sel = 0; $("pkResults").innerHTML = h;
+}
+function groupOf(r){ const d = S.draft; if (!d || !r) return null; const gid = r.part ? r.grp : r.id; const head = d.rows.find(o => o.id === gid && !o.part); const parts = d.rows.filter(o => o.part && o.grp === gid); return head && parts.length ? {head, parts} : null; }
+function saveGroup(g){ const hi = item(g.head.code); if (!hi || hi.k === BLANK || !g.head.text) return false;
+  const parts = g.parts.filter(o => { const pi = item(o.code); return o.ok && pi && pi.k !== BLANK; }).map(o => ({code:item(o.code).code, per:g.head.qty > 0 && o.qty > 0 ? Math.round(o.qty / g.head.qty * 100) / 100 : 1}));
+  saveAlias(g.head.text, hi.code, parts); return true; }
+function choose(code){
+  const r = PK.row, it = item(code), as = r ? $("pkAs").value.trim() : PK.text, rem = !r || $("pkRemember").checked;
+  if (r){ if (key(r.code) !== (it ? it.k : BLANK)) r.xinc = []; r.code = it ? it.code : BLANK; r.ok = true; r.via = ""; }
+  $("picker").close();
+  const g = r ? groupOf(r) : null;
+  if (g){ if (rem && S.cap.db) saveGroup(g); }
+  else if (it && key(code) !== BLANK && as && rem && S.cap.db && !(r && r.part)){
+    saveAlias(as, it.code, (S.aliases.get(norm(as)) || {}).code === it.k ? (S.aliases.get(norm(as)) || {}).parts : []);
+    if (S.draft) for (const o of S.draft.rows) if (o !== r && !o.ok && !o.split && (norm(o.text) === norm(as) || coreText(o.text) === coreText(as))){ o.code = it.code; o.ok = true; o.via = "alias"; }
+  }
+  renderRows(); if (r) scheduleSave();
+}
+$("pkSearch").addEventListener("input", () => { PK.sel = 0; renderPicker(); });
+$("pkSearch").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown"){ PK.sel = Math.min(PK.sel+1, PK.list.length-1); renderPicker(); e.preventDefault(); }
+  else if (e.key === "ArrowUp"){ PK.sel = Math.max(PK.sel-1, 0); renderPicker(); e.preventDefault(); }
+  else if (e.key === "Enter" && PK.list[PK.sel]){ choose(PK.list[PK.sel].k); e.preventDefault(); }
+});
+$("pkResults").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) choose(PK.list[Number(b.dataset.i)].k); });
+$("pkBlank").onclick = () => choose(BLANK);
+$("pkClose").onclick = () => $("picker").close();
+
+/* ---------- shared alias table ---------- */
+/* Saved assignments match on the exact wording first, then on looser forms of it, so a small change in how a customer
+   (or the reader) phrases a line still finds the assignment: brackets and "or similar" dropped, then word order and plurals ignored. */
+function coreText(t){ return norm(String(t || "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\b(or|and)\s+(similar|equivalent|equal|comparable)\b/gi, " ")); }
+function bagText(t){ return coreText(t).split(" ").filter(Boolean).map(w => w.length > 3 && /[a-z]s$/.test(w) && !/ss$/.test(w) ? w.slice(0, -1) : w).sort().join(" "); }
+function indexAliases(){ S.aliasCore = new Map(); S.aliasBag = new Map();
+  for (const [n, v] of S.aliases){ const src = v.raw || n, c = coreText(src), b = bagText(src); if (c && !S.aliasCore.has(c)) S.aliasCore.set(c, v); if (b && !S.aliasBag.has(b)) S.aliasBag.set(b, v); } }
+function findAlias(text){ if (!text) return null; const e = S.aliases.get(norm(text)); if (e) return e; if (!S.aliasCore) indexAliases();
+  const c = coreText(text); return (c && S.aliasCore.get(c)) || (c && S.aliasBag.get(bagText(text))) || null; }
+function applyAliasesToExample(){ const d = S.draft; if (!d || !d.example) return; let ch = false;
+  for (const r of d.rows){ if (r.part || r.split) continue; const a = findAlias(r.text), it = a && item(a.code); if (it && key(r.code) !== it.k){ r.code = it.code; r.ok = !hasExtras(r); r.via = "alias"; ch = true; } }
+  if (ch) renderRows(); }
+function hash(s){ let h = 5381, g = 52711; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h = (h*33) ^ c; g = (g*33) ^ c; } return (h>>>0).toString(36) + (g>>>0).toString(36); }
+async function saveAlias(text, code, parts){
+  const db = S.cap.db, n = norm(text); if (!db || !n) return;
+  parts = (parts || []).map(x => ({code:key(x.code), per:x.per > 0 ? x.per : 1}));
+  const prev = S.aliases.get(n), id = "a" + hash(n);
+  try { await db.doc("aliases/" + id).set({text:n, raw:String(text).slice(0,300), code:key(code), partsJson:JSON.stringify(parts), by:S.uid || "", at:Date.now()});
+    S.aliases.set(n, {code:key(code), raw:String(text).slice(0,300), id, parts}); S.aliasCore = null; renderAssign(); if (!S.catBusy) renderCatbar();
+    toast("Assigned for the team: “" + String(text).slice(0,40) + "” → " + [key(code)].concat(parts.map(x => x.code)).join(" + "), "Undo", async () => { try { if (prev) await db.doc("aliases/" + id).set({text:n, raw:String(text).slice(0,300), code:prev.code, partsJson:JSON.stringify(prev.parts || []), by:S.uid || "", at:Date.now()}); else await db.doc("aliases/" + id).delete(); if (prev) S.aliases.set(n, prev); else S.aliases.delete(n); S.aliasCore = null; renderAssign(); if (!S.catBusy) renderCatbar(); } catch(e){} });
+  } catch(e){ toast("The match was applied here, but couldn't be saved for the team."); }
+}
+
+async function saveReject(text, code){
+  const db = S.cap.db, n = norm(text), c = key(code); if (!n || !c || c === BLANK) return;
+  if (!S.rejects.has(n)) S.rejects.set(n, new Set()); S.rejects.get(n).add(c);
+  if (!db){ toast("Marked wrong for this session only: saving isn't available in this view."); return; }
+  try { await db.doc("rejects/x" + hash(n + "|" + c)).set({text:n, raw:String(text).slice(0,300), code:c, by:S.uid || "", at:Date.now()});
+    const al = S.aliases.get(n); if (al && al.code === c && al.id){ await db.doc("aliases/" + al.id).delete(); S.aliases.delete(n); }
+    toast("Marked wrong for the team: “" + String(text).slice(0,40) + "” is not " + c);
+  } catch(e){ toast("Marked wrong here, but it couldn't be saved for the team."); }
+}
+function renderAssign(){
+  const box = $("asList"); if (!box) return; const q = norm($("asFilter").value);
+  const arr = [...S.aliases.entries()].map(([n, v]) => ({n, code:v.code, raw:v.raw || n, id:v.id, parts:v.parts || []})).filter(a => !q || a.n.indexOf(q) >= 0 || a.code.toLowerCase().indexOf(q) >= 0).sort((a,b) => a.n < b.n ? -1 : 1);
+  box.innerHTML = arr.length ? arr.map(a => { const it = item(a.code); return `<div class="asrow"><div class="w">${esc(a.raw)}</div><div class="t"><span class="mono"><b>${esc(a.code)}</b></span><div class="muted">${it ? esc(it.d || "") : "Not in the loaded catalog"}</div>${a.parts.map(x => { const pi = item(x.code); return `<div style="margin-top:3px"><span class="mono"><b>+ ${esc(x.code)}</b></span>${x.per !== 1 ? " × " + x.per : ""}<div class="muted">${pi ? esc(pi.d || "") : ""}</div></div>`; }).join("")}</div><button class="btn small" data-del="${esc(a.id)}" data-n="${esc(a.n)}">Remove</button></div>`; }).join("")
+    : `<div class="empty">${S.aliases.size ? "No assignments match that search." : "No assignments yet. Add one above, or assign an item on any line in a list."}</div>`;
+  const rj = (S.rejectList || []).filter(a => !q || a.text.indexOf(q) >= 0 || a.code.toLowerCase().indexOf(q) >= 0);
+  if (rj.length) box.innerHTML += '<div class="grp" style="margin-top:10px">Marked wrong: never match this wording to this item</div>' + rj.map(a => { const it = item(a.code); return `<div class="asrow"><div class="w">${esc(a.raw || a.text)}</div><div class="t"><span class="mono"><b>✗ ${esc(a.code)}</b></span><div class="muted">${it ? esc(it.d || "") : ""}</div></div><button class="btn small" data-rdel="${esc(a.id)}">Remove</button></div>`; }).join("");
+}
+$("asFilter").addEventListener("input", renderAssign);
+$("asList").addEventListener("click", async e => { const rb = e.target.closest("[data-rdel]");
+  if (rb && S.cap.db){ rb.disabled = true; try { await S.cap.db.doc("rejects/" + rb.dataset.rdel).delete(); } catch(err){ rb.disabled = false; $("asMsg").textContent = "Couldn't remove that entry."; } return; }
+  const b = e.target.closest("[data-del]"); if (!b || !S.cap.db) return; b.disabled = true;
+  try { await S.cap.db.doc("aliases/" + b.dataset.del).delete(); S.aliases.delete(b.dataset.n); S.aliasCore = null; renderAssign(); if (!S.catBusy) renderCatbar(); } catch(err){ b.disabled = false; $("asMsg").textContent = "Couldn't remove that assignment."; } });
+$("asAdd").onclick = () => { const w = $("asNew").value.trim(); if (!w){ $("asMsg").textContent = "Type the customer's wording first."; return; } if (!S.catalog.length){ $("asMsg").textContent = "Load the RA catalog first."; return; } $("asMsg").textContent = ""; $("asNew").value = ""; openPicker(null, w); };
+$("asNew").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("asAdd").click(); } });
+$("asClose").onclick = () => $("assignDlg").close();
+
+/* ---------- saved lists ---------- */
+let saveT = null, saving = false, dirty = false;
+function scheduleSave(){ const d = S.draft; if (!d || d.example) return; if (!S.cap.db){ $("saveStatus").textContent = "Not saved: saving isn't available in this view"; return; }
+  dirty = true; $("saveStatus").textContent = "Saving…"; clearTimeout(saveT); saveT = setTimeout(doSave, 1200); }
+async function doSave(){
+  const d = S.draft, db = S.cap.db; if (!d || d.example || !db) return; if (!d.id && !d.rows.some(r => !isBlank(r))) { $("saveStatus").textContent = ""; return; } if (saving){ saveT = setTimeout(doSave, 800); return; }
+  saving = true; dirty = false;
+  try { if (!d.id) d.id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    await db.doc("drafts/" + d.id).set({name:d.name || "Untitled list", job:d.job, gnotes:d.gnotes, src:d.src || "", manual:!!d.manual, rows:JSON.stringify(d.rows.filter(r => !isBlank(r))), by:d.by || S.uid || "", at:Date.now()});
+    if (!dirty) $("saveStatus").textContent = "Saved"; $("delDraftBtn").hidden = false;
+  } catch(e){ $("saveStatus").textContent = e && e.code === "permission_denied" ? "Not saved: you have view-only access" : "Couldn't save. Your edits are still on this screen."; }
+  saving = false;
+}
+function renderDraftSel(){
+  const sel = $("draftSel"); let h = '<option value="">Saved lists…</option>';
+  for (const x of S.drafts) h += `<option value="${esc(x.id)}"${S.draft && S.draft.id === x.id ? " selected" : ""}>${esc(x.name || "Untitled list")} · ${new Date(x.at || 0).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</option>`;
+  sel.innerHTML = h; sel.hidden = !S.cap.db;
+}
+function openDraft(id){
+  const x = S.drafts.find(v => v.id === id); if (!x) return; let rows = []; try { rows = JSON.parse(x.rows || "[]"); } catch(e){}
+  for (const r of rows){ r.alts = r.alts || []; r.extras = r.extras || []; r.xinc = r.xinc || []; r.sec = secOf(r); r.id = "r" + (S.seq++); }
+  S.draft = {example:false, id:x.id, name:x.name || "", job:Object.assign({customer:"",show:"",venue:"",delivery:"",ret:"",contact:""}, x.job || {}), gnotes:x.gnotes || [], src:x.src || "", rows, by:x.by, manual:!!x.manual};
+  S.filter = "all"; $("srcText").value = S.draft.src; S.images = []; $("fileStatus").textContent = ""; setRead(""); $("saveStatus").textContent = "Saved"; renderAll();
+}
+$("draftSel").onchange = e => { if (e.target.value) openDraft(e.target.value); };
+$("newBtn").onclick = () => { S.draft = exampleDraft(); applyAliasesToExample(); S.images = []; S.fileName = ""; $("srcText").value = ""; $("fileStatus").textContent = ""; setRead(""); $("saveStatus").textContent = ""; renderAll(); $("srcText").focus(); };
+let delArmed = 0;
+$("delDraftBtn").onclick = async () => {
+  const d = S.draft, db = S.cap.db; if (!d || !d.id || !db) return;
+  if (Date.now() - delArmed > 4000){ delArmed = Date.now(); $("delDraftBtn").textContent = "Click again to delete"; setTimeout(() => { $("delDraftBtn").textContent = "Delete list"; }, 4000); return; }
+  delArmed = 0; $("delDraftBtn").textContent = "Delete list";
+  try { await db.doc("drafts/" + d.id).delete(); S.draft = exampleDraft(); $("srcText").value = ""; $("saveStatus").textContent = ""; renderAll(); toast("List deleted."); } catch(e){ toast("Couldn't delete the list."); }
+};
+
+/* ---------- export ---------- */
+function exportRows(){ const d = S.draft; sortSecs(d); const out = [["LINE","TYPE","ITEMCODE","QTY","NOTES","CUSTOMER_TEXT"]]; let skipped = 0;
+  const ix = incIndex();
+  d.rows.forEach((r, i) => { if (isBlank(r)) return; if (!(r.qty > 0)){ skipped++; return; } const it = item(r.code); out.push([i+1, SECTYPE[secOf(r)], it ? it.code : BLANK, r.qty, exportNote(r, ix), r.text]);
+    if (S.showInc && secOf(r) === "rental" && it && key(it.code) !== BLANK) rowIncludes(r).forEach((c, j) => out.push([(i+1) + "." + (j+1), "RENTAL", c.code, c.qty, "Included with " + c.parent + (c.nc ? ", no charge" : ""), ""])); });
+  return {out, skipped}; }
+function fname(ext){ return ((S.draft.name || "gear-list").replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/\s+/g,"-") || "gear-list") + "-RA." + ext; }
+async function doExport(kind){
+  const d = S.draft; if (!d || !d.rows.length) return; const {out, skipped} = exportRows(), st = $("exportStatus");
+  const csv = out.map(r => r.map(v => { const s = String(v == null ? "" : v); return /[",\n\r\t]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }).join(",")).join("\r\n");
+  const tail = (out.length-1) + " line" + (out.length === 2 ? "" : "s") + (skipped ? ", " + skipped + " with qty 0 left out" : "") + (counts().todo ? ". " + counts().todo + " still marked for review." : ".");
+  const dl = S.cap.downloads;
+  if (!dl){ $("csvFallback").hidden = false; $("csvout").value = csv; st.className = "status"; st.textContent = "File saving isn't available in this view, so the export is shown as text: " + tail; return; }
+  try { let data = csv, ext = "csv";
+    if (kind === "xlsx"){ const ws = XLSX.utils.aoa_to_sheet(out); ws["!cols"] = [{wch:6},{wch:10},{wch:30},{wch:6},{wch:60},{wch:60}]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "RA import"); data = XLSX.write(wb, {type:"array", bookType:"xlsx"}); ext = "xlsx"; }
+    await dl.save({filename:fname(ext), data}); st.className = "status"; st.textContent = "Exported " + tail;
+  } catch(e){ st.className = "status" + (e && e.code === "declined" ? "" : " err"); st.textContent = e && e.code === "declined" ? "Export cancelled." : "Couldn't save the file. Try the other format."; }
+}
+$("csvBtn").onclick = () => doExport("csv"); $("xlsxBtn").onclick = () => doExport("xlsx");
+
+/* ---------- toast ---------- */
+let toastT = null;
+function toast(msg, act, fn){ const t = $("toast"); t.innerHTML = "<span>" + esc(msg) + "</span>" + (act ? "<button>" + esc(act) + "</button>" : ""); t.hidden = false;
+  if (act) t.querySelector("button").onclick = () => { t.hidden = true; fn(); }; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500); }
+
+/* ---------- intake wiring ---------- */
+$("pickFile").onclick = () => $("fileIn").click();
+$("fileIn").onchange = e => { if (e.target.files.length) takeFiles([...e.target.files]); e.target.value = ""; };
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { if (e.dataTransfer && e.dataTransfer.files.length) takeFiles([...e.dataTransfer.files]); });
+$("readBtn").onclick = readList;
+$("manualBtn").onclick = () => {
+  S.draft = { example:false, manual:true, id:null, name:"Manual list", job:{customer:"",show:"",venue:"",delivery:"",ret:"",contact:""}, gnotes:[], src:"", rows:[] };
+  S.filter = "all"; S.images = []; setRead(""); $("saveStatus").textContent = ""; renderAll();
+  const el = document.querySelector('#rows tr.blank input[data-a="text"]'); if (el){ el.scrollIntoView({block:"center"}); el.focus(); }
+};
+
+/* ---------- light / dark ---------- */
+function curTheme(){ const a = document.documentElement.getAttribute("data-theme"); if (a === "dark" || a === "light") return a; try { return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch(e){ return "light"; } }
+function showTheme(){ const t = curTheme(); $("themeIcon").textContent = t === "dark" ? "☾" : "☀"; $("themeLbl").textContent = t === "dark" ? "Dark" : "Light"; $("themeBtn").title = "Switch to " + (t === "dark" ? "light" : "dark") + " mode"; }
+try { const sv = localStorage.getItem("gli-theme"); if (sv === "dark" || sv === "light") document.documentElement.setAttribute("data-theme", sv); } catch(e){}
+$("themeBtn").onclick = () => { const t = curTheme() === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", t); try { localStorage.setItem("gli-theme", t); } catch(e){} showTheme(); };
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showTheme); } catch(e){}
+showTheme();
+
+/* ---------- boot ---------- */
+S.draft = exampleDraft(); renderAll(); renderCatbar();
+async function boot(){
+  const use = n => (window.claude && window.claude.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null));
+  const [db, mcp, sample, downloads, user] = await Promise.all(["db","mcp","sample","downloads","user"].map(use));
+  S.cap = {db, mcp, sample, downloads, user};
+  if (user && user.id) { try { S.uid = await user.id(); } catch(e){} }
+  renderDraftSel();
+  if (!db){ renderCatbar(); return; }
+  loadCatalogFromDb();
+  try { db.collection("aliases").limit(1000).onSnapshot(s => { S.aliases = new Map(); s.docs.forEach(d => { const v = d.data(); if (v && v.text && v.code){ let parts = []; try { parts = JSON.parse(v.partsJson || "[]"); } catch(e){} S.aliases.set(v.text, {code:v.code, raw:v.raw || v.text, id:d.id, parts}); } }); S.aliasCore = null; applyAliasesToExample(); renderAssign(); if (!S.catBusy) renderCatbar(); }, () => {}); } catch(e){}
+  try { db.collection("rejects").limit(1000).onSnapshot(s => { S.rejects = new Map(); S.rejectList = [];
+    s.docs.forEach(d => { const v = d.data(); if (!v || !v.text || !v.code) return; if (!S.rejects.has(v.text)) S.rejects.set(v.text, new Set()); S.rejects.get(v.text).add(v.code); S.rejectList.push({id:d.id, text:v.text, raw:v.raw, code:v.code}); }); renderAssign(); }, () => {}); } catch(e){}
+  try { db.collection("drafts").orderBy("at","desc").limit(60).onSnapshot(s => { S.drafts = s.docs.map(d => Object.assign({id:d.id}, d.data())); renderDraftSel(); }, () => {}); } catch(e){}
+}
+boot();
+})();
+</script>
+
+</body></html>

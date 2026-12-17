@@ -1,0 +1,294 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Connector Path Probe</title>
+<style>
+:root{
+  --bg:#F5F5F2; --surface:#FFFFFF; --surface-2:#FAFAF8;
+  --border:#E3E1DA; --border-strong:#C9C7BE;
+  --ink:#1B1B1A; --muted:#6E6D68;
+  --ml-red:#E30613;
+  --ok-fill:#DFF3E0; --ok-ink:#1B5E27;
+  --bad-fill:#F8D7D7; --bad-ink:#931C1C;
+  --wait-fill:#EDECE7; --wait-ink:#6E6D68;
+  --code-bg:#F2F1EC;
+  --shadow:0 1px 2px rgba(0,0,0,.04), 0 6px 16px rgba(0,0,0,.05);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --ui:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --surface:#1D1D1B; --surface-2:#232321;
+    --border:#34332F; --border-strong:#4A4944;
+    --ink:#ECEBE5; --muted:#9A9994;
+    --ml-red:#F04347;
+    --ok-fill:#1C3823; --ok-ink:#84CE90;
+    --bad-fill:#3D1E1E; --bad-ink:#F08C8C;
+    --wait-fill:#262623; --wait-ink:#9A9994;
+    --code-bg:#181816;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --surface:#1D1D1B; --surface-2:#232321;
+  --border:#34332F; --border-strong:#4A4944;
+  --ink:#ECEBE5; --muted:#9A9994;
+  --ml-red:#F04347;
+  --ok-fill:#1C3823; --ok-ink:#84CE90;
+  --bad-fill:#3D1E1E; --bad-ink:#F08C8C;
+  --wait-fill:#262623; --wait-ink:#9A9994;
+  --code-bg:#181816;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.5;
+  padding-block:28px 56px;padding-left:16px;padding-right:16px}
+.wrap{max-width:760px;margin:0 auto}
+header.top{border-bottom:2px solid var(--ml-red);padding-bottom:14px;margin-bottom:20px}
+h1{font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin:0;max-width:62ch}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 22px}
+button{font:inherit;font-size:13px;font-weight:600;border-radius:7px;padding:8px 15px;cursor:pointer;
+  border:1px solid var(--border-strong);background:var(--surface);color:var(--ink)}
+button:hover{border-color:var(--ml-red);color:var(--ml-red)}
+button.primary{background:var(--ml-red);border-color:var(--ml-red);color:#fff}
+button.primary:hover{opacity:.9;color:#fff}
+button:focus-visible{outline:2px solid var(--ml-red);outline-offset:2px}
+.tests{display:flex;flex-direction:column;gap:12px}
+.t{background:var(--surface);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);
+  overflow:hidden;border-left:4px solid var(--border-strong)}
+.t.ok{border-left-color:var(--ok-ink)}
+.t.bad{border-left-color:var(--bad-ink)}
+.t-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:11px 14px}
+.pill{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  padding:3px 9px;border-radius:9px;flex:none;background:var(--wait-fill);color:var(--wait-ink)}
+.t.ok .pill{background:var(--ok-fill);color:var(--ok-ink)}
+.t.bad .pill{background:var(--bad-fill);color:var(--bad-ink)}
+.t-name{font-weight:650;font-size:13.5px}
+.t-what{color:var(--muted);font-size:12px;flex:1 1 100%;margin:0}
+.t-body{padding:0 14px 12px;font-size:12.5px}
+.t-body p{margin:0 0 6px}
+.hint{color:var(--muted)}
+.hint strong{color:var(--ink)}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;
+  padding:9px 11px;margin:6px 0 0;font-family:var(--mono);font-size:11px;line-height:1.45;
+  white-space:pre-wrap;word-break:break-word;overflow-x:auto;max-height:230px}
+.ms{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11.5px;margin-left:auto;flex:none}
+footer.note{margin-top:26px;padding-top:14px;border-top:1px solid var(--border);
+  color:var(--muted);font-size:12px;max-width:62ch}
+#copied{color:var(--ok-ink);font-size:12.5px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Connector Path Probe</h1>
+    <p class="sub">A fresh, minimal artifact that calls Rental Advantage two ways, to find what the hubs do
+    differently from the standalone reports that still work. Runs on load.</p>
+  </header>
+
+  <div class="bar">
+    <button class="primary" id="rerun">Run again</button>
+    <button id="copy">Copy report</button>
+    <span id="copied" hidden>Copied — paste it back to Claude.</span>
+  </div>
+
+  <div class="tests" id="tests"></div>
+
+  <footer class="note">
+    The last test mounts a sandboxed <code>srcdoc</code> frame and hands it <code>window.claude</code> from
+    this page — the exact bridge every hub module tab runs on. If it fails while the test above it passes, the
+    fault is in that bridge. If both pass, a brand-new artifact reaches the connector and the difference is
+    something the hubs themselves carry.
+  </footer>
+</div>
+
+<script>
+var TESTS = [
+  { id:"runtime", name:"Artifact runtime",
+    what:"Is window.claude present and does the mcp capability resolve on this page?" },
+  { id:"list", name:"Connector inventory",
+    what:"What listTools() reports — which servers this page can reach, and their auth status." },
+  { id:"top", name:"Remote connector, top level",
+    what:"SELECT 1 through “Rental Advantage DB”, called straight from this page. This is what the hub Diagnostics check does." },
+  { id:"frame", name:"Remote connector, inside a sandboxed frame",
+    what:"The same call from inside an iframe that inherited window.claude from its parent — the hub module architecture." }
+];
+
+var state = {};
+var host = document.getElementById("tests");
+
+function render(){
+  host.textContent = "";
+  TESTS.forEach(function(t){
+    var s = state[t.id] || { status:"wait", detail:"" };
+    var el = document.createElement("div");
+    el.className = "t" + (s.status === "ok" ? " ok" : s.status === "bad" ? " bad" : "");
+    var head = document.createElement("div"); head.className = "t-head";
+    var pill = document.createElement("span"); pill.className = "pill";
+    pill.textContent = s.status === "ok" ? "Pass" : s.status === "bad" ? "Fail" : "Running";
+    var nm = document.createElement("span"); nm.className = "t-name"; nm.textContent = t.name;
+    head.appendChild(pill); head.appendChild(nm);
+    if (s.ms != null){ var ms = document.createElement("span"); ms.className = "ms"; ms.textContent = s.ms + " ms"; head.appendChild(ms); }
+    var what = document.createElement("p"); what.className = "t-what"; what.textContent = t.what;
+    head.appendChild(what);
+    el.appendChild(head);
+    var body = document.createElement("div"); body.className = "t-body";
+    if (s.detail){ var p = document.createElement("p"); p.textContent = s.detail; body.appendChild(p); }
+    if (s.hint){ var h = document.createElement("p"); h.className = "hint"; h.innerHTML = s.hint; body.appendChild(h); }
+    if (s.raw){ var pre = document.createElement("pre"); pre.textContent = s.raw; body.appendChild(pre); }
+    if (body.childNodes.length) el.appendChild(body);
+    host.appendChild(el);
+  });
+}
+function set(id, patch){ state[id] = Object.assign(state[id] || {}, patch); render(); }
+
+/* Each code has its own fix — a single generic banner would hide the one action
+   that resolves the page, which is exactly the failure we are chasing today. */
+function hintFor(code, msg){
+  if (/invalid or missing session/i.test(msg || ""))
+    return "The server rejected the MCP session id. Per the MCP spec an unrecognised session must answer <strong>404</strong> (which makes the client open a new one); this answers <strong>400</strong>, so nothing re-connects.";
+  switch (code){
+    case "server_not_connected": return "No callable connector by that name for this viewer. No connector with that display name is callable for this viewer.";
+    case "needs_reauth":         return "Connector credentials lapsed — reconnect it in Settings › Connectors.";
+    case "selection_required":   return "More than one connector carries this display name and none has been chosen yet.";
+    case "not_in_manifest":      return "This page did not declare that (server, tool), or the connector was declined for this page.";
+    case "blocked_by_policy":    return "Organisation policy blocks this tool for this viewer.";
+    case "capability_disabled":  return "MCP was granted but is not usable in this view.";
+    case "not_granted":          return "This view was not granted MCP at all.";
+    case "server_unavailable":   return "Upstream unreachable or timed out — this one is transient.";
+    default: return "";
+  }
+}
+function fail(id, err, ms){
+  var code = (err && err.code) ? String(err.code) : "(no code)";
+  var msg  = (err && err.message) ? String(err.message) : String(err);
+  var raw = "code: " + code + "\nmessage: " + msg;
+  if (err && err.result !== undefined){
+    try { raw += "\nresult: " + JSON.stringify(err.result, null, 2); } catch (e) {}
+  }
+  set(id, { status:"bad", ms:ms, detail:"", hint:hintFor(code, msg), raw:raw });
+}
+
+function q(server, tool, input, opts){
+  return window.claude.use("mcp").then(function(mcp){
+    if (!mcp) throw { code:"capability_disabled", message:"use(\"mcp\") resolved null" };
+    return mcp.callTool(server, tool, input, opts);
+  });
+}
+function rowsOf(res){
+  var p = res && res.payload;
+  if (Array.isArray(p)) return p;
+  if (p && Array.isArray(p.rows)) return p.rows;
+  try {
+    var t = res && res.content && res.content[0] && res.content[0].text;
+    var j = JSON.parse(t);
+    return Array.isArray(j) ? j : (j && j.rows) || null;
+  } catch (e) { return null; }
+}
+
+async function runAll(){
+  TESTS.forEach(function(t){ state[t.id] = { status:"wait" }; });
+  render();
+
+  // 1 — runtime
+  var t0 = Date.now();
+  if (!(window.claude && typeof window.claude.use === "function")){
+    set("runtime", { status:"bad", detail:"window.claude.use is not present on this page.", ms:Date.now()-t0 });
+  } else {
+    try {
+      var mcp = await window.claude.use("mcp");
+      if (!mcp) set("runtime", { status:"bad", ms:Date.now()-t0, detail:"window.claude.use exists, but use(\"mcp\") resolved null — this view cannot run the capability." });
+      else set("runtime", { status:"ok", ms:Date.now()-t0, detail:"window.claude.use present; the mcp namespace resolved." });
+    } catch (e){ fail("runtime", e, Date.now()-t0); }
+  }
+
+  // 2 — inventory
+  t0 = Date.now();
+  try {
+    var mcp2 = await window.claude.use("mcp");
+    if (!mcp2) throw { code:"capability_disabled", message:"use(\"mcp\") resolved null" };
+    var lt = await mcp2.listTools();
+    var lines = (lt.servers || []).map(function(s){
+      return "• " + s.server + "  [" + s.authStatus + "]" + (s.kind ? " kind=" + s.kind : "")
+        + "  tools: " + (s.tools || []).map(function(x){ return x.name; }).join(", ");
+    });
+    set("list", { status: lines.length ? "ok" : "bad", ms:Date.now()-t0,
+      detail: lines.length ? (lt.servers.length + " server(s) reachable from this page.") : "No servers reachable from this page.",
+      raw: lines.join("\n") || "(empty)" });
+  } catch (e){ fail("list", e, Date.now()-t0); }
+
+  // 3 — remote, top level
+  t0 = Date.now();
+  try {
+    var r = await q("Rental Advantage DB", "mysql_query", { query:"SELECT 1 AS ok -- probe top " + Date.now() }, { cache:false });
+    var rows = rowsOf(r);
+    set("top", { status: rows && rows.length ? "ok" : "bad", ms:Date.now()-t0,
+      detail: rows && rows.length ? "The remote connector answered." : "Answered, but with no rows.",
+      raw: JSON.stringify(rows || r, null, 2).slice(0, 900) });
+  } catch (e){ fail("top", e, Date.now()-t0); }
+
+  // 4 — remote, inside a sandboxed srcdoc frame (the hub's architecture)
+  t0 = Date.now();
+  try {
+    var out = await frameCall();
+    if (out.ok) set("frame", { status:"ok", ms:Date.now()-t0, detail:"The bridged frame reached the connector.", raw:out.raw });
+    else fail("frame", out.err, Date.now()-t0);
+  } catch (e){ fail("frame", e, Date.now()-t0); }
+}
+
+/* The hub mounts each module in a same-origin srcdoc frame and hands it the
+   parent's runtime. Reproduced exactly, so a failure here and not in test 3
+   would put the fault in the bridge rather than the connector. */
+function frameCall(){
+  return new Promise(function(resolve){
+    var done = false;
+    function finish(v){ if (!done){ done = true; try { f.remove(); } catch(e){} resolve(v); } }
+    var key = "probe" + Date.now();
+    var src =
+      "<script>try{if(window.parent&&window.parent!==window&&window.parent.claude){window.claude=window.parent.claude}}catch(e){}\n" +
+      "(function(){function send(m){try{parent.postMessage(Object.assign({__k:'" + key + "'},m),'*')}catch(e){}}\n" +
+      "if(!(window.claude&&typeof window.claude.use==='function')){send({ok:false,err:{code:'capability_disabled',message:'no window.claude inside the frame'}});return}\n" +
+      "window.claude.use('mcp').then(function(m){if(!m)throw{code:'capability_disabled',message:'use(\"mcp\") null inside the frame'};\n" +
+      "return m.callTool('Rental Advantage DB','mysql_query',{query:'SELECT 1 AS ok -- probe frame '+Date.now()},{cache:false})})\n" +
+      ".then(function(r){send({ok:true,raw:JSON.stringify(r&&r.payload||r).slice(0,600)})})\n" +
+      ".catch(function(e){send({ok:false,err:{code:e&&e.code?String(e.code):'',message:e&&e.message?String(e.message):String(e),result:e&&e.result}})});})();\n" +
+      "<\/script><p style=\"font:12px sans-serif\">probe frame</p>";
+    function onMsg(ev){
+      var d = ev && ev.data;
+      if (!d || d.__k !== key) return;
+      window.removeEventListener("message", onMsg);
+      finish(d);
+    }
+    window.addEventListener("message", onMsg);
+    var f = document.createElement("iframe");
+    f.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0";
+    document.body.appendChild(f);
+    f.srcdoc = src;
+    setTimeout(function(){ finish({ ok:false, err:{ code:"timeout", message:"the frame did not answer within 45 s" } }); }, 45000);
+  });
+}
+
+document.getElementById("rerun").addEventListener("click", runAll);
+document.getElementById("copy").addEventListener("click", function(){
+  var L = ["MLL Connector Path Probe — " + new Date().toISOString(), ""];
+  TESTS.forEach(function(t){
+    var s = state[t.id] || {};
+    L.push("[" + (s.status === "ok" ? "PASS" : s.status === "bad" ? "FAIL" : "…") + "] " + t.name
+      + (s.ms != null ? "  (" + s.ms + " ms)" : ""));
+    if (s.detail) L.push("    " + s.detail);
+    if (s.raw) L.push(String(s.raw).split("\n").map(function(x){ return "    " + x; }).join("\n"));
+    L.push("");
+  });
+  var txt = L.join("\n");
+  var el = document.getElementById("copied");
+  function shown(){ el.hidden = false; setTimeout(function(){ el.hidden = true; }, 4000); }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(shown, function(){ window.prompt("Copy this:", txt); });
+    else window.prompt("Copy this:", txt);
+  } catch (e){ window.prompt("Copy this:", txt); }
+});
+
+render();
+runAll();
+</script>
+
+</body></html>

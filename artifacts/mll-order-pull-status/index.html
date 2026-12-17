@@ -1,0 +1,2315 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Mll Order Pull Status",
+  "schemaVersion": 1,
+  "description": "Live warehouse pull-status dashboard for a single Main Light rental order. Pick the order via input, in-progress dropdown, or ?so=NNNNN URL. Lines shown nested exactly as written on the order (included accessories under their item, expanded by default), descriptions only. Columns Description / Qty Ordered / Qty Pulled / Qty Outstanding. Header dates section, Shipping Info panel laid out like the RA order (type/carrier/driver/qty, description/tracking, pickup, delivery, with times), overall + per-category percent-pulled. Auto-refreshes every 15s while visible.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>MLL Order Pull Status</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+:root {
+  color-scheme: light;
+  --ml-red: #B11116;
+  --ml-red-dark: #7A0B0E;
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-2: #FAFAF8;
+  --surface-hover: #FAF8F4;
+  --surface-expanded: #FCF7F1;
+  --surface-item: #FAFAF8;
+  --surface-item-hover: #F2EFE8;
+  --border: #E2E0DA;
+  --border-strong: #C8C6BD;
+  --text: #1B1B1A;
+  --muted: #6E6D68;
+  --header-text: #FFFFFF;
+  --header-row-bg: #FAFAF8;
+  --green-fill: #DFF3E0;
+  --green-text: #1F6B2A;
+  --yellow-fill: #FCEFC8;
+  --yellow-text: #8C5800;
+  --red-fill: #F8D7D7;
+  --red-text: #9C1F1F;
+  --blue-fill: #DCE9F7;
+  --blue-text: #1E4E83;
+  --total-bg: #1B1B1A;
+  --total-text: #FFFFFF;
+  --backdrop: rgba(0,0,0,0.18);
+  --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06);
+  --tooltip-bg: #1B1B1A;
+  --tooltip-text: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --meter-track: #E2E0DA;
+  --meter-pulled: #1F6B2A;
+  --meter-outstanding: #B11116;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ml-red: #E13B3E;
+  --ml-red-dark: #B11116;
+  --bg: #131312;
+  --surface: #1E1E1C;
+  --surface-2: #232321;
+  --surface-hover: #2A2A27;
+  --surface-expanded: #2D2A24;
+  --surface-item: #232321;
+  --surface-item-hover: #2D2C28;
+  --border: #353431;
+  --border-strong: #4A4944;
+  --text: #ECECE6;
+  --muted: #9A9994;
+  --header-text: #FFFFFF;
+  --header-row-bg: #232321;
+  --green-fill: #1F3A26;
+  --green-text: #6FCE82;
+  --yellow-fill: #3B2F12;
+  --yellow-text: #F1BC4F;
+  --red-fill: #3A1F1F;
+  --red-text: #F08484;
+  --blue-fill: #1B2C42;
+  --blue-text: #8BB6E8;
+  --total-bg: #050505;
+  --total-text: #FFFFFF;
+  --backdrop: rgba(0,0,0,0.55);
+  --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4);
+  --tooltip-bg: #ECECE6;
+  --tooltip-text: #1B1B1A;
+  --input-bg: #2A2A27;
+  --meter-track: #353431;
+  --meter-pulled: #6FCE82;
+  --meter-outstanding: #E13B3E;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ===== APPBAR ===== */
+header.appbar { background: #000; color: #FFF; padding: 14px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; gap: 8px; }
+.ml-brand { display: flex; align-items: center; gap: 10px; }
+.ml-brand .logo { width: 28px; height: 28px; background: var(--ml-red);
+  display: flex; align-items: center; justify-content: center;
+  color: #FFF; font-weight: 900; font-size: 18px; border-radius: 2px;
+  letter-spacing: -1px; }
+.ml-brand .wordmark { font-weight: 700; font-size: 16px; letter-spacing: 0.04em; }
+.ml-brand .subtitle { font-weight: 400; font-size: 13px; opacity: 0.7;
+  margin-left: 8px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.2); }
+.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: flex; align-items: center; gap: 6px; font-size: 11px;
+  color: rgba(255,255,255,0.75); padding: 4px 8px; border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%;
+  background: #10B981; animation: pulse 2s infinite; }
+.refresh-box.stale .dot { background: #F59E0B; animation: none; }
+.refresh-box.error .dot { background: #EF4444; animation: none; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.15);
+  color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.25); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red);
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+button.icon-only { padding: 5px 8px; font-size: 14px; }
+button.outline { background: transparent; border: 1px solid rgba(255,255,255,0.3); }
+button.outline:hover { background: rgba(255,255,255,0.12); }
+#app-version { font-size: 10px; opacity: 0.55; margin: 0 4px; cursor: pointer;
+  user-select: none; letter-spacing: 0.08em; }
+
+/* ===== ORDER PICKER ===== */
+.orderbar { background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 12px 22px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.orderbar .field { display: flex; flex-direction: column; gap: 4px; }
+.orderbar label.lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--muted); font-weight: 600; }
+.orderbar input[type="text"], .orderbar select { font-family: inherit; font-size: 13px;
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--input-bg); color: var(--text); height: 32px; min-width: 160px; }
+.orderbar select { min-width: 320px; }
+.orderbar button { background: var(--ml-red); color: #FFF; border: 1px solid var(--ml-red);
+  height: 32px; padding: 0 14px; font-weight: 600; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.orderbar button:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.orderbar .spacer { flex: 1; }
+.orderbar .url-hint { font-size: 11px; color: var(--muted); }
+.orderbar .url-hint code { background: var(--surface-2); padding: 1px 5px;
+  border-radius: 3px; font-size: 11px; }
+.site-radios { display: flex; gap: 4px; align-items: center; height: 32px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px;
+  padding: 3px; }
+.site-radios label { display: inline-flex; align-items: center; padding: 4px 12px;
+  border-radius: 14px; cursor: pointer; font-size: 12px; font-weight: 600;
+  color: var(--muted); letter-spacing: 0.04em; user-select: none; transition: all 0.12s; }
+.site-radios label:hover { color: var(--text); }
+.site-radios label.active { background: var(--ml-red); color: #FFF; }
+.site-radios input { display: none; }
+
+/* ===== SUMMARY HEADER (DATES + STATUS) ===== */
+.summary-wrap { background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 14px 22px; display: grid;
+  grid-template-columns: minmax(320px, 1.2fr) minmax(360px, 1fr);
+  gap: 18px 24px; align-items: start; }
+.summary-block { display: flex; flex-direction: column; gap: 6px; }
+.summary-block.dates-block { grid-column: 1 / -1; }
+.summary-block h3 { margin: 0; font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.7px; color: var(--muted); font-weight: 600;
+  border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.order-id-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.order-id-line .num { font-size: 22px; font-weight: 700; color: var(--text); }
+.order-id-line .name { font-size: 14px; color: var(--muted); }
+.meta-row { display: flex; gap: 14px; font-size: 12px; flex-wrap: wrap; }
+.meta-row span strong { color: var(--text); font-weight: 600; }
+.meta-row span { color: var(--muted); }
+.status-chip { display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-chip.green { background: var(--green-fill); color: var(--green-text); }
+.status-chip.yellow { background: var(--yellow-fill); color: var(--yellow-text); }
+.status-chip.red { background: var(--red-fill); color: var(--red-text); }
+.status-chip.blue { background: var(--blue-fill); color: var(--blue-text); }
+.status-chip.muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+.dates-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.date-cell { display: flex; flex-direction: column; gap: 1px; min-width: 130px;
+  padding: 6px 12px; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; flex: 1 1 130px; }
+.date-cell .lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--muted); font-weight: 600; }
+.date-cell .val { font-size: 13px; font-weight: 600; color: var(--text);
+  font-variant-numeric: tabular-nums; }
+.date-cell .day { font-size: 10.5px; color: var(--muted); }
+.date-cell.urgent { background: var(--red-fill); border-color: var(--red-text); }
+.date-cell.urgent .val { color: var(--red-text); }
+.shipinfo-link { display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border: 1px solid var(--ml-red); color: var(--ml-red);
+  background: transparent; border-radius: 16px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.06em; cursor: pointer; text-transform: uppercase;
+  text-decoration: none; align-self: center; white-space: nowrap; }
+.shipinfo-link:hover { background: var(--ml-red); color: #FFF; }
+.shipinfo-link::before { content: "✈"; font-size: 13px; }
+
+.progress-block { display: flex; flex-direction: column; gap: 10px; }
+.progress-row { display: flex; align-items: baseline; gap: 8px; }
+.progress-row .pct { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums;
+  line-height: 1; }
+.progress-row .pct.pulled { color: var(--meter-pulled); }
+.progress-row .pct.outstanding { color: var(--meter-outstanding); }
+.progress-row .pct-label { font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); font-weight: 600; }
+.progress-row .qty { font-size: 12px; color: var(--muted); margin-left: auto;
+  font-variant-numeric: tabular-nums; }
+.bar { height: 10px; background: var(--meter-track); border-radius: 5px; overflow: hidden;
+  display: flex; }
+.bar .seg-pulled { background: var(--meter-pulled); transition: width 0.25s ease; }
+.bar .seg-pulled.partial { background: var(--yellow-text); }
+.details-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border: 1px solid var(--border-strong); color: var(--text); background: var(--surface);
+  border-radius: 14px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+  cursor: pointer; text-transform: uppercase; align-self: flex-start; }
+.details-btn:hover { background: var(--surface-2); border-color: var(--text); }
+.details-btn::before { content: "📊"; font-size: 12px; }
+
+/* ===== TABLE ===== */
+main.content { flex: 1; padding: 16px 22px 60px; max-width: 100%; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); }
+.table-actions { padding: 10px 14px; border-bottom: 1px solid var(--border);
+  background: var(--surface-2); display: flex; gap: 10px; align-items: center;
+  flex-wrap: wrap; font-size: 12px; }
+.table-actions label { display: flex; align-items: center; gap: 4px;
+  font-size: 12px; color: var(--muted); cursor: pointer; }
+.table-actions .expand-all-btn { display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 12px; border: 1px solid var(--ml-red); color: var(--ml-red);
+  background: transparent; border-radius: 12px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.06em; cursor: pointer; text-transform: uppercase; }
+.table-actions .expand-all-btn:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); color: #FFF; }
+/* v2.2.0 - solid buttons so they never read as disabled */
+.table-actions .expand-all-btn { background: var(--ml-red); color: #FFF; }
+.table-actions .expand-all-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* v2.2.0 - shipping table mirrors the RA order layout */
+#ship-panel { width: 980px; }
+.ship-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 6px; }
+.ship-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+  font-weight: 700; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-strong);
+  background: var(--surface-2); }
+.ship-table td { padding: 8px; vertical-align: top; border-bottom: 1px solid var(--border); color: var(--text); }
+.ship-table .st-type { font-weight: 700; color: var(--ml-red); }
+.ship-table .st-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.ship-table .st-when { font-weight: 600; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.ship-table .st-co { font-weight: 600; }
+.ship-table .st-qty { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 9px;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; font-weight: 700; }
+.ship-table .st-note td { background: var(--surface-2); font-size: 11.5px; white-space: pre-wrap; padding-top: 4px; }
+@media (max-width: 900px) {
+  .ship-table thead { display: none; }
+  .ship-table, .ship-table tbody, .ship-table tr, .ship-table td { display: block; width: 100%; }
+  .ship-table tr { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; }
+  .ship-table td { border-bottom: 1px dashed var(--border); }
+  .ship-table td[data-l]::before { content: attr(data-l); display: block; font-size: 9.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 2px; }
+}
+.table-actions .spacer { flex: 1; }
+.table-actions .legend { font-size: 11px; color: var(--muted); display: flex; gap: 12px; }
+.table-actions .legend .swatch { display: inline-block; width: 10px; height: 10px;
+  border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.table-actions .legend .swatch.green { background: var(--green-fill);
+  border: 1px solid var(--green-text); }
+.table-actions .legend .swatch.yellow { background: var(--yellow-fill);
+  border: 1px solid var(--yellow-text); }
+.table-actions .legend .swatch.red { background: var(--red-fill);
+  border: 1px solid var(--red-text); }
+.table-actions .legend .swatch.blue { background: var(--blue-fill);
+  border: 1px solid var(--blue-text); }
+
+table.pulls { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+/* v2.1.0 - view switch + written view */
+.view-seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 14px;
+  overflow: hidden; background: var(--surface); }
+.view-seg button { background: transparent; color: var(--muted); border: none; border-radius: 0;
+  padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.view-seg button:hover { background: var(--surface-hover); color: var(--text); }
+.view-seg button.on { background: var(--ml-red); color: #FFF; }
+.view-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+table.pulls tbody tr.wline { background: var(--surface); color: var(--text); }
+table.pulls tbody tr.wline.has-kids { cursor: pointer; }
+table.pulls tbody tr.wline:hover { background: var(--surface-hover); }
+table.pulls tbody tr.wline.expanded { background: var(--surface-expanded); }
+table.pulls tbody tr.wline td:first-child { box-shadow: inset 4px 0 0 var(--border-strong); }
+table.pulls tbody tr.wline.fully td:first-child { box-shadow: inset 4px 0 0 var(--green-text); }
+table.pulls tbody tr.wline.partial td:first-child { box-shadow: inset 4px 0 0 var(--yellow-text); }
+table.pulls tbody tr.wline.zero td:first-child { box-shadow: inset 4px 0 0 var(--red-text); }
+table.pulls tbody tr.wline.overage td:first-child { box-shadow: inset 4px 0 0 var(--blue-text); }
+table.pulls tbody tr.wline td.item-name .code { color: var(--text); font-weight: 600; }
+table.pulls tbody tr.wline .lineno, table.pulls tbody tr.wchild .lineno { display: inline-block; min-width: 26px;
+  font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.pulls tbody tr.wchild td:first-child { padding-left: 12px; }
+table.pulls tbody tr.wchild td.item-name { padding-left: 44px; }
+table.pulls tbody td.item-name .tag.shared { background: var(--surface-2); color: var(--muted);
+  border: 1px dashed var(--border-strong); }
+table.pulls tbody td.item-name .tag.cat { background: transparent; color: var(--muted); border: 1px solid var(--border);
+  font-weight: 500; }
+.kids-sum { display: inline-block; margin-left: 8px; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+.kids-sum .out { color: var(--red-text); font-weight: 700; }
+.written-note { padding: 7px 14px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border);
+  background: var(--surface); line-height: 1.45; }
+table.pulls thead th { background: var(--header-row-bg); border-bottom: 1px solid var(--border);
+  padding: 10px 12px; text-align: right; font-weight: 600; color: var(--muted);
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px;
+  white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+table.pulls thead th.text-left { text-align: left; }
+table.pulls tbody tr { border-bottom: 1px solid var(--border); }
+table.pulls tbody tr.category-row { background: var(--surface); cursor: pointer;
+  color: var(--text); }
+table.pulls tbody tr.category-row:hover { background: var(--surface-hover); }
+table.pulls tbody tr.category-row.expanded { background: var(--surface-expanded); }
+table.pulls tbody tr.item-row { background: var(--surface-item); color: var(--text); }
+table.pulls tbody tr.item-row:hover { background: var(--surface-item-hover); }
+table.pulls tbody tr.item-row td:first-child { padding-left: 44px;
+  box-shadow: inset 4px 0 0 var(--ml-red); }
+table.pulls tbody tr.item-row.fully td:first-child { box-shadow: inset 4px 0 0 var(--green-text); }
+table.pulls tbody tr.item-row.partial td:first-child { box-shadow: inset 4px 0 0 var(--yellow-text); }
+table.pulls tbody tr.item-row.zero td:first-child { box-shadow: inset 4px 0 0 var(--red-text); }
+table.pulls tbody tr.item-row.overage td:first-child { box-shadow: inset 4px 0 0 var(--blue-text); }
+.overage-tag { display: inline-block; margin-left: 4px; padding: 1px 7px;
+  border-radius: 9px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em;
+  background: var(--blue-fill); color: var(--blue-text); font-variant-numeric: tabular-nums; }
+.line-note { display: block; margin-top: 4px; padding: 3px 8px 3px 24px;
+  background: var(--yellow-fill); color: var(--yellow-text); font-size: 11.5px;
+  border-radius: 4px; line-height: 1.35; white-space: pre-wrap; position: relative;
+  font-style: italic; }
+.line-note::before { content: "📝"; position: absolute; left: 6px; top: 3px;
+  font-style: normal; font-size: 11px; }
+table.pulls tbody td { padding: 8px 12px; text-align: right; vertical-align: middle;
+  font-variant-numeric: tabular-nums; }
+table.pulls tbody td.text-left { text-align: left; }
+table.pulls tbody td.category-name { font-weight: 600; font-size: 13px; }
+table.pulls tbody td.item-name { font-size: 12.5px; }
+table.pulls tbody td.item-name .code { font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px; color: var(--muted); margin-right: 8px; }
+table.pulls tbody td.item-name .desc { color: var(--text); }
+table.pulls tbody td.item-name .tag { display: inline-block; margin-left: 6px;
+  padding: 1px 6px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em;
+  text-transform: uppercase; border-radius: 8px; vertical-align: middle; }
+table.pulls tbody td.item-name .tag.sub { background: var(--blue-fill); color: var(--blue-text); }
+table.pulls tbody td.item-name .tag.roll { background: var(--surface-2); color: var(--muted);
+  border: 1px solid var(--border-strong); }
+table.pulls tbody td.expand-cell { width: 18px; padding-right: 0; color: var(--ml-red); }
+.chev { display: inline-block; width: 0; height: 0;
+  border-left: 4px solid var(--ml-red); border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent; transition: transform 0.15s;
+  vertical-align: middle; margin-right: 6px; }
+.chev.open { transform: rotate(90deg); }
+.qty-chip { display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-weight: 600; font-size: 12px; min-width: 36px; text-align: center;
+  font-variant-numeric: tabular-nums; }
+.qty-chip.green { background: var(--green-fill); color: var(--green-text); }
+.qty-chip.yellow { background: var(--yellow-fill); color: var(--yellow-text); }
+.qty-chip.red { background: var(--red-fill); color: var(--red-text); }
+.qty-chip.blue { background: var(--blue-fill); color: var(--blue-text); }
+.qty-chip.muted { background: var(--surface-2); color: var(--muted); }
+.cat-pct { display: inline-flex; align-items: center; gap: 8px; }
+.cat-pct .mini-bar { width: 80px; height: 6px; background: var(--meter-track);
+  border-radius: 3px; overflow: hidden; }
+.cat-pct .mini-bar .seg { background: var(--meter-pulled); height: 100%; transition: width 0.25s; }
+.cat-pct .mini-bar .seg.partial { background: var(--yellow-text); }
+.cat-pct .mini-bar .seg.zero { background: var(--meter-outstanding); }
+.cat-pct .mini-bar .seg.overage { background: var(--blue-text); }
+.cat-pct .pct-num { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+  min-width: 36px; text-align: right; }
+
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important;
+  font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 10px 12px; }
+.empty-state { padding: 40px 22px; text-align: center; color: var(--muted); font-size: 13px; }
+.empty-state strong { color: var(--text); display: block; margin-bottom: 6px; font-size: 14px; }
+
+/* ===== SIDE PANELS ===== */
+.backdrop { position: fixed; inset: 0; background: var(--backdrop); z-index: 49;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.backdrop.show { opacity: 1; pointer-events: auto; }
+.sidepanel { position: fixed; top: 0; right: 0; bottom: 0; width: 560px;
+  max-width: 95vw; background: var(--surface); color: var(--text);
+  border-left: 1px solid var(--border); box-shadow: -4px 0 20px rgba(0,0,0,0.18);
+  transform: translateX(100%); transition: transform 0.25s ease;
+  z-index: 50; overflow-y: auto; }
+.sidepanel.open { transform: translateX(0); }
+.sidepanel header { background: var(--ml-red); color: #FFF; padding: 14px 18px;
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; z-index: 1; }
+.sidepanel header h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sidepanel header h2 small { display: block; font-size: 11px; opacity: 0.9;
+  margin-top: 2px; font-weight: 400; }
+.sidepanel header button { background: transparent; color: #FFF;
+  border: 1px solid rgba(255,255,255,0.3); padding: 4px 8px; font-size: 14px; }
+.sidepanel .panel-body { padding: 18px; }
+.sidepanel h4 { margin: 18px 0 6px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--muted); font-weight: 700;
+  border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.sidepanel h4:first-of-type { margin-top: 0; }
+.sidepanel .ship-row { background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; }
+.sidepanel .ship-row .ship-type { font-size: 13px; font-weight: 700;
+  color: var(--ml-red); margin-bottom: 4px; letter-spacing: 0.03em; }
+.sidepanel .ship-row .ship-meta { display: grid;
+  grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 12px; margin-top: 6px; }
+.sidepanel .ship-row .ship-meta .lbl { font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); font-weight: 600; }
+.sidepanel .ship-row .ship-meta .val { color: var(--text); }
+.sidepanel .ship-row .ship-notes { margin-top: 8px; padding: 8px 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  font-size: 12px; white-space: pre-wrap; color: var(--text); }
+.sidepanel .addr-block { display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  margin-top: 8px; }
+.sidepanel .addr-card { background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px 12px; font-size: 12px; }
+.sidepanel .addr-card .label { font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+.sidepanel .addr-card .name { font-weight: 600; color: var(--text); }
+.sidepanel .addr-card .addr { color: var(--text); margin-top: 2px; }
+.sidepanel .addr-card .contact { margin-top: 6px; padding-top: 6px;
+  border-top: 1px dashed var(--border); color: var(--text); }
+.sidepanel .addr-card .contact .ph { color: var(--muted); font-size: 11px; }
+.sidepanel .note-block { background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px 12px; margin-bottom: 8px; }
+.sidepanel .note-block .note-time { font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.sidepanel .note-block .note-text { font-size: 12px; color: var(--text);
+  white-space: pre-wrap; }
+.sidepanel .cat-stat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sidepanel .cat-stat-table th, .sidepanel .cat-stat-table td { padding: 6px 8px;
+  text-align: right; border-bottom: 1px solid var(--border); }
+.sidepanel .cat-stat-table th.text-left, .sidepanel .cat-stat-table td.text-left { text-align: left; }
+.sidepanel .cat-stat-table th { font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); font-weight: 600; }
+.sidepanel .cat-stat-table tr.cat-total td { font-weight: 700; background: var(--surface-2);
+  border-top: 2px solid var(--text); }
+
+/* ===== MODAL (DIAG) ===== */
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+  z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+.modal.show { display: flex; }
+.modal .mbox { background: var(--surface); color: var(--text); border-radius: 8px;
+  max-width: 760px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+.modal .mhead { padding: 12px 16px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--ml-red); color: #FFF; border-radius: 8px 8px 0 0; }
+.modal .mhead h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.modal .mhead button { background: transparent; color: #FFF;
+  border: 1px solid rgba(255,255,255,0.3); }
+.modal .mbody { padding: 14px 16px; overflow-y: auto; flex: 1; }
+.modal .mbody .diag-actions { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.modal .mbody .diag-actions button { background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); font-size: 12px; padding: 5px 10px; }
+.modal .mbody .diag-actions button:hover { background: var(--surface-hover); }
+.modal .mbody pre.diag-log { background: var(--surface-2); border: 1px solid var(--border);
+  padding: 10px; font-size: 11px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  border-radius: 4px; max-height: 60vh; overflow: auto; white-space: pre-wrap;
+  color: var(--text); }
+.disambig-list { display: flex; flex-direction: column; gap: 8px; }
+.disambig-list .opt { border: 1px solid var(--border); background: var(--surface-2);
+  border-radius: 6px; padding: 10px 14px; cursor: pointer; transition: all 0.12s;
+  display: flex; align-items: center; gap: 12px; }
+.disambig-list .opt:hover { background: var(--surface-hover); border-color: var(--ml-red); }
+.disambig-list .opt .ids { font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px; color: var(--text); font-weight: 700; min-width: 130px; }
+.disambig-list .opt .meta { flex: 1; font-size: 12px; color: var(--text); }
+.disambig-list .opt .meta .name { font-weight: 600; }
+.disambig-list .opt .meta .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.disambig-list .opt .matchkind { font-size: 9.5px; text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 2px 8px; border-radius: 8px;
+  background: var(--blue-fill); color: var(--blue-text); font-weight: 700;
+  white-space: nowrap; }
+.order-id-line .contract { font-size: 12px; color: var(--muted); font-weight: 500;
+  font-variant-numeric: tabular-nums; padding: 2px 8px; border: 1px solid var(--border);
+  border-radius: 10px; }
+
+/* ===== LOADING + TOASTS ===== */
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.94;
+  display: none; align-items: center; justify-content: center; flex-direction: column;
+  gap: 10px; z-index: 90; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border);
+  border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg);
+  color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px;
+  box-shadow: var(--shadow); z-index: 200; max-width: 400px; }
+.toast.success { background: var(--green-text); color: #FFFFFF; }
+.toast.error { background: var(--red-text); color: #FFFFFF; }
+.toast.warn { background: var(--yellow-text); color: #FFFFFF; }
+
+@media (max-width: 900px) {
+  .summary-wrap { grid-template-columns: 1fr; }
+  .orderbar { padding: 10px 14px; }
+  header.appbar { padding: 10px 14px; }
+  main.content { padding: 12px 14px 40px; }
+  .sidepanel { width: 100vw; }
+  .sidepanel .addr-block { grid-template-columns: 1fr; }
+  .sidepanel .ship-row .ship-meta { grid-template-columns: 1fr; }
+  .date-cell { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .site-radios { flex-wrap: wrap; height: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo">M</span>
+    <span class="wordmark">Main Light</span>
+    <span class="subtitle">Order Pull Status</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box" id="refresh-box" title="Last refresh from Rental Advantage">
+      <span class="dot"></span>
+      <span class="stamp" id="last-refresh">Waiting for order…</span>
+    </div>
+    <span id="app-version" title="Click for diagnostics">v—</span>
+    <button id="btn-diag" class="icon-only outline" title="Open diagnostics">🛠</button>
+    <button id="btn-theme" class="icon-only outline" title="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    <button id="btn-share" class="outline" title="Copy shareable URL for this order">Share</button>
+    <button id="btn-refresh" class="primary">Refresh</button>
+  </div>
+</header>
+
+<div class="orderbar">
+  <div class="field">
+    <label class="lbl" for="order-input">Contract #</label>
+    <input type="text" id="order-input" placeholder="e.g. 177036" autocomplete="off" />
+  </div>
+  <div class="field">
+    <label class="lbl">Site filter</label>
+    <div class="site-radios" id="site-radios">
+      <label data-site="all"><input type="radio" name="site-filter" value="all" checked> ALL</label>
+      <label data-site="1"><input type="radio" name="site-filter" value="1"> DE</label>
+      <label data-site="5"><input type="radio" name="site-filter" value="5"> NJ</label>
+      <label data-site="3"><input type="radio" name="site-filter" value="3"> NV</label>
+    </div>
+  </div>
+  <div class="field" style="flex:1;">
+    <label class="lbl" for="order-select">Or pick an in-progress rental</label>
+    <select id="order-select" style="width:100%;min-width:280px;"><option value="">— loading… —</option></select>
+  </div>
+  <button id="btn-load">Load order</button>
+  <div class="url-hint">Tip: open this view with <code>?so=179236</code> in the URL.</div>
+</div>
+
+<div class="summary-wrap" id="summary-wrap" style="display:none;">
+  <div class="summary-block">
+    <h3>Order</h3>
+    <div class="order-id-line">
+      <span class="num" id="ord-num">—</span>
+      <span class="name" id="ord-name">—</span>
+    </div>
+    <div class="meta-row">
+      <span><strong id="ord-status">—</strong></span>
+      <span>Customer: <strong id="ord-customer">—</strong></span>
+      <span>Ship from: <strong id="ord-site">—</strong></span>
+      <span id="ord-po-wrap" style="display:none;">PO: <strong id="ord-po">—</strong></span>
+    </div>
+  </div>
+
+  <div class="summary-block progress-block">
+    <h3>Pull Progress</h3>
+    <div class="progress-row">
+      <span class="pct pulled" id="pct-pulled">—</span>
+      <span class="pct-label">pulled</span>
+      <span class="qty" id="qty-pulled">— / —</span>
+    </div>
+    <div class="bar"><div class="seg-pulled" id="seg-pulled" style="width:0%"></div></div>
+    <div class="progress-row">
+      <span class="pct outstanding" id="pct-out">—</span>
+      <span class="pct-label">outstanding</span>
+      <span class="qty" id="qty-out">—</span>
+    </div>
+    <button class="details-btn" id="btn-details">Per-category details</button>
+  </div>
+
+  <div class="summary-block dates-block">
+    <h3>Dates</h3>
+    <div class="dates-grid">
+      <div class="date-cell" id="dc-prep">
+        <span class="lbl">Prep Start</span>
+        <span class="val">—</span><span class="day"></span>
+      </div>
+      <div class="date-cell" id="dc-prep-due">
+        <span class="lbl">Prep End</span>
+        <span class="val">—</span><span class="day"></span>
+      </div>
+      <div class="date-cell" id="dc-ship">
+        <span class="lbl">Ship Out</span>
+        <span class="val">—</span><span class="day"></span>
+      </div>
+      <div class="date-cell" id="dc-return">
+        <span class="lbl">Return Due</span>
+        <span class="val">—</span><span class="day"></span>
+      </div>
+      <a class="shipinfo-link" id="shipinfo-link" href="#">Shipping Info</a>
+    </div>
+  </div>
+</div>
+
+<main class="content">
+  <div id="empty-state" class="empty-state">
+    <strong>No order loaded yet.</strong>
+    Pick an in-progress rental from the dropdown, paste an SO/contract number above, or open this view with <code>?so=ORDER_ID</code> in the URL.
+  </div>
+
+  <div class="table-wrap" id="table-wrap" style="display:none;">
+    <div class="table-actions">
+      <button class="expand-all-btn" id="btn-expand-all">Expand all</button>
+      <button class="expand-all-btn" id="btn-collapse-all">Collapse all</button>
+      <label><input type="checkbox" id="cb-show-includes" checked /> Show included accessories</label>
+      <label><input type="checkbox" id="cb-show-notes" checked /> Show line item notes</label>
+      <label><input type="checkbox" id="cb-hide-complete" /> Hide fully-pulled lines</label>
+      <label><input type="checkbox" id="cb-auto-refresh" checked /> Auto-refresh (15s)</label>
+      <div class="spacer"></div>
+      <div class="legend">
+        <span><span class="swatch green"></span>Fully pulled</span>
+        <span><span class="swatch yellow"></span>Partial</span>
+        <span><span class="swatch red"></span>Not started</span>
+        <span><span class="swatch blue"></span>Overage</span>
+      </div>
+    </div>
+    <div class="written-note" id="written-note" style="display:none;">Every line in contract order, package includes under their line.
+      Rental Advantage records pulls by <strong>item</strong>, not by line, so where an item sits on more than one line
+      its pulled units fill the lines top-down in written order, and anything beyond the last line shows as overage there.
+      <span class="tag shared" style="display:inline-block;padding:0 5px;border-radius:8px;font-size:9.5px;font-weight:600;">SHARED</span>
+      marks the lines where that split decides the figure, because the item is short or over.</div>
+    <table class="pulls">
+      <thead>
+        <tr>
+          <th class="text-left" style="width:18px;"></th>
+          <th class="text-left">Description</th>
+          <th style="width:120px;">Qty Ordered</th>
+          <th style="width:120px;">Qty Pulled</th>
+          <th style="width:130px;">Qty Outstanding</th>
+          <th style="width:160px;">Progress</th>
+        </tr>
+      </thead>
+      <tbody id="pull-tbody"></tbody>
+    </table>
+  </div>
+</main>
+
+</div><!-- /app -->
+
+<!-- ===== SIDE PANELS ===== -->
+<div class="backdrop" id="backdrop"></div>
+
+<aside class="sidepanel" id="ship-panel">
+  <header>
+    <h2>Shipping Info<small id="ship-subtitle"></small></h2>
+    <button class="panel-close" data-panel="ship-panel" aria-label="Close">✕</button>
+  </header>
+  <div class="panel-body" id="ship-body"></div>
+</aside>
+
+<aside class="sidepanel" id="cat-panel">
+  <header>
+    <h2>Category Details<small id="cat-subtitle"></small></h2>
+    <button class="panel-close" data-panel="cat-panel" aria-label="Close">✕</button>
+  </header>
+  <div class="panel-body" id="cat-body"></div>
+</aside>
+
+<!-- ===== DISAMBIGUATION MODAL ===== -->
+<div class="modal" id="disambig-modal">
+  <div class="mbox">
+    <div class="mhead">
+      <h3>Multiple orders matched <span id="disambig-query" style="font-weight:400;opacity:0.9;margin-left:6px;"></span></h3>
+      <button id="disambig-close">✕</button>
+    </div>
+    <div class="mbody">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+        Pick which one you want to open:
+      </div>
+      <div class="disambig-list" id="disambig-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DIAG MODAL ===== -->
+<div class="modal" id="diag-modal">
+  <div class="mbox">
+    <div class="mhead">
+      <h3>Diagnostics <span id="diag-version-label" style="font-weight:400;opacity:0.9;font-size:12px;margin-left:8px;"></span></h3>
+      <button id="diag-close">✕</button>
+    </div>
+    <div class="mbody">
+      <div class="diag-actions">
+        <button id="diag-copy">Copy log</button>
+        <button id="diag-download">Download .txt</button>
+        <button id="diag-clear">Clear log</button>
+        <button id="diag-probe">Test DB</button>
+      </div>
+      <pre class="diag-log" id="diag-log"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="progress" id="loading-msg">Loading order…</div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   APP CONSTANTS
+   ============================================================ */
+const APP_VERSION = "2.2.1";
+const APP_BUILD = "2026-11-11";
+/* v2.2.1 (2026-11-11) - order dropdown now lists every prep stage RA tracks (CONFIRMED,
+   PART-SHIP, PART-STAGED, STAGED, PART-STAGED-RET) instead of CONFIRMED/PART-SHIP only, each
+   labelled with its RA status; staging statuses get header chip colours. */
+/* v2.2.0 (2026-11-11) - client-readability pass (Sarah's notes, approved by Dave):
+   - Lines: nested "as written" view only (category/alphabetical view removed); every line
+     expanded on load; solid Expand all + Collapse all buttons; "Show $0.00 items" replaced by
+     "Show included accessories" (on by default); no $0 tags anywhere; rental codes hidden,
+     descriptions only; "Show line item notes" on by default (saved view prefs reset once).
+   - Progress %: counts every line the warehouse pulls (included accessories too), not just priced lines.
+   - Dates: RA stores wall-clock times; they are now displayed as stored (previously shifted
+     to the browser zone, so midnight dates showed a day early). Prep Due renamed Prep End.
+   - Shipping: table laid out like the RA order - Type/Carrier/Driver/Qty | Description/Tracking |
+     Pick Up (date+time, address) | Delivery (date+time, address). Honors RA's hide-carrier /
+     hide-pickup / hide-delivery flags. No pricing. */
+/* v2.1.0 (2026-10-19) - "As written" view (Dave): the order in contract line order, package
+   includes nested under their line (collapsible). RA records pulls by ITEM, never by line, so a
+   line's pulled qty is the item's pulled units filled down the contract in written order -
+   first line first, overage on the last. Lines whose figure depends on that split (item short or over) carry a SHARED tag. Two new
+   queries (lines in sort order; notes per line). Category view unchanged; choice remembered. */
+/* v2.0.0 (2026-08-27) — PORTED to claude.ai Code artifacts: transport rewritten from the
+   retired window.cowork bridge to the artifact runtime mcp capability (display-name
+   addressing), diagnostics download via the downloads capability. No query/math changes. */
+/* v1.0.9 (2026-07-29) — DATA CONNECTOR MIGRATION: swapped the retired local RA DB
+   MCP server for the shared "Rental Advantage DB" web connector (arg name is `query`,
+   response shape is {columns, rows, rowCount}). Also ports the standing bridge-retry
+   standard: 30s client-side timeout + up to 3 nonce'd retries with backoff. Transport
+   change only — no query, math, or feature changes. */
+/* v2 PORT (2026-08-27) — claude.ai Code artifact runtime transport.
+   claude.use("mcp") -> callTool("Rental Advantage DB","mysql_query",{query},{cache:false}).
+   Connector addressed by DISPLAY NAME; fatal connector codes fail fast with a fixing hint.
+   Pattern: ARTIFACT_PORT_RUNBOOK / NAM Dashboard v2.0.1. */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const MCP_FATAL_CODES = ["needs_reauth","server_not_connected","selection_required","not_in_manifest","blocked_by_policy","approval_required","not_granted","capability_disabled","capability_removed"];
+let __mcpNs;
+async function getMcp() {
+  if (__mcpNs !== undefined) return __mcpNs;
+  try {
+    __mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null;
+  } catch (e) { __mcpNs = null; }
+  return __mcpNs;
+}
+function mcpErrorHint(code) {
+  if (code === "server_not_connected") return "Enable the Rental Advantage DB connector for your claude.ai account (Settings > Connectors), then reload.";
+  if (code === "needs_reauth") return "Re-authenticate the Rental Advantage DB connector in claude.ai Settings > Connectors, then reload.";
+  if (code === "not_granted" || code === "approval_required") return "Reload the page and approve the Rental Advantage DB connector prompt.";
+  if (code === "not_in_manifest") return "This page's connector manifest does not cover the call - the artifact needs a republish.";
+  if (code === "blocked_by_policy") return "Connector calls are blocked by organization policy for this artifact.";
+  return "";
+}
+function isFatalMcp(e) { return !!(e && (e.fatal || (e.code && MCP_FATAL_CODES.indexOf(String(e.code)) >= 0))); }
+function fatalMcpError(e) {
+  if (e && e.fatal) return e;
+  const hint = mcpErrorHint(String(e.code));
+  const err = new Error("Connector error (" + e.code + ")" + (hint ? " - " + hint : ""));
+  err.code = e.code; err.fatal = true;
+  return err;
+}
+async function callDb(q) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const err = new Error("This page is not running inside the claude.ai artifact viewer (or the mcp capability is unavailable) - live data cannot load.");
+    err.fatal = true;
+    throw err;
+  }
+  return mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, { cache: false });
+}
+/* v2 PORT — saving goes through the runtime downloads capability (viewer confirms
+   each save); the direct browser path stays as fallback for copies opened outside
+   the viewer (exported snapshots). */
+let __dlNs;
+async function getDownloads() {
+  if (__dlNs !== undefined) return __dlNs;
+  try { __dlNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { __dlNs = null; }
+  return __dlNs;
+}
+async function saveViaCapability(data, filename) {
+  const dl = await getDownloads();
+  if (!dl) return false;
+  try { await dl.save({ filename: filename, data: data }); return true; }
+  catch (e) {
+    const code = e && e.code ? String(e.code) : "";
+    if (code === "declined") return true;
+    if (code === "rate_limited") { alert("A save prompt is already open - answer it first, then try again."); return true; }
+    if (code === "extension_not_enabled" || code === "rejected_extension") { alert("This file type (" + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet."); return true; }
+    return false;
+  }
+}
+const DB_CALL_TIMEOUT_MS = 30000;
+const DB_MAX_ATTEMPTS = 3;
+const REFRESH_INTERVAL_MS = 15000;
+const PENDING_ORDER_LOOKBACK_DAYS = 7;
+const PENDING_ORDER_LOOKAHEAD_DAYS = 60;
+const STORAGE_KEY_THEME = "mll_pull_theme_v1";
+const STORAGE_KEY_DIAG = "mll_pull_diag_v1";
+const STORAGE_KEY_LAST_ORDER = "mll_pull_last_order_v1";
+const STORAGE_KEY_UI = "mll_pull_ui_v2"; // v2.2.0: new key so everyone starts on the new defaults
+
+const ACTIVE_SITE_IDS = [1, 5, 3]; // DE, NJ, NV — TN/FL/MC intentionally excluded
+const A = {
+  state: {
+    orderId: null,
+    order: null,
+    items: [],
+    shippingRows: [],
+    notes: [],
+    pendingOrders: [],
+    expanded: new Set(),
+    hideComplete: false,
+    showZeroPriced: false,
+    showLineNotes: true,
+    autoRefresh: true,
+    siteFilter: "all",
+    viewMode: "written",   // v2.2.0: the only view
+    showIncludes: true,
+    autoExpand: false,
+    lines: [],
+    lineNotes: {},
+    lastRefresh: null
+  },
+  timer: null
+};
+
+/* ============================================================
+   DIAGNOSTICS
+   ============================================================ */
+const Diag = (function () {
+  let entries = [];
+  try { entries = JSON.parse(localStorage.getItem(STORAGE_KEY_DIAG) || "[]"); } catch (e) {}
+  function persist() {
+    try {
+      if (entries.length > 500) entries = entries.slice(-500);
+      localStorage.setItem(STORAGE_KEY_DIAG, JSON.stringify(entries));
+    } catch (e) {}
+  }
+  function log(level, cat, msg, data) {
+    let dataStr = "";
+    try {
+      if (data !== undefined) {
+        dataStr = typeof data === "string" ? data : JSON.stringify(data);
+        if (dataStr.length > 1200) dataStr = dataStr.slice(0, 1200) + " …[truncated]";
+      }
+    } catch (e) { dataStr = String(data); }
+    const entry = { t: new Date().toISOString(), v: level, cat, msg, data: dataStr };
+    entries.push(entry);
+    persist();
+    const line = `[${entry.t.slice(11,19)}] ${level.toUpperCase().padEnd(5)} ${cat.padEnd(12)} ${msg}${dataStr ? " " + dataStr : ""}`;
+    if (level === "error") console.error(line);
+    else if (level === "warn") console.warn(line);
+    else console.log(line);
+  }
+  return {
+    info: (cat, msg, data) => log("info", cat, msg, data),
+    warn: (cat, msg, data) => log("warn", cat, msg, data),
+    error: (cat, msg, data) => log("error", cat, msg, data),
+    entries: () => entries.slice(),
+    clear: () => { entries = []; persist(); },
+    formatText: () => {
+      const header = [
+        `MLL Order Pull Status — Diagnostics`,
+        `Version: ${APP_VERSION} (${APP_BUILD})`,
+        `Captured: ${new Date().toISOString()}`,
+        `Theme: ${document.documentElement.getAttribute("data-theme") || "light"}`,
+        `User-Agent: ${navigator.userAgent}`,
+        `Order: ${A.state.orderId || "(none)"}  | items=${A.state.items.length}  | lastRefresh=${A.state.lastRefresh || "(none)"}`,
+        ``,
+        `———————————————————————————————————————————————————`
+      ].join("\n");
+      const lines = entries.map(e => `[${e.t.slice(11,19)}] ${e.v.toUpperCase().padEnd(5)} ${e.cat.padEnd(12)} ${e.msg}${e.data ? " " + e.data : ""}`);
+      return header + "\n" + lines.join("\n");
+    }
+  };
+})();
+
+window.addEventListener("error", e => {
+  Diag.error("window-error", e.message || "unknown", { filename: e.filename, lineno: e.lineno });
+});
+window.addEventListener("unhandledrejection", e => {
+  Diag.error("promise-reject", (e.reason && e.reason.message) || String(e.reason));
+});
+
+/* ============================================================
+   MCP CALL WRAPPER
+   ============================================================ */
+function parseMysqlResult(res) {
+  // Handles BOTH bridge payload shapes: a bare row array (legacy) and the web
+  // connector's { columns, rows, rowCount } envelope.
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (res.payload !== undefined && res.payload !== null) {
+    const pl = res.payload;
+    if (Array.isArray(pl)) return pl;
+    if (pl && Array.isArray(pl.rows)) return pl.rows;
+  }
+  let payload = null;
+  if (typeof res === "string") {
+    try { payload = JSON.parse(res); } catch (e) { return []; }
+  } else if (res.structuredContent) {
+    payload = res.structuredContent;
+  } else if (res.content && Array.isArray(res.content)) {
+    for (const part of res.content) {
+      if (part && typeof part.text === "string") {
+        try { payload = JSON.parse(part.text); break; } catch (e) {}
+      }
+    }
+  } else {
+    payload = res;
+  }
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload.rows)) return payload.rows;
+  if (payload.error) return [payload];
+  return [];
+}
+
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error((label || "operation") + " timed out after " + ms + "ms")), ms);
+    Promise.resolve(promise).then(
+      v => { clearTimeout(timer); resolve(v); },
+      e => { clearTimeout(timer); reject(e); });
+  });
+}
+async function sql(query) {
+  Diag.info("sql", "exec", { sql: query.replace(/\s+/g, " ").trim().slice(0, 240) });
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    // First attempt is cacheable; retries carry a SQL-comment nonce so the bridge
+    // payload cache cannot replay a poisoned/truncated response.
+    const q = attempt === 1 ? query : query + "\n-- retry:" + Date.now() + ":" + attempt;
+    try {
+      const res = await withTimeout(
+        callDb(q), DB_CALL_TIMEOUT_MS, "db query");
+      if (res && res.isError) {
+        let detail = "unknown";
+        try {
+          if (res.content && res.content[0] && res.content[0].text) {
+            detail = String(res.content[0].text).slice(0, 300);
+          }
+        } catch (e) {}
+        throw new Error("DB tool error: " + detail);
+      }
+      const rows = parseMysqlResult(res);
+      if (Array.isArray(rows) && rows.length === 1 && rows[0] && rows[0].error) {
+        throw new Error("MySQL error: " + rows[0].error);
+      }
+      if (attempt > 1) Diag.info("sql", "retry-ok", { attempt: attempt });
+      return rows;
+    } catch (e) {
+      lastErr = e;
+      Diag.warn("sql", "attempt-fail", { attempt: attempt, msg: e.message });
+      if (isFatalMcp(e)) throw fatalMcpError(e);
+      if (attempt < DB_MAX_ATTEMPTS) {
+        await new Promise(r => setTimeout(r, 500 * attempt));
+      }
+    }
+  }
+  throw lastErr || new Error("db query failed");
+}
+
+/* ============================================================
+   THEME
+   ============================================================ */
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const icon = document.getElementById("theme-icon");
+  if (icon) icon.textContent = theme === "dark" ? "🌙" : "☀";
+  try { localStorage.setItem(STORAGE_KEY_THEME, theme); } catch (e) {}
+}
+(function bootTheme() {
+  let theme = "light";
+  try { theme = localStorage.getItem(STORAGE_KEY_THEME) || "light"; } catch (e) {}
+  applyTheme(theme);
+})();
+
+/* ============================================================
+   UI PREFS
+   ============================================================ */
+function loadUiPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(STORAGE_KEY_UI) || "{}");
+    if (p.hideComplete === true) A.state.hideComplete = true;
+    if (p.showZeroPriced === true) A.state.showZeroPriced = true;
+    if (p.showLineNotes === false) A.state.showLineNotes = false;
+    if (p.autoRefresh === false) A.state.autoRefresh = false;
+    if (p.showIncludes === false) A.state.showIncludes = false;
+    if (p.siteFilter && (p.siteFilter === "all" || ACTIVE_SITE_IDS.includes(parseInt(p.siteFilter)))) {
+      A.state.siteFilter = String(p.siteFilter);
+    }
+  } catch (e) {}
+}
+function saveUiPrefs() {
+  try {
+    localStorage.setItem(STORAGE_KEY_UI, JSON.stringify({
+      hideComplete: A.state.hideComplete,
+      showZeroPriced: A.state.showZeroPriced,
+      showLineNotes: A.state.showLineNotes,
+      autoRefresh: A.state.autoRefresh,
+      showIncludes: A.state.showIncludes,
+      siteFilter: A.state.siteFilter
+    }));
+  } catch (e) {}
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer = null;
+function toast(msg, kind) {
+  const existing = document.querySelector(".toast");
+  if (existing) existing.remove();
+  if (toastTimer) clearTimeout(toastTimer);
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  toastTimer = setTimeout(() => el.remove(), 4500);
+  Diag.info("toast", kind || "info", msg);
+}
+
+/* ============================================================
+   FORMATTERS
+   ============================================================ */
+function fmtDate(s) {
+  if (!s) return { date: "—", day: "" };
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return { date: s, day: "" };
+  // v2.2.0: RA stores wall-clock times (the connector labels them UTC) - format in UTC so they show as entered
+  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const day = d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const hasTime = d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0;
+  const time = hasTime ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }) : "";
+  return { date, day, time };
+}
+/* v2.2.0 - "Mon, Nov 9, 2026 · 4:00 PM" for shipping lines */
+function fmtWhen(s) {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s);
+  const date = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const t = (d.getUTCHours() !== 0 || d.getUTCMinutes() !== 0)
+    ? " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }) : "";
+  return date + t;
+}
+/* wall-clock "now" on the same footing as RA's stored times */
+function wallNowMs() { const n = new Date(); return n.getTime() - n.getTimezoneOffset() * 60000; }
+function fmtRelTime(iso) {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 5) return "just now";
+  if (diffSec < 60) return diffSec + "s ago";
+  if (diffSec < 3600) return Math.floor(diffSec / 60) + "m ago";
+  if (diffSec < 86400) return Math.floor(diffSec / 3600) + "h ago";
+  return d.toLocaleString();
+}
+function statusClass(title) {
+  if (!title) return "muted";
+  const t = title.toUpperCase();
+  if (t === "SHIPPED" || t === "PART-RET" || t === "RETURNED" || t === "CLOSED") return "green";
+  if (t === "PART-SHIP" || t === "PART-STAGED" || t === "PART-STAGED-RET") return "yellow";
+  if (t === "STAGED" || t === "STAGED-RET") return "green";
+  if (t === "CONFIRMED" || t === "PENCIL") return "blue";
+  if (t === "CANCELED" || t === "QUOTE") return "red";
+  return "muted";
+}
+function escHtml(s) {
+  if (s === null || s === undefined) return "";
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+}
+function escSql(s) { return String(s).replace(/'/g, "''"); }
+
+/* ============================================================
+   QUERIES
+   ============================================================ */
+async function loadPendingOrders() {
+  // Always restrict to the three operational warehouses (DE/NJ/NV).
+  // If a specific site is selected, narrow further. TN/FL/MC are never offered.
+  let siteClause = `AND o.site_id IN (${ACTIVE_SITE_IDS.join(",")})`;
+  if (A.state.siteFilter && A.state.siteFilter !== "all") {
+    const id = parseInt(A.state.siteFilter);
+    if (ACTIVE_SITE_IDS.includes(id)) siteClause = `AND o.site_id = ${id}`;
+  }
+  const sql_str = `
+    SELECT o.id, o.rental_contract_number, o.name, ost.title AS status,
+           s.title AS site, o.date_ship
+    FROM mli_orders o
+    JOIN mli_order_statuses ost ON ost.id = o.order_status_id
+    LEFT JOIN mli_sites s ON s.id = o.site_id
+    WHERE o.order_type_id = 1
+      AND o.order_status_id IN (3, 6, 12, 13, 14)   -- v2.2.1: CONFIRMED, PART-SHIP, PART-STAGED, STAGED, PART-STAGED-RET
+      ${siteClause}
+      AND o.date_ship BETWEEN DATE_SUB(CURDATE(), INTERVAL ${PENDING_ORDER_LOOKBACK_DAYS} DAY)
+                          AND DATE_ADD(CURDATE(), INTERVAL ${PENDING_ORDER_LOOKAHEAD_DAYS} DAY)
+    ORDER BY o.date_ship ASC, o.id ASC
+    LIMIT 200`;
+  const rows = await sql(sql_str);
+  A.state.pendingOrders = rows;
+  const sel = document.getElementById("order-select");
+  if (!rows.length) {
+    sel.innerHTML = `<option value="">— no in-progress rentals for this site —</option>`;
+  } else {
+    sel.innerHTML = `<option value="">— pick an order (${rows.length}) —</option>` +
+      rows.map(r => {
+        const d = r.date_ship ? new Date(r.date_ship).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+        const label = `${escHtml(d)}  ${escHtml(r.site || "")}  ${escHtml(r.status)}  •  ${escHtml(r.rental_contract_number || r.id)}  ${escHtml((r.name || "").trim())}`;
+        return `<option value="${r.id}">${label}</option>`;
+      }).join("");
+  }
+  Diag.info("dropdown", "loaded", { n: rows.length, site: A.state.siteFilter });
+}
+
+/** Return orders whose rental_contract_number is an EXACT match to the typed string.
+ *  No fuzzy logic, no name-prefix matching, no id matching from the text field.
+ *  Internal order ids are still usable via the dropdown selection or ?so= URL param.
+ */
+async function lookupOrderMatches(input) {
+  if (!input) return [];
+  const trimmed = String(input).trim();
+  const sql_str = `
+    SELECT o.id,
+           o.rental_contract_number,
+           o.sale_invoice_number,
+           o.name,
+           o.order_type_id,
+           ot.title AS order_type,
+           ost.title AS status_title,
+           s.title AS site_title,
+           o.date_ship,
+           o.created,
+           'contract' AS match_kind
+    FROM mli_orders o
+    LEFT JOIN mli_order_statuses ost ON ost.id = o.order_status_id
+    LEFT JOIN mli_order_types ot ON ot.id = o.order_type_id
+    LEFT JOIN mli_sites s ON s.id = o.site_id
+    WHERE o.rental_contract_number = '${escSql(trimmed)}'
+    ORDER BY o.created DESC
+    LIMIT 25`;
+  return await sql(sql_str);
+}
+
+async function loadOrderData(orderId) {
+  const idNum = parseInt(orderId, 10);
+  if (!idNum || isNaN(idNum)) throw new Error("Invalid order id: " + orderId);
+
+  // 1) Order header + status + site + ship-to address & contact + customer
+  const headerSql = `
+    SELECT o.id, o.rental_contract_number, o.sale_invoice_number, o.name,
+           o.order_type_id, o.order_status_id, ost.title AS status_title,
+           o.site_id, s.title AS site_title, s.description AS site_desc,
+           o.date_prep, o.date_customer_prep_begin, o.date_customer_prep_end,
+           o.date_ship, o.date_receive, o.date_use_begin, o.date_use_end,
+           o.purchase_order, o.po_number,
+           o.customer_id, o.shipping_address_id, o.shipping_contact_id,
+           cc.company AS customer_company,
+           cc.first_name AS customer_first, cc.last_name AS customer_last,
+           sa.company AS ship_company, sa.address1 AS ship_addr1, sa.address2 AS ship_addr2,
+           sa.city AS ship_city, sa.state AS ship_state, sa.zip AS ship_zip,
+           sc.first_name AS ship_first, sc.last_name AS ship_last,
+           sc.phone AS ship_phone, sc.cell AS ship_cell, sc.email AS ship_email
+    FROM mli_orders o
+    LEFT JOIN mli_order_statuses ost ON ost.id = o.order_status_id
+    LEFT JOIN mli_sites s ON s.id = o.site_id
+    LEFT JOIN mli_customers cu ON cu.id = o.customer_id
+    LEFT JOIN mli_contacts cc ON cc.id = cu.contact_id
+    LEFT JOIN mli_contacts sa ON sa.id = o.shipping_address_id
+    LEFT JOIN mli_contacts sc ON sc.id = o.shipping_contact_id
+    WHERE o.id = ${idNum} LIMIT 1`;
+
+  // 2) Line items rolled up by item — also sums amount_total so we know which items are $0
+  const itemsSql = `
+    SELECT i.id AS item_id, i.title AS item_title, i.description AS item_desc,
+           ic.id AS cat_id,
+           COALESCE(ic.title, 'UNCATEGORIZED') AS cat_title,
+           COALESCE(ic.description, '') AS cat_desc,
+           SUM(oi.quantity) AS qty_ordered,
+           SUM(oi.rollover_quantity) AS qty_rollover,
+           SUM(oi.subrent_quantity) AS qty_subrent,
+           SUM(oi.amount_subtotal) AS amount_subtotal,
+           SUM(oi.amount_total) AS amount_total
+    FROM mli_order_items oi
+    JOIN mli_items i ON i.id = oi.item_id
+    LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+    WHERE oi.order_id = ${idNum} AND oi.is_active = 1
+    GROUP BY i.id, i.title, i.description, ic.id, ic.title, ic.description
+    HAVING qty_ordered > 0
+    ORDER BY cat_title, i.title`;
+
+  // 2b) Items that were scanned/handcounted to this order but are NOT on the order line items
+  //     (genuinely rogue overages — pulled even though never ordered)
+  const extraItemsSql = `
+    SELECT i.id AS item_id, i.title AS item_title, i.description AS item_desc,
+           ic.id AS cat_id,
+           COALESCE(ic.title, 'UNCATEGORIZED') AS cat_title,
+           COALESCE(ic.description, '') AS cat_desc
+    FROM mli_items i
+    LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+    WHERE i.id IN (
+      SELECT DISTINCT item_id FROM mli_scan_outs
+       WHERE order_id = ${idNum} AND is_active = 1 AND is_override = 0
+         AND is_lost = 0 AND is_missing = 0 AND scan_in_id IS NULL
+      UNION
+      SELECT DISTINCT item_id FROM mli_scan_out_overrides
+       WHERE order_id = ${idNum} AND is_active = 1
+    )
+    AND i.id NOT IN (
+      SELECT item_id FROM mli_order_items WHERE order_id = ${idNum} AND is_active = 1
+    )
+    ORDER BY cat_title, i.title`;
+
+  // 3) Scanned barcodes (currently-out, exclude lost/missing)
+  const scannedSql = `
+    SELECT item_id, COUNT(*) AS pulled_scanned
+    FROM mli_scan_outs
+    WHERE order_id = ${idNum} AND is_active = 1 AND is_override = 0
+      AND is_lost = 0 AND is_missing = 0 AND scan_in_id IS NULL
+    GROUP BY item_id`;
+
+  // 4) Hand-count overrides
+  const handcountSql = `
+    SELECT item_id, COALESCE(SUM(quantity), 0) AS pulled_handcount
+    FROM mli_scan_out_overrides
+    WHERE order_id = ${idNum} AND is_active = 1
+    GROUP BY item_id`;
+
+  // 5) Shipping rows
+  const shipSql = `
+    SELECT osi.id, osi.sort_order, osi.order_shipping_type_id,
+           ost.title AS shipping_type,
+           tt.title AS transport, tt.description AS transport_desc,
+           osi.description, osi.notes,
+           osi.date_pickup, osi.date_deliver,
+           osi.tracking_number, osi.driver_name, osi.driver_phone,
+           osi.is_dropship, osi.quantity,
+           osi.is_carrier_hidden, osi.is_pickup_hidden, osi.is_deliver_hidden,
+           pa.company AS pickup_company, pa.address1 AS pickup_addr1, pa.address2 AS pickup_addr2,
+           pa.city AS pickup_city, pa.state AS pickup_state, pa.zip AS pickup_zip,
+           da.company AS deliver_company, da.address1 AS deliver_addr1, da.address2 AS deliver_addr2,
+           da.city AS deliver_city, da.state AS deliver_state, da.zip AS deliver_zip,
+           pc.first_name AS pickup_first, pc.last_name AS pickup_last,
+           pc.phone AS pickup_phone, pc.cell AS pickup_cell, pc.email AS pickup_email,
+           dc.first_name AS deliver_first, dc.last_name AS deliver_last,
+           dc.phone AS deliver_phone, dc.cell AS deliver_cell, dc.email AS deliver_email
+    FROM mli_order_shipping_items osi
+    LEFT JOIN mli_order_shipping_types ost ON ost.id = osi.order_shipping_type_id
+    LEFT JOIN mli_transport_types tt ON tt.id = osi.transport_type_id
+    LEFT JOIN mli_contacts pa ON pa.id = osi.pickup_address_id
+    LEFT JOIN mli_contacts da ON da.id = osi.deliver_address_id
+    LEFT JOIN mli_contacts pc ON pc.id = osi.pickup_contact_id
+    LEFT JOIN mli_contacts dc ON dc.id = osi.deliver_contact_id
+    WHERE osi.order_id = ${idNum}
+    ORDER BY osi.sort_order ASC, osi.date_pickup ASC`;
+
+  // 6) Order notes (operations-side special instructions)
+  const notesSql = `
+    SELECT id, description, created
+    FROM mli_order_notes
+    WHERE order_id = ${idNum} AND is_active = 1
+    ORDER BY created DESC LIMIT 50`;
+
+  // 7) Per-line item notes from the contract — joined back through order_items to roll
+  //    up multiple lines per item_id. Distinct notes are concatenated with " ↵ ".
+  const lineNotesSql = `
+    SELECT oi.item_id, GROUP_CONCAT(DISTINCT n.note SEPARATOR ' ↵ ') AS notes
+    FROM mli_order_item_notes n
+    JOIN mli_order_items oi ON oi.id = n.order_item_id
+    WHERE n.order_id = ${idNum} AND n.is_active = 1
+      AND oi.is_active = 1
+      AND n.note IS NOT NULL AND n.note <> ''
+    GROUP BY oi.item_id`;
+
+  // 8) v2.1.0 - every active line in CONTRACT order, for the "As written" view. One level of
+  //    nesting in RA: a package line's includes carry parent_id = that line's id.
+  const linesSql = `
+    SELECT oi.id AS line_id, oi.sort_order, oi.parent_id, oi.item_id,
+           i.title AS item_title, i.description AS item_desc,
+           COALESCE(ic.title, 'UNCATEGORIZED') AS cat_title,
+           oi.quantity, oi.subrent_quantity, oi.rollover_quantity, oi.amount_total
+    FROM mli_order_items oi
+    JOIN mli_items i ON i.id = oi.item_id
+    LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+    WHERE oi.order_id = ${idNum} AND oi.is_active = 1
+    ORDER BY oi.sort_order ASC, oi.id ASC`;
+
+  // 9) v2.1.0 - line notes keyed by the LINE (the category view rolls them up per item)
+  const lineNotesByLineSql = `
+    SELECT n.order_item_id, GROUP_CONCAT(DISTINCT n.note SEPARATOR ' ↵ ') AS notes
+    FROM mli_order_item_notes n
+    WHERE n.order_id = ${idNum} AND n.is_active = 1
+      AND n.note IS NOT NULL AND n.note <> ''
+    GROUP BY n.order_item_id`;
+
+  const [header, items, extraItems, scanned, handcount, ship, notes, lineNotes, lines, notesByLine] = await Promise.all([
+    sql(headerSql), sql(itemsSql), sql(extraItemsSql),
+    sql(scannedSql), sql(handcountSql), sql(shipSql), sql(notesSql), sql(lineNotesSql),
+    sql(linesSql), sql(lineNotesByLineSql)
+  ]);
+
+  if (!header.length) throw new Error("Order " + idNum + " not found");
+
+  const scannedByItem = Object.fromEntries(scanned.map(r => [r.item_id, parseInt(r.pulled_scanned) || 0]));
+  const handcountByItem = Object.fromEntries(handcount.map(r => [r.item_id, parseInt(r.pulled_handcount) || 0]));
+  const notesByItem = Object.fromEntries((lineNotes || []).map(r => [r.item_id, r.notes || ""]));
+
+  // Merge rogue-scan items (pulled but never on the order) as zero-ordered rows
+  for (const x of extraItems) {
+    items.push({
+      item_id: x.item_id,
+      item_title: x.item_title,
+      item_desc: x.item_desc,
+      cat_id: x.cat_id,
+      cat_title: x.cat_title,
+      cat_desc: x.cat_desc,
+      qty_ordered: 0,
+      qty_rollover: 0,
+      qty_subrent: 0,
+      amount_subtotal: 0,
+      amount_total: 0,
+      is_rogue: true
+    });
+  }
+
+  for (const it of items) {
+    it.qty_ordered = parseInt(it.qty_ordered) || 0;
+    it.qty_rollover = parseInt(it.qty_rollover) || 0;
+    it.qty_subrent = parseInt(it.qty_subrent) || 0;
+    it.amount_total = parseFloat(it.amount_total) || 0;
+    it.amount_subtotal = parseFloat(it.amount_subtotal) || 0;
+    it.is_priced = it.amount_total > 0;
+    it.pulled_scanned = scannedByItem[it.item_id] || 0;
+    it.pulled_handcount = handcountByItem[it.item_id] || 0;
+    it.qty_pulled = it.pulled_scanned + it.pulled_handcount;
+    it.line_notes = notesByItem[it.item_id] || "";
+    // Warehouse target excludes subrent + rollover (those don't come from our pull)
+    it.qty_warehouse_target = Math.max(0, it.qty_ordered - it.qty_subrent - it.qty_rollover);
+    it.qty_outstanding = Math.max(0, it.qty_warehouse_target - it.qty_pulled);
+    it.qty_overage = Math.max(0, it.qty_pulled - it.qty_warehouse_target);
+    if (it.qty_overage > 0) it.fulfillment = "overage";
+    else if (it.qty_pulled >= it.qty_warehouse_target && it.qty_warehouse_target > 0) it.fulfillment = "fully";
+    else if (it.qty_pulled > 0) it.fulfillment = "partial";
+    else if (it.qty_warehouse_target === 0) it.fulfillment = "external"; // 100% sub or roll
+    else it.fulfillment = "zero";
+  }
+
+  // Stable sort: by category, then item title
+  items.sort((a, b) => (a.cat_title || "").localeCompare(b.cat_title || "")
+                       || (a.item_title || "").localeCompare(b.item_title || ""));
+
+  const lineNotesMap = Object.fromEntries((notesByLine || []).map(r => [r.order_item_id, r.notes || ""]));
+  return { header: header[0], items, ship, notes, lines: lines || [], lineNotes: lineNotesMap };
+}
+
+/* ============================================================
+   v2.1.0 - "AS WRITTEN" MODEL
+   Pulls are recorded per ITEM. An item's pulled units are filled down
+   its lines in contract order (first line first); anything past the
+   last line's target is overage on that last line. Lines whose target
+   is 0 (fully sub-rented / rolled over) take nothing.
+   ============================================================ */
+function buildWrittenModel(items, rawLines, notesByLine) {
+  const pool = {}, rogue = [];
+  for (const it of items) {
+    if (it.is_rogue) rogue.push(it);
+    else pool[it.item_id] = (pool[it.item_id] || 0) + it.qty_pulled;
+  }
+  const lines = (rawLines || []).map(r => ({
+    line_id: r.line_id, sort_order: parseInt(r.sort_order) || 0,
+    parent_id: r.parent_id == null ? null : r.parent_id, item_id: r.item_id,
+    item_title: r.item_title, item_desc: r.item_desc, cat_title: r.cat_title,
+    qty_ordered: parseInt(r.quantity) || 0, qty_subrent: parseInt(r.subrent_quantity) || 0,
+    qty_rollover: parseInt(r.rollover_quantity) || 0, amount_total: parseFloat(r.amount_total) || 0,
+    line_notes: (notesByLine && notesByLine[r.line_id]) || "", children: []
+  }));
+  const byId = new Map(lines.map(l => [l.line_id, l]));
+  const linesPerItem = {};
+  for (const l of lines) linesPerItem[l.item_id] = (linesPerItem[l.item_id] || 0) + 1;
+  const lastLineOfItem = {};
+  for (const l of lines) lastLineOfItem[l.item_id] = l;
+  for (const l of lines) {
+    l.is_priced = l.amount_total > 0;
+    l.shared_n = linesPerItem[l.item_id] || 1;
+    l.qty_warehouse_target = Math.max(0, l.qty_ordered - l.qty_subrent - l.qty_rollover);
+    const left = pool[l.item_id] || 0;
+    l.qty_pulled = Math.min(left, l.qty_warehouse_target);
+    pool[l.item_id] = left - l.qty_pulled;
+  }
+  const itemTarget = {}, itemPulled = {};
+  for (const l of lines) itemTarget[l.item_id] = (itemTarget[l.item_id] || 0) + l.qty_warehouse_target;
+  for (const id in pool) itemPulled[id] = 0;
+  for (const it of items) if (!it.is_rogue) itemPulled[it.item_id] = (itemPulled[it.item_id] || 0) + it.qty_pulled;
+  for (const l of lines) {                     // the split only changes what a line shows when the item is short or over
+    const tp = itemPulled[l.item_id] || 0, tt = itemTarget[l.item_id] || 0;
+    l.split_matters = l.shared_n > 1 && tp !== tt;
+  }
+  for (const id in lastLineOfItem) {           // whatever is left over is overage on the item's last line
+    const l = lastLineOfItem[id];
+    if ((pool[id] || 0) > 0) { l.qty_pulled += pool[id]; pool[id] = 0; }
+  }
+  for (const l of lines) {
+    l.qty_outstanding = Math.max(0, l.qty_warehouse_target - l.qty_pulled);
+    l.qty_overage = Math.max(0, l.qty_pulled - l.qty_warehouse_target);
+    if (l.qty_overage > 0) l.fulfillment = "overage";
+    else if (l.qty_warehouse_target > 0 && l.qty_pulled >= l.qty_warehouse_target) l.fulfillment = "fully";
+    else if (l.qty_pulled > 0) l.fulfillment = "partial";
+    else if (l.qty_warehouse_target === 0) l.fulfillment = "external";
+    else l.fulfillment = "zero";
+  }
+  const top = [];
+  for (const l of lines) {
+    const par = l.parent_id != null ? byId.get(l.parent_id) : null;
+    if (par && par !== l) par.children.push(l); else top.push(l);
+  }
+  let n = 0;
+  for (const t of top) { t.lineno = ++n; t.children.forEach((c, i) => { c.lineno = n + "." + (i + 1); }); }
+  return { top, rogue };
+}
+
+/* ============================================================
+   RENDER — TOP SUMMARY
+   ============================================================ */
+function renderSummary() {
+  const o = A.state.order;
+  if (!o) { document.getElementById("summary-wrap").style.display = "none"; return; }
+  document.getElementById("summary-wrap").style.display = "grid";
+
+  // Display the contract number as the primary order identifier; fall back to internal id.
+  const primaryNum = o.rental_contract_number || o.sale_invoice_number || o.id;
+  document.getElementById("ord-num").textContent = "Order #" + primaryNum;
+  document.getElementById("ord-name").textContent = (o.name || "").trim() || "(no name)";
+
+  const statCls = statusClass(o.status_title);
+  document.getElementById("ord-status").innerHTML =
+    `<span class="status-chip ${statCls}">${escHtml(o.status_title || "—")}</span>`;
+  // Customer name: prefer mli_customers→mli_contacts.company, then order-level ship-to, then first shipping leg deliver_company
+  const firstShip = (A.state.shippingRows || []).find(r => r.deliver_company);
+  const customerName = o.customer_company
+    || o.ship_company
+    || (firstShip && firstShip.deliver_company)
+    || [o.customer_first, o.customer_last].filter(Boolean).join(" ")
+    || "—";
+  document.getElementById("ord-customer").textContent = customerName;
+  document.getElementById("ord-site").textContent = o.site_title
+    ? `${o.site_title} (${o.site_desc || ""})`.replace(/\s+\(\)$/, "")
+    : "—";
+  const po = o.purchase_order || o.po_number || "";
+  if (po) {
+    document.getElementById("ord-po-wrap").style.display = "";
+    document.getElementById("ord-po").textContent = po;
+  } else {
+    document.getElementById("ord-po-wrap").style.display = "none";
+  }
+
+  setDate("dc-prep", o.date_customer_prep_begin || o.date_prep);
+  setDate("dc-prep-due", o.date_customer_prep_end || o.date_prep);
+  setDate("dc-ship", o.date_ship, true);
+  setDate("dc-return", o.date_receive);
+
+  // v2.2.0: pull progress counts EVERY line the warehouse pulls, included accessories too.
+  let totalTarget = 0, totalPulled = 0;
+  for (const it of A.state.items) {
+    if (it.is_rogue) continue;
+    totalTarget += it.qty_warehouse_target;
+    totalPulled += Math.min(it.qty_pulled, it.qty_warehouse_target);
+  }
+  const pctPulled = totalTarget > 0 ? Math.round((totalPulled / totalTarget) * 100) : 0;
+  const pctOut = totalTarget > 0 ? 100 - pctPulled : 0;
+  document.getElementById("pct-pulled").textContent = pctPulled + "%";
+  document.getElementById("pct-out").textContent = pctOut + "%";
+  document.getElementById("qty-pulled").textContent = `${totalPulled.toLocaleString()} / ${totalTarget.toLocaleString()}`;
+  document.getElementById("qty-out").textContent = `${(totalTarget - totalPulled).toLocaleString()} remaining`;
+  const seg = document.getElementById("seg-pulled");
+  seg.style.width = pctPulled + "%";
+  seg.classList.toggle("partial", pctPulled > 0 && pctPulled < 100);
+}
+
+function setDate(cellId, iso, highlightWhenSoon) {
+  const cell = document.getElementById(cellId);
+  if (!cell) return;
+  const { date, day, time } = fmtDate(iso);
+  cell.querySelector(".val").textContent = date;
+  cell.querySelector(".day").textContent = time ? day + " · " + time : day;
+  cell.classList.remove("urgent");
+  if (highlightWhenSoon && iso) {
+    const diffDays = (new Date(iso).getTime() - wallNowMs()) / 86400000;
+    if (diffDays < 2) cell.classList.add("urgent");
+  }
+}
+
+/* ============================================================
+   RENDER — TABLE
+   ============================================================ */
+function groupItemsByCategory() {
+  const map = new Map();
+  for (const it of A.state.items) {
+    const key = it.cat_id || ("u_" + it.cat_title);
+    if (!map.has(key)) {
+      map.set(key, {
+        cat_id: it.cat_id || key,
+        cat_title: it.cat_title,
+        cat_desc: it.cat_desc,
+        items: [],
+        qty_ordered: 0, qty_pulled: 0, qty_target: 0, qty_outstanding: 0,
+        qty_overage: 0, qty_subrent: 0, qty_rollover: 0,
+        priced_target: 0, priced_pulled: 0, priced_outstanding: 0
+      });
+    }
+    const g = map.get(key);
+    g.items.push(it);
+    g.qty_ordered += it.qty_ordered;
+    g.qty_target += it.qty_warehouse_target;
+    g.qty_pulled += it.qty_pulled;
+    g.qty_outstanding += it.qty_outstanding;
+    g.qty_overage += it.qty_overage;
+    g.qty_subrent += it.qty_subrent;
+    g.qty_rollover += it.qty_rollover;
+    if (!it.is_rogue) {   // v2.2.0: all lines count (field names kept)
+      g.priced_target += it.qty_warehouse_target;
+      g.priced_pulled += Math.min(it.qty_pulled, it.qty_warehouse_target);
+      g.priced_outstanding += it.qty_outstanding;
+    }
+  }
+  return [...map.values()].sort((a, b) => a.cat_title.localeCompare(b.cat_title));
+}
+
+function paintViewSwitch() {
+  const w = A.state.viewMode === "written";
+  document.querySelectorAll("#view-seg button").forEach(b => {
+    const on = b.dataset.view === A.state.viewMode;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const note = document.getElementById("written-note"); if (note) note.style.display = w ? "" : "none";
+  const inc = A.state.showIncludes;
+  const be = document.getElementById("btn-expand-all"), bc = document.getElementById("btn-collapse-all");
+  if (be) be.disabled = !inc; if (bc) bc.disabled = !inc;
+}
+
+function writtenPulledChip(l) {
+  return l.fulfillment === "fully" ? "green" : l.fulfillment === "partial" ? "yellow"
+       : l.fulfillment === "overage" ? "blue" : l.fulfillment === "zero" ? "red" : "muted";
+}
+
+function writtenRow(l, kind, expanded) {
+  const cls = l.fulfillment;
+  const outChipCls = l.qty_outstanding === 0 ? "muted" : (l.qty_pulled > 0 ? "yellow" : "red");
+  let tags = "";
+  if (l.qty_subrent > 0) tags += ` <span class="tag sub" title="${l.qty_subrent} unit${l.qty_subrent===1?"":"s"} subrented - not from our warehouse">SUB ${l.qty_subrent}</span>`;
+  if (l.qty_rollover > 0) tags += ` <span class="tag roll" title="${l.qty_rollover} unit${l.qty_rollover===1?"":"s"} rolled over - already on-site">ROLL ${l.qty_rollover}</span>`;
+  if (l.is_rogue) tags += ` <span class="tag sub" title="Scanned to this order but not on the contract">UNORDERED</span>`;
+  if (l.split_matters) tags += ` <span class="tag shared" title="This item is on ${l.shared_n} lines and is not pulled exactly to the total. RA records pulls by item, so its pulled units fill these lines top-down in written order - earlier lines fill first.">SHARED ×${l.shared_n}</span>`;
+  const pct = l.qty_warehouse_target > 0
+    ? Math.min(100, Math.round((Math.min(l.qty_pulled, l.qty_warehouse_target) / l.qty_warehouse_target) * 100))
+    : (l.qty_pulled > 0 ? 100 : 0);
+  const barCls = cls === "fully" ? "" : cls === "zero" ? "zero" : cls === "overage" ? "overage" : "partial";
+  const note = (A.state.showLineNotes && l.line_notes) ? `<span class="line-note">${escHtml(l.line_notes)}</span>` : "";
+  const kids = l.children || [];
+  let kidsSum = "";
+  if (kind === "top" && kids.length && A.state.showIncludes) {
+    const kOut = kids.reduce((a, c) => a + c.qty_outstanding, 0);
+    kidsSum = `<span class="kids-sum">${kids.length} include${kids.length === 1 ? "" : "s"}${kOut > 0 ? ` · <span class="out">${kOut.toLocaleString()} outstanding</span>` : " · all pulled"}</span>`;
+  }
+  const rowCls = kind === "top"
+    ? `wline ${cls}${kids.length && A.state.showIncludes ? " has-kids" : ""}${expanded ? " expanded" : ""}`
+    : `item-row wchild ${cls}`;
+  const chev = kind === "top" && kids.length && A.state.showIncludes ? `<span class="chev ${expanded ? "open" : ""}"></span>` : "";
+  return `
+    <tr class="${rowCls}" data-line-id="${escHtml(l.line_id)}" data-item-id="${l.item_id}">
+      <td class="expand-cell">${chev}</td>
+      <td class="text-left item-name">
+        <span class="lineno">${escHtml(String(l.lineno || ""))}</span><span class="desc">${escHtml(l.item_desc || l.item_title || "")}</span>${tags}${kidsSum}${note}
+      </td>
+      <td>${l.qty_ordered.toLocaleString()}</td>
+      <td><span class="qty-chip ${writtenPulledChip(l)}">${l.qty_pulled.toLocaleString()}</span>${l.qty_overage > 0 ? `<span class="overage-tag" title="${l.qty_overage} pulled beyond this line">+${l.qty_overage.toLocaleString()}</span>` : ""}</td>
+      <td>${l.qty_outstanding > 0 ? `<span class="qty-chip ${outChipCls}">${l.qty_outstanding.toLocaleString()}</span>` : `<span class="qty-chip muted">0</span>`}</td>
+      <td><span class="cat-pct">
+        <span class="mini-bar"><span class="seg ${barCls}" style="width:${pct}%"></span></span>
+        <span class="pct-num">${pct}%${l.qty_overage > 0 ? "+" : ""}</span>
+      </span></td>
+    </tr>`;
+}
+
+function renderWrittenTable() {
+  const tbody = document.getElementById("pull-tbody");
+  document.getElementById("table-wrap").style.display = "";
+  document.getElementById("empty-state").style.display = "none";
+  const model = buildWrittenModel(A.state.items, A.state.lines, A.state.lineNotes);
+  A.state.writtenModel = model;
+  if (A.state.autoExpand) {   // v2.2.0: a freshly loaded order opens fully expanded
+    for (const t of model.top) if (t.children.length) A.state.expanded.add("line:" + t.line_id);
+    A.state.autoExpand = false;
+  }
+  if (!model.top.length && !model.rogue.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No active line items on this order.</td></tr>`;
+    return;
+  }
+  const done = l => l.qty_outstanding === 0 && l.qty_overage === 0;
+  const rows = [];
+  let gOrd = 0, gPul = 0, gOut = 0, gOver = 0, shown = 0;
+  const add = l => { gOrd += l.qty_ordered; gPul += l.qty_pulled; gOut += l.qty_outstanding; gOver += l.qty_overage; };
+  for (const t of model.top) {
+    const kids = t.children;
+    const visKids = A.state.hideComplete ? kids.filter(k => !done(k)) : kids;
+    if (A.state.hideComplete && done(t) && !visKids.length) continue;
+    const expanded = A.state.expanded.has("line:" + t.line_id);
+    rows.push(writtenRow(t, "top", expanded)); add(t); shown++;
+    for (const k of kids) add(k);
+    if (expanded && A.state.showIncludes) for (const k of visKids) rows.push(writtenRow(k, "child"));
+  }
+  if (model.rogue.length) {
+    rows.push(`<tr class="category-row"><td></td><td class="text-left category-name" colspan="5">Not on the contract
+      <span style="color:var(--muted);font-weight:400;font-size:11px;margin-left:6px;">scanned to this order but never written</span></td></tr>`);
+    for (const r of model.rogue) {
+      const l = { line_id: "rogue-" + r.item_id, lineno: "—", item_id: r.item_id, item_title: r.item_title, item_desc: r.item_desc,
+        qty_ordered: 0, qty_subrent: 0, qty_rollover: 0, qty_warehouse_target: 0, qty_pulled: r.qty_pulled,
+        qty_outstanding: 0, qty_overage: r.qty_pulled, fulfillment: "overage", is_rogue: true, shared_n: 1,
+        line_notes: "", children: [] };
+      rows.push(writtenRow(l, "child")); add(l);
+    }
+  }
+  if (!shown && !model.rogue.length) rows.push(`<tr><td colspan="6" class="empty-state">Every line is fully pulled.</td></tr>`);
+  rows.push(`
+    <tr class="total-row">
+      <td></td>
+      <td class="text-left">ORDER TOTAL <span style="font-weight:400;opacity:0.7;font-size:11px;">(every line as written, includes counted)</span></td>
+      <td>${gOrd.toLocaleString()}</td>
+      <td>${gPul.toLocaleString()}${gOver > 0 ? `<span class="overage-tag" style="margin-left:6px;">+${gOver.toLocaleString()}</span>` : ""}</td>
+      <td>${gOut.toLocaleString()}</td>
+      <td></td>
+    </tr>`);
+  tbody.innerHTML = rows.join("");
+}
+
+function renderTable() {
+  paintViewSwitch();
+  return renderWrittenTable();   // v2.2.0: nested view only; category renderer below is retired
+  const tbody = document.getElementById("pull-tbody");
+  const groups = groupItemsByCategory();
+  if (!A.state.items.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No active line items on this order.</td></tr>`;
+    document.getElementById("table-wrap").style.display = "";
+    document.getElementById("empty-state").style.display = "none";
+    return;
+  }
+  document.getElementById("table-wrap").style.display = "";
+  document.getElementById("empty-state").style.display = "none";
+
+  // Visibility helper: hide $0 items unless the user enabled "Show $0.00 items".
+  // Rogue overages (scanned but never ordered) are always shown — they need attention.
+  const isVisible = (it) => {
+    if (!A.state.showZeroPriced && !it.is_priced && !it.is_rogue) return false;
+    if (A.state.hideComplete && it.qty_outstanding === 0 && it.qty_overage === 0) return false;
+    return true;
+  };
+
+  const rows = [];
+  let grandOrdered = 0, grandPulled = 0, grandOut = 0, grandOver = 0;
+  let hiddenZero = 0;
+
+  for (const g of groups) {
+    const visibleItems = g.items.filter(isVisible);
+    // Skip categories with no visible items
+    if (!visibleItems.length) {
+      hiddenZero += g.items.filter(i => !i.is_priced && !i.is_rogue).length;
+      continue;
+    }
+
+    // Per-category visible aggregates
+    let cOrd = 0, cPul = 0, cOut = 0, cOver = 0, cTar = 0;
+    for (const it of visibleItems) {
+      cOrd += it.qty_ordered;
+      cPul += it.qty_pulled;
+      cOut += it.qty_outstanding;
+      cOver += it.qty_overage;
+      cTar += it.qty_warehouse_target;
+    }
+    grandOrdered += cOrd; grandPulled += cPul; grandOut += cOut; grandOver += cOver;
+
+    const expanded = A.state.expanded.has("cat:" + g.cat_id);
+    const catPctPulled = cTar > 0 ? Math.min(100, Math.round((Math.min(cPul, cTar) / cTar) * 100)) : (cPul > 0 ? 100 : 0);
+    let catState; // for chip + bar color
+    if (cOver > 0) catState = "overage";
+    else if (catPctPulled === 100 && cTar > 0) catState = "fully";
+    else if (catPctPulled === 0) catState = "zero";
+    else catState = "partial";
+    const catBarClass = catState === "fully" ? "" : catState === "zero" ? "zero" : catState === "overage" ? "overage" : "partial";
+    const catChipCls = catState === "fully" ? "green" : catState === "overage" ? "blue" : catState === "zero" ? "red" : "yellow";
+
+    rows.push(`
+      <tr class="category-row ${expanded ? "expanded" : ""}" data-cat-id="${escHtml(g.cat_id)}">
+        <td class="expand-cell"><span class="chev ${expanded ? "open" : ""}"></span></td>
+        <td class="text-left category-name">${escHtml(g.cat_title)}
+          <span style="color:var(--muted);font-weight:400;font-size:11px;margin-left:6px;">${visibleItems.length} item${visibleItems.length === 1 ? "" : "s"}</span>
+        </td>
+        <td>${cOrd.toLocaleString()}</td>
+        <td><span class="qty-chip ${catChipCls}">${cPul.toLocaleString()}</span>${cOver > 0 ? `<span class="overage-tag" title="${cOver} pulled beyond what was ordered">+${cOver.toLocaleString()}</span>` : ""}</td>
+        <td>${cOut > 0
+            ? `<span class="qty-chip ${catState === "zero" ? "red" : "yellow"}">${cOut.toLocaleString()}</span>`
+            : `<span class="qty-chip muted">0</span>`}</td>
+        <td><span class="cat-pct">
+          <span class="mini-bar"><span class="seg ${catBarClass}" style="width:${catPctPulled}%"></span></span>
+          <span class="pct-num">${catPctPulled}%${cOver > 0 ? "+" : ""}</span>
+        </span></td>
+      </tr>`);
+
+    if (expanded) {
+      for (const it of visibleItems) {
+        const cls = it.fulfillment;
+        const pulledChipCls = cls === "fully" ? "green"
+                            : cls === "partial" ? "yellow"
+                            : cls === "overage" ? "blue"
+                            : cls === "zero" ? (it.qty_ordered === 0 ? "muted" : "red")
+                            : "muted";
+        const outChipCls = it.qty_outstanding === 0 ? "muted" : (it.qty_pulled > 0 ? "yellow" : "red");
+        let tags = "";
+        if (it.qty_subrent > 0) tags += ` <span class="tag sub" title="${it.qty_subrent} unit${it.qty_subrent===1?"":"s"} subrented — not from our warehouse">SUB ${it.qty_subrent}</span>`;
+        if (it.qty_rollover > 0) tags += ` <span class="tag roll" title="${it.qty_rollover} unit${it.qty_rollover===1?"":"s"} rolled over — already on-site">ROLL ${it.qty_rollover}</span>`;
+        if (it.is_rogue) tags += ` <span class="tag sub" title="Scanned to this order but not on the contract">UNORDERED</span>`;
+        if (!it.is_priced && !it.is_rogue) tags += ` <span class="tag roll" title="Line total is $0 — typically a free include">$0</span>`;
+        const pct = it.qty_warehouse_target > 0
+          ? Math.min(100, Math.round((Math.min(it.qty_pulled, it.qty_warehouse_target) / it.qty_warehouse_target) * 100))
+          : (it.qty_pulled > 0 ? 100 : 0);
+        const itemBarClass = cls === "fully" ? "" : cls === "zero" ? "zero" : cls === "overage" ? "overage" : "partial";
+        const noteBlock = (A.state.showLineNotes && it.line_notes)
+          ? `<span class="line-note">${escHtml(it.line_notes)}</span>`
+          : "";
+        rows.push(`
+          <tr class="item-row ${cls}" data-item-id="${it.item_id}">
+            <td></td>
+            <td class="text-left item-name">
+              <span class="code">${escHtml(it.item_title || "")}</span><span class="desc">${escHtml(it.item_desc || "")}</span>${tags}${noteBlock}
+            </td>
+            <td>${it.qty_ordered.toLocaleString()}</td>
+            <td><span class="qty-chip ${pulledChipCls}">${it.qty_pulled.toLocaleString()}</span>${it.qty_overage > 0 ? `<span class="overage-tag" title="${it.qty_overage} pulled beyond what was ordered">+${it.qty_overage.toLocaleString()}</span>` : ""}</td>
+            <td>${it.qty_outstanding > 0
+                ? `<span class="qty-chip ${outChipCls}">${it.qty_outstanding.toLocaleString()}</span>`
+                : `<span class="qty-chip muted">0</span>`}</td>
+            <td><span class="cat-pct">
+              <span class="mini-bar"><span class="seg ${itemBarClass}" style="width:${pct}%"></span></span>
+              <span class="pct-num">${pct}%${it.qty_overage > 0 ? "+" : ""}</span>
+            </span></td>
+          </tr>`);
+      }
+    }
+  }
+
+  rows.push(`
+    <tr class="total-row">
+      <td></td>
+      <td class="text-left">ORDER TOTAL${!A.state.showZeroPriced ? ` <span style="font-weight:400;opacity:0.7;font-size:11px;">(priced lines only)</span>` : ""}</td>
+      <td>${grandOrdered.toLocaleString()}</td>
+      <td>${grandPulled.toLocaleString()}${grandOver > 0 ? `<span class="overage-tag" style="margin-left:6px;">+${grandOver.toLocaleString()}</span>` : ""}</td>
+      <td>${grandOut.toLocaleString()}</td>
+      <td></td>
+    </tr>`);
+
+  tbody.innerHTML = rows.join("");
+}
+
+/* ============================================================
+   RENDER — SIDE PANELS
+   ============================================================ */
+function openPanel(id) {
+  // Close any open panel first
+  document.querySelectorAll(".sidepanel.open").forEach(p => p.classList.remove("open"));
+  document.getElementById("backdrop").classList.add("show");
+  document.getElementById(id).classList.add("open");
+}
+function closeAllPanels() {
+  document.querySelectorAll(".sidepanel.open").forEach(p => p.classList.remove("open"));
+  document.getElementById("backdrop").classList.remove("show");
+}
+
+function renderShippingPanel() {
+  const o = A.state.order;
+  const ship = A.state.shippingRows || [];
+  const notes = A.state.notes || [];
+  document.getElementById("ship-subtitle").textContent =
+    `#${(o.rental_contract_number || o.sale_invoice_number || o.id)} • ${(o.name || "").trim()}`;
+
+  const blocks = [];
+  blocks.push(`<h4>Ship From — Main Light</h4>`);
+  blocks.push(`<div class="addr-card">
+    <div class="name">Main Light — ${escHtml(o.site_title || "—")} ${o.site_desc ? "(" + escHtml(o.site_desc) + ")" : ""}</div>
+    <div class="addr">Outbound warehouse for this order</div>
+  </div>`);
+
+  // Order-level ship-to; fall back to first shipping-leg deliver block if blank
+  const fallbackShip = (ship || []).find(r => r.deliver_company || r.deliver_addr1) || {};
+  const stCompany = o.ship_company || fallbackShip.deliver_company || o.customer_company || "—";
+  const stAddr1 = o.ship_addr1 || fallbackShip.deliver_addr1 || "";
+  const stAddr2 = o.ship_addr2 || fallbackShip.deliver_addr2 || "";
+  const stCity = o.ship_city || fallbackShip.deliver_city || "";
+  const stState = o.ship_state || fallbackShip.deliver_state || "";
+  const stZip = o.ship_zip || fallbackShip.deliver_zip || "";
+  const stFirst = o.ship_first || fallbackShip.deliver_first || "";
+  const stLast = o.ship_last || fallbackShip.deliver_last || "";
+  const stPhone = o.ship_phone || fallbackShip.deliver_phone || "";
+  const stCell = o.ship_cell || fallbackShip.deliver_cell || "";
+  const stEmail = o.ship_email || fallbackShip.deliver_email || "";
+  blocks.push(`<h4>Customer / Ship To</h4>`);
+  blocks.push(`<div class="addr-card">
+    <div class="name">${escHtml(stCompany)}</div>
+    <div class="addr">
+      ${escHtml(stAddr1)}${stAddr2 ? "<br>" + escHtml(stAddr2) : ""}<br>
+      ${escHtml(stCity)}${stState ? ", " + escHtml(stState) : ""} ${escHtml(stZip)}
+    </div>
+    ${(stFirst || stLast || stPhone || stEmail) ? `
+      <div class="contact">
+        ${escHtml([stFirst, stLast].filter(Boolean).join(" ") || "—")}
+        ${stPhone ? `<div class="ph">${escHtml(stPhone)}</div>` : ""}
+        ${stCell && stCell !== stPhone ? `<div class="ph">cell ${escHtml(stCell)}</div>` : ""}
+        ${stEmail ? `<div class="ph">${escHtml(stEmail)}</div>` : ""}
+      </div>` : ""}
+  </div>`);
+
+  /* v2.2.0 - shipping laid out like the RA order: one row per shipping line,
+     Type/Carrier/Driver/Qty | Description/Tracking | Pick Up | Delivery. No pricing.
+     RA's per-line hide flags (carrier / pickup / delivery) are honored. */
+  blocks.push(`<h4>Shipping (${ship.length})</h4>`);
+  if (!ship.length) {
+    blocks.push(`<div style="color:var(--muted);font-size:12px;padding:6px 0;">No shipping entered on this order yet.</div>`);
+  } else {
+    const addr = (co, a1, a2, city, st, zip, first, last, phone) => {
+      const cityLine = [city, st].filter(Boolean).join(", ") + (zip ? " " + zip : "");
+      const who = [first, last].filter(Boolean).join(" ");
+      return `${co ? `<div class="st-co">${escHtml(co)}</div>` : ""}`
+        + (a1 ? `<div>${escHtml(a1)}</div>` : "") + (a2 ? `<div>${escHtml(a2)}</div>` : "")
+        + (cityLine.trim() ? `<div>${escHtml(cityLine.trim())}</div>` : "")
+        + (who || phone ? `<div class="st-sub">${escHtml(who)}${who && phone ? " · " : ""}${escHtml(phone || "")}</div>` : "");
+    };
+    const rowsH = ship.map(r => {
+      const carrier = r.is_carrier_hidden ? "" : (r.transport_desc || r.transport || "");
+      const qty = parseInt(r.quantity) || 1;
+      const pu = r.is_pickup_hidden ? "" : addr(r.pickup_company, r.pickup_addr1, r.pickup_addr2, r.pickup_city, r.pickup_state, r.pickup_zip, r.pickup_first, r.pickup_last, r.pickup_phone || r.pickup_cell);
+      const dl = r.is_deliver_hidden ? "" : addr(r.deliver_company, r.deliver_addr1, r.deliver_addr2, r.deliver_city, r.deliver_state, r.deliver_zip, r.deliver_first, r.deliver_last, r.deliver_phone || r.deliver_cell);
+      return `<tr>
+        <td data-l="Shipping">
+          <div class="st-type">${escHtml(r.shipping_type || "Shipment")}</div>
+          ${carrier ? `<div>${escHtml(carrier)}</div>` : ""}
+          ${r.driver_name ? `<div class="st-sub">Driver: ${escHtml(r.driver_name)}${r.driver_phone ? " · " + escHtml(r.driver_phone) : ""}</div>` : ""}
+          <span class="st-qty">Qty ${qty.toLocaleString()}</span>
+        </td>
+        <td data-l="Description">
+          <div>${escHtml(r.description || "—")}</div>
+          ${r.tracking_number ? `<div class="st-sub">Tracking: ${escHtml(r.tracking_number)}</div>` : ""}
+          ${r.is_dropship ? `<div class="st-sub">Dropship</div>` : ""}
+        </td>
+        <td data-l="Pick Up"><div class="st-when">${escHtml(fmtWhen(r.date_pickup))}</div>${pu}</td>
+        <td data-l="Delivery"><div class="st-when">${escHtml(fmtWhen(r.date_deliver))}</div>${dl}</td>
+      </tr>${r.notes ? `<tr class="st-note"><td colspan="4">${escHtml(r.notes)}</td></tr>` : ""}`;
+    }).join("");
+    blocks.push(`<table class="ship-table">
+      <thead><tr><th style="width:24%">Shipping</th><th style="width:26%">Description</th><th style="width:25%">Pick Up</th><th style="width:25%">Delivery</th></tr></thead>
+      <tbody>${rowsH}</tbody></table>`);
+  }
+
+  if (notes.length) {
+    blocks.push(`<h4>Order Notes / Special Instructions</h4>`);
+    for (const n of notes) {
+      const dt = n.created ? new Date(n.created).toLocaleString() : "";
+      blocks.push(`<div class="note-block">
+        <div class="note-time">${escHtml(dt)}</div>
+        <div class="note-text">${escHtml(n.description || "")}</div>
+      </div>`);
+    }
+  }
+
+  document.getElementById("ship-body").innerHTML = blocks.join("");
+}
+
+function renderCategoryDetailsPanel() {
+  const o = A.state.order;
+  document.getElementById("cat-subtitle").textContent =
+    `#${(o.rental_contract_number || o.sale_invoice_number || o.id)} • per-category pull breakdown`;
+  const groups = groupItemsByCategory();
+  // Same basis as the header progress (every line, included accessories too).
+  const pricedGroups = groups.filter(g => g.priced_target > 0 || g.priced_pulled > 0);
+  let totalOrdered = 0, totalPulled = 0, totalTarget = 0;
+  for (const g of pricedGroups) {
+    totalOrdered += g.qty_ordered;
+    totalPulled += g.priced_pulled;
+    totalTarget += g.priced_target;
+  }
+  const rows = pricedGroups.map(g => {
+    const pct = g.priced_target > 0 ? Math.round((g.priced_pulled / g.priced_target) * 100) : 0;
+    const pctOut = g.priced_target > 0 ? 100 - pct : 0;
+    const cls = pct === 100 ? "" : pct === 0 ? "zero" : "partial";
+    return `<tr>
+      <td class="text-left"><strong>${escHtml(g.cat_title)}</strong></td>
+      <td>${g.qty_ordered.toLocaleString()}</td>
+      <td>${g.priced_pulled.toLocaleString()}</td>
+      <td>${g.priced_outstanding.toLocaleString()}</td>
+      <td><span class="cat-pct">
+        <span class="mini-bar" style="width:60px"><span class="seg ${cls}" style="width:${pct}%"></span></span>
+        <span class="pct-num">${pct}%</span>
+      </span></td>
+      <td><span class="qty-chip ${pctOut === 0 ? "green" : (pct === 0 ? "red" : "yellow")}">${pctOut}%</span></td>
+    </tr>`;
+  }).join("");
+  const grandPct = totalTarget > 0 ? Math.round((totalPulled / totalTarget) * 100) : 0;
+  const grandOut = 100 - grandPct;
+  document.getElementById("cat-body").innerHTML = `
+    <table class="cat-stat-table">
+      <thead>
+        <tr>
+          <th class="text-left">Category</th>
+          <th>Ordered</th>
+          <th>Pulled</th>
+          <th>Outstanding</th>
+          <th>% Pulled</th>
+          <th>% Outstanding</th>
+        </tr>
+      </thead>
+      <tbody>${rows}
+        <tr class="cat-total">
+          <td class="text-left">ORDER TOTAL</td>
+          <td>${totalOrdered.toLocaleString()}</td>
+          <td>${totalPulled.toLocaleString()}</td>
+          <td>${(totalTarget - totalPulled).toLocaleString()}</td>
+          <td>${grandPct}%</td>
+          <td>${grandOut}%</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:14px;font-size:11px;color:var(--muted);">
+      Pulled = barcodes scanned out (excluding lost/missing/returned) + warehouse hand-counts.
+      Outstanding counts the warehouse target only — subrents and rollovers are excluded.
+      Percentages count every line on the order, included accessories too.
+      Overages (pulled beyond ordered) are shown separately in the main table.
+    </div>`;
+}
+
+/* ============================================================
+   LOAD / REFRESH
+   ============================================================ */
+function setRefreshStatus(state, text) {
+  const box = document.getElementById("refresh-box");
+  box.classList.remove("stale", "error");
+  if (state === "error") box.classList.add("error");
+  else if (state === "stale") box.classList.add("stale");
+  document.getElementById("last-refresh").textContent = text;
+}
+
+async function loadOrder(orderId, opts) {
+  opts = opts || {};
+  if (!opts.silent) {
+    document.getElementById("loading").classList.add("show");
+    document.getElementById("loading-msg").textContent = "Loading order " + orderId + "…";
+  }
+  try {
+    Diag.info("load", "start", { orderId, silent: !!opts.silent });
+    const { header, items, ship, notes, lines, lineNotes } = await loadOrderData(orderId);
+    if (String(A.state.orderId) !== String(orderId)) { A.state.expanded = new Set(); A.state.autoExpand = true; }
+    A.state.orderId = orderId;
+    A.state.order = header;
+    A.state.items = items;
+    A.state.lines = lines;
+    A.state.lineNotes = lineNotes;
+    A.state.shippingRows = ship;
+    A.state.notes = notes;
+    A.state.lastRefresh = new Date().toISOString();
+    try { localStorage.setItem(STORAGE_KEY_LAST_ORDER, String(orderId)); } catch (e) {}
+    renderSummary();
+    renderTable();
+    setRefreshStatus("ok", `Updated ${fmtRelTime(A.state.lastRefresh)}`);
+    const titleNum = header.rental_contract_number || header.sale_invoice_number || header.id;
+    document.title = `#${titleNum} • Pull Status — MLL`;
+    Diag.info("load", "ok", { orderId, items: items.length, ship: ship.length });
+    // Update browser URL with ?so=
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("so", String(orderId));
+      window.history.replaceState({}, "", url.toString());
+    } catch (e) {}
+  } catch (err) {
+    Diag.error("load", "fail", { msg: err.message });
+    setRefreshStatus("error", "Error: " + err.message);
+    toast("Failed to load order: " + err.message, "error");
+  } finally {
+    if (!opts.silent) document.getElementById("loading").classList.remove("show");
+  }
+}
+
+function startRefreshTimer() {
+  stopRefreshTimer();
+  if (!A.state.autoRefresh) return;
+  A.timer = setInterval(() => {
+    if (document.hidden) return; // skip when tab hidden
+    if (!A.state.orderId) return;
+    loadOrder(A.state.orderId, { silent: true });
+  }, REFRESH_INTERVAL_MS);
+}
+function stopRefreshTimer() {
+  if (A.timer) { clearInterval(A.timer); A.timer = null; }
+}
+
+/* Update relative-time stamp every 5s */
+setInterval(() => {
+  if (A.state.lastRefresh) {
+    document.getElementById("last-refresh").textContent = `Updated ${fmtRelTime(A.state.lastRefresh)}`;
+  }
+}, 5000);
+
+/* Refresh when the tab becomes visible again */
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && A.state.orderId && A.state.autoRefresh) {
+    loadOrder(A.state.orderId, { silent: true });
+  }
+});
+
+/* ============================================================
+   EVENT HANDLERS
+   ============================================================ */
+function wireEvents() {
+  document.getElementById("app-version").textContent = "v" + APP_VERSION;
+  document.getElementById("diag-version-label").textContent = `v${APP_VERSION} (${APP_BUILD})`;
+
+  function paintSiteRadios() {
+    document.querySelectorAll("#site-radios label").forEach(l => {
+      l.classList.toggle("active", l.dataset.site === A.state.siteFilter);
+      const input = l.querySelector("input");
+      if (input) input.checked = (l.dataset.site === A.state.siteFilter);
+    });
+  }
+  paintSiteRadios();
+  document.querySelectorAll("#site-radios input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      A.state.siteFilter = inp.value;
+      saveUiPrefs();
+      paintSiteRadios();
+      document.getElementById("order-select").innerHTML = `<option>— loading… —</option>`;
+      loadPendingOrders().catch(err => {
+        Diag.error("dropdown", "fail", { msg: err.message });
+        toast("Failed to reload dropdown: " + err.message, "error");
+      });
+    });
+  });
+
+  document.getElementById("btn-load").addEventListener("click", async () => {
+    const fromSelect = document.getElementById("order-select").value;
+    const fromInput = document.getElementById("order-input").value.trim();
+    const raw = fromInput || fromSelect;
+    if (!raw) { toast("Pick an order from the dropdown or enter an SO/contract #.", "warn"); return; }
+    try {
+      // If picked from dropdown, that's a definitive id — skip the search.
+      if (!fromInput && fromSelect) {
+        await loadOrder(parseInt(fromSelect));
+        startRefreshTimer();
+        return;
+      }
+      const matches = await lookupOrderMatches(raw);
+      if (!matches.length) { toast(`No order found matching "${raw}".`, "error"); return; }
+      if (matches.length === 1) {
+        await loadOrder(matches[0].id);
+        startRefreshTimer();
+        return;
+      }
+      openDisambig(raw, matches);
+    } catch (err) {
+      Diag.error("lookup", "fail", { raw, msg: err.message });
+      toast("Lookup failed: " + err.message, "error");
+    }
+  });
+
+  function openDisambig(query, matches) {
+    document.getElementById("disambig-query").textContent = `for "${query}"`;
+    const list = document.getElementById("disambig-list");
+    list.innerHTML = matches.map(m => {
+      const d = m.date_ship ? new Date(m.date_ship).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "no ship date";
+      const contractBit = m.rental_contract_number ? ` · Contract #${escHtml(m.rental_contract_number)}` : "";
+      const invoiceBit = m.sale_invoice_number ? ` · Invoice #${escHtml(m.sale_invoice_number)}` : "";
+      return `<div class="opt" data-id="${m.id}">
+        <div class="ids">#${m.id}</div>
+        <div class="meta">
+          <div class="name">${escHtml((m.name || "(no name)").trim())}</div>
+          <div class="sub">${escHtml(m.status_title || "")} · ${escHtml(m.order_type || "")} · ${escHtml(m.site_title || "")} · ships ${escHtml(d)}${contractBit}${invoiceBit}</div>
+        </div>
+        <div class="matchkind">matched ${escHtml(m.match_kind)}</div>
+      </div>`;
+    }).join("");
+    list.querySelectorAll(".opt").forEach(el => {
+      el.addEventListener("click", async () => {
+        const id = parseInt(el.dataset.id);
+        document.getElementById("disambig-modal").classList.remove("show");
+        await loadOrder(id);
+        startRefreshTimer();
+      });
+    });
+    document.getElementById("disambig-modal").classList.add("show");
+    Diag.info("lookup", "ambiguous", { query, count: matches.length });
+  }
+  document.getElementById("disambig-close").addEventListener("click", () =>
+    document.getElementById("disambig-modal").classList.remove("show"));
+  document.getElementById("order-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("btn-load").click();
+  });
+  document.getElementById("order-select").addEventListener("change", e => {
+    if (e.target.value) {
+      document.getElementById("order-input").value = "";
+      document.getElementById("btn-load").click();
+    }
+  });
+
+  document.getElementById("btn-refresh").addEventListener("click", () => {
+    if (!A.state.orderId) { toast("No order loaded.", "warn"); return; }
+    loadOrder(A.state.orderId);
+  });
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "light";
+    applyTheme(cur === "light" ? "dark" : "light");
+  });
+  document.getElementById("btn-share").addEventListener("click", async () => {
+    if (!A.state.orderId) { toast("No order loaded.", "warn"); return; }
+    const url = window.location.origin + window.location.pathname + "?so=" + A.state.orderId;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Copied shareable link to clipboard.", "success");
+    } catch (e) {
+      toast("Link: " + url, "info");
+    }
+  });
+
+  // Expand/collapse
+  document.getElementById("pull-tbody").addEventListener("click", e => {
+    if (e.target.closest("a")) return;
+    const wRow = e.target.closest("tr.wline.has-kids");
+    if (wRow) {
+      const k = "line:" + wRow.dataset.lineId;
+      if (A.state.expanded.has(k)) A.state.expanded.delete(k); else A.state.expanded.add(k);
+      renderTable();
+      return;
+    }
+    const catRow = e.target.closest("tr.category-row[data-cat-id]");
+    if (catRow) {
+      const k = "cat:" + catRow.dataset.catId;
+      if (A.state.expanded.has(k)) A.state.expanded.delete(k); else A.state.expanded.add(k);
+      renderTable();
+    }
+  });
+  // v2.2.0 - separate Expand all / Collapse all (nested view only)
+  const setAllExpanded = open => {
+    const parents = ((A.state.writtenModel && A.state.writtenModel.top) || []).filter(t => t.children.length);
+    for (const t of parents) { if (open) A.state.expanded.add("line:" + t.line_id); else A.state.expanded.delete("line:" + t.line_id); }
+    renderTable();
+  };
+  document.getElementById("btn-expand-all").addEventListener("click", () => setAllExpanded(true));
+  document.getElementById("btn-collapse-all").addEventListener("click", () => setAllExpanded(false));
+  document.getElementById("cb-hide-complete").addEventListener("change", e => {
+    A.state.hideComplete = e.target.checked;
+    saveUiPrefs();
+    renderTable();
+  });
+  document.getElementById("cb-show-includes").addEventListener("change", e => {
+    A.state.showIncludes = e.target.checked;
+    saveUiPrefs();
+    renderTable();
+  });
+  document.getElementById("cb-show-notes").addEventListener("change", e => {
+    A.state.showLineNotes = e.target.checked;
+    saveUiPrefs();
+    renderTable();
+  });
+  document.getElementById("cb-auto-refresh").addEventListener("change", e => {
+    A.state.autoRefresh = e.target.checked;
+    saveUiPrefs();
+    if (A.state.autoRefresh) startRefreshTimer(); else stopRefreshTimer();
+  });
+
+  // Panels
+  document.getElementById("shipinfo-link").addEventListener("click", e => {
+    e.preventDefault();
+    if (!A.state.order) return;
+    renderShippingPanel();
+    openPanel("ship-panel");
+  });
+  document.getElementById("btn-details").addEventListener("click", () => {
+    if (!A.state.order) return;
+    renderCategoryDetailsPanel();
+    openPanel("cat-panel");
+  });
+  document.querySelectorAll(".panel-close").forEach(b =>
+    b.addEventListener("click", closeAllPanels));
+  document.getElementById("backdrop").addEventListener("click", closeAllPanels);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (document.getElementById("diag-modal").classList.contains("show"))
+        document.getElementById("diag-modal").classList.remove("show");
+      else if (document.getElementById("disambig-modal").classList.contains("show"))
+        document.getElementById("disambig-modal").classList.remove("show");
+      else closeAllPanels();
+    }
+  });
+
+  // Diag modal
+  function openDiag() {
+    document.getElementById("diag-log").textContent = Diag.formatText();
+    document.getElementById("diag-modal").classList.add("show");
+  }
+  document.getElementById("btn-diag").addEventListener("click", openDiag);
+  document.getElementById("app-version").addEventListener("click", openDiag);
+  document.getElementById("diag-close").addEventListener("click", () =>
+    document.getElementById("diag-modal").classList.remove("show"));
+  document.getElementById("diag-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(Diag.formatText()); toast("Diagnostics copied.", "success"); }
+    catch (e) { toast("Clipboard failed.", "error"); }
+  });
+  document.getElementById("diag-download").addEventListener("click", async () => {
+    const filename = `mll-pull-status-diag-${new Date().toISOString().slice(0,10)}.txt`;
+    const text = Diag.formatText();
+    if (await saveViaCapability(text, filename)) return;
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  document.getElementById("diag-clear").addEventListener("click", () => {
+    Diag.clear();
+    document.getElementById("diag-log").textContent = Diag.formatText();
+    toast("Diagnostics cleared.", "success");
+  });
+  document.getElementById("diag-probe").addEventListener("click", async () => {
+    try {
+      const t0 = performance.now();
+      const r = await sql("SELECT 1 AS ok, NOW() AS ts");
+      const ms = Math.round(performance.now() - t0);
+      toast(`DB OK (${ms} ms) — ts=${r[0] && r[0].ts}`, "success");
+    } catch (e) {
+      toast("DB probe failed: " + e.message, "error");
+    }
+  });
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+async function boot() {
+  Diag.info("boot", "start", { version: APP_VERSION, build: APP_BUILD });
+  loadUiPrefs();
+  document.getElementById("cb-hide-complete").checked = A.state.hideComplete;
+  document.getElementById("cb-show-includes").checked = A.state.showIncludes;
+  document.getElementById("cb-show-notes").checked = A.state.showLineNotes;
+  document.getElementById("cb-auto-refresh").checked = A.state.autoRefresh;
+  wireEvents();
+  paintViewSwitch();
+
+  // 1) Try ?so= URL param
+  let initialId = null;
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("so")) initialId = u.searchParams.get("so");
+  } catch (e) {}
+
+  // 2) Fall back to last-loaded order from localStorage
+  if (!initialId) {
+    try { initialId = localStorage.getItem(STORAGE_KEY_LAST_ORDER); } catch (e) {}
+  }
+
+  // 3) Load the dropdown in parallel either way
+  loadPendingOrders().catch(err => {
+    Diag.error("dropdown", "fail", { msg: err.message });
+    document.getElementById("order-select").innerHTML = `<option>— failed to load —</option>`;
+  });
+
+  if (initialId) {
+    try {
+      // URL ?so= and the last-loaded localStorage value are always order ids — load directly.
+      const idNum = parseInt(initialId);
+      if (!isNaN(idNum)) {
+        const rows = await sql(`SELECT id FROM mli_orders WHERE id = ${idNum} LIMIT 1`);
+        if (rows.length) {
+          await loadOrder(rows[0].id);
+          startRefreshTimer();
+        } else {
+          setRefreshStatus("error", `Order id "${initialId}" not found`);
+        }
+      }
+    } catch (err) {
+      Diag.error("boot-load", "fail", { msg: err.message });
+    }
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot);
+} else {
+  boot();
+}
+</script>
+</body>
+</html>
+
+</body></html>

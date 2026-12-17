@@ -1,0 +1,638 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL Sub-Rental Dashboard",
+  "schemaVersion": 1,
+  "description": "Live sub-rental tracking dashboard for the National Asset Manager and National Sub-Rental Coordinator. Two sortable tables from Rental Advantage (mlidb): internal site-to-site SUBRENT orders (PENCIL/CONFIRMED/PART-SHIP/SHIPPED/SHIP-RET/PART-RET) and external 3rd-party sub-rental POs (DRAFT/APPROVED/CONFIRMED/PART-RECEIVED/RECEIVED/PART-RETURNED). Order/PO numbers hyperlink to the RA portal. Stat cards, per-table text filters, light/dark theme, 5-min auto-refresh.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<!-- v2.1.0: site chips carry the house location palette (2026-09-16) — see LOCATION_PALETTE.md -->
+<!-- v2.0.0: ported to claude.ai Code artifacts (2026-09-14) — claude.use("mcp") transport, NAM v2.0.1 pattern; FL dropped / TN off per standing site rule -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>MLL Sub-Rental Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+:root {
+  color-scheme: light;
+  --ml-red: #B11116;
+  --ml-red-dark: #7A0B0E;
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-2: #FAFAF8;
+  --surface-hover: #FAF8F4;
+  --border: #E2E0DA;
+  --border-strong: #C8C6BD;
+  --text: #1B1B1A;
+  --muted: #6E6D68;
+  --green-fill: #DFF3E0;
+  --green-text: #1F6B2A;
+  --yellow-fill: #FCEFC8;
+  --yellow-text: #8C5800;
+  --red-fill: #F8D7D7;
+  --red-text: #9C1F1F;
+  --blue-fill: #DCE9F7;
+  --blue-text: #1E4E83;
+  --gray-fill: #ECEBE6;
+  --gray-text: #5A5954;
+  --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06);
+  --input-bg: #FFFFFF;
+  --link: #1E4E83;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ml-red: #E13B3E;
+  --ml-red-dark: #B11116;
+  --bg: #131312;
+  --surface: #1E1E1C;
+  --surface-2: #232321;
+  --surface-hover: #2A2A27;
+  --border: #353431;
+  --border-strong: #4A4944;
+  --text: #ECECE6;
+  --muted: #9A9994;
+  --green-fill: #1F3A26;
+  --green-text: #6FCE82;
+  --yellow-fill: #3B2F12;
+  --yellow-text: #F1BC4F;
+  --red-fill: #3A1F1F;
+  --red-text: #F08484;
+  --blue-fill: #1B2C42;
+  --blue-text: #8BB6E8;
+  --gray-fill: #2C2C29;
+  --gray-text: #B5B4AE;
+  --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4);
+  --input-bg: #2A2A27;
+  --link: #8BB6E8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ===== APPBAR ===== */
+header.appbar { background: #000; color: #FFF; padding: 14px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; gap: 8px; }
+.ml-brand { display: flex; align-items: center; gap: 10px; }
+.ml-brand .logo { width: 28px; height: 28px; background: var(--ml-red);
+  display: flex; align-items: center; justify-content: center;
+  color: #FFF; font-weight: 900; font-size: 18px; border-radius: 2px; letter-spacing: -1px; }
+.ml-brand .wordmark { font-weight: 700; font-size: 16px; letter-spacing: 0.04em; }
+.ml-brand .subtitle { font-weight: 400; font-size: 13px; opacity: 0.7;
+  margin-left: 8px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.2); }
+.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: flex; align-items: center; gap: 6px; font-size: 11px;
+  color: rgba(255,255,255,0.75); padding: 4px 8px; border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%;
+  background: #10B981; animation: pulse 2s infinite; }
+.refresh-box.loading .dot { background: #F59E0B; }
+.refresh-box.error .dot { background: #EF4444; animation: none; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.15);
+  color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.25); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red);
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+button.icon-only { padding: 5px 8px; font-size: 14px; }
+button.outline { background: transparent; border: 1px solid rgba(255,255,255,0.3); }
+button.outline:hover { background: rgba(255,255,255,0.12); }
+#app-version { font-size: 10px; opacity: 0.55; margin: 0 4px; user-select: none; letter-spacing: 0.08em; }
+
+/* ===== STAT CARDS ===== */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px; padding: 16px 22px 0 22px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow); padding: 12px 16px; }
+.stat .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.stat .val { font-size: 22px; font-weight: 700; }
+.stat .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* ===== SECTIONS / TABLES ===== */
+.section { padding: 18px 22px 6px 22px; }
+.section h2 { margin: 0 0 2px 0; font-size: 15px; font-weight: 700; display: flex;
+  align-items: center; gap: 10px; }
+.section h2 .count { font-size: 11px; font-weight: 600; color: var(--muted);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1px 8px; }
+.section .hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.tbl-tools { display: flex; gap: 10px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.tbl-tools input[type="text"] { font-family: inherit; font-size: 12px; padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg);
+  color: var(--text); width: 240px; }
+.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow); overflow: auto; max-height: 60vh; }
+table { border-collapse: collapse; width: 100%; }
+thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2);
+  border-bottom: 2px solid var(--border-strong); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); text-align: left; padding: 8px 10px;
+  cursor: pointer; user-select: none; white-space: nowrap; }
+thead th:hover { color: var(--text); }
+thead th .arrow { font-size: 9px; margin-left: 3px; }
+tbody td { border-bottom: 1px solid var(--border); padding: 7px 10px; vertical-align: top;
+  white-space: nowrap; }
+tbody td.desc { white-space: normal; min-width: 220px; max-width: 420px; }
+tbody tr:hover { background: var(--surface-hover); }
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; }
+a.ra-link { color: var(--link); font-weight: 600; text-decoration: none; }
+a.ra-link:hover { text-decoration: underline; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px;
+  font-weight: 600; letter-spacing: 0.03em; }
+.pill.yellow { background: var(--yellow-fill); color: var(--yellow-text); }
+.pill.blue   { background: var(--blue-fill);   color: var(--blue-text); }
+.pill.green  { background: var(--green-fill);  color: var(--green-text); }
+.pill.red    { background: var(--red-fill);    color: var(--red-text); }
+.pill.gray   { background: var(--gray-fill);   color: var(--gray-text); }
+.sitechip { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px;
+  font-weight: 700; background: var(--gray-fill); color: var(--gray-text); }
+/* House location palette (2026-09-16) — DE green / NJ blue / NV purple, Corporate
+   maroon, closed-or-never-used sites grey. Spec + validator notes in
+   LOCATION_PALETTE.md. The border is an inset shadow rather than a real border so
+   the chip keeps its exact metrics. A value that is not a site code (an unmapped
+   counterparty company, or the em-dash placeholder) gets no modifier and keeps the
+   neutral chip above — that is deliberate: colour means "a known Main Light site". */
+.sitechip.site-de { background: #e2f7e2; color: #1F6B2A; box-shadow: inset 0 0 0 1px #c3e3c4; }
+.sitechip.site-nj { background: #dcf4ff; color: #00588d; box-shadow: inset 0 0 0 1px #b9dffa; }
+.sitechip.site-nv { background: #f5ebff; color: #7c08c3; box-shadow: inset 0 0 0 1px #e1d1f7; }
+.sitechip.site-mc { background: #ffe7e7; color: #8f1d2b; box-shadow: inset 0 0 0 1px #fccbcb; }
+.sitechip.site-fl, .sitechip.site-tn { background: #f3f4f6; color: #6b7280; box-shadow: inset 0 0 0 1px #e3e5e8; }
+[data-theme="dark"] .sitechip.site-de { background: #132915; color: #8bd08f; box-shadow: inset 0 0 0 1px #264729; }
+[data-theme="dark"] .sitechip.site-nj { background: #0b2536; color: #4b9bcf; box-shadow: inset 0 0 0 1px #19435d; }
+[data-theme="dark"] .sitechip.site-nv { background: #281d34; color: #cba1fa; box-shadow: inset 0 0 0 1px #46355a; }
+[data-theme="dark"] .sitechip.site-mc { background: #36191a; color: #f0737f; box-shadow: inset 0 0 0 1px #5c2f31; }
+[data-theme="dark"] .sitechip.site-fl, [data-theme="dark"] .sitechip.site-tn { background: #1f2226; color: #8b9199; box-shadow: inset 0 0 0 1px #303439; }
+.empty, .loading-row { padding: 28px; text-align: center; color: var(--muted); font-size: 13px; }
+.overdue { color: var(--red-text); font-weight: 700; }
+footer { padding: 14px 22px 20px 22px; font-size: 11px; color: var(--muted); }
+.errbar { margin: 12px 22px 0 22px; padding: 10px 14px; border-radius: 8px;
+  background: var(--red-fill); color: var(--red-text); font-size: 12px; display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo">M</span>
+    <span class="wordmark">Main Light</span>
+    <span class="subtitle">Sub-Rental Dashboard</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box" id="refresh-box"><span class="dot"></span>
+      <span id="last-refresh">Loading…</span></div>
+    <span id="app-version">v2.1.0</span>
+    <button id="btn-theme" class="icon-only outline" title="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    <button id="btn-refresh" class="primary">Refresh</button>
+  </div>
+</header>
+
+<div class="errbar" id="errbar"></div>
+
+<div class="stats">
+  <div class="stat"><div class="lbl">Internal Sub-Rentals</div><div class="val" id="st-int">—</div><div class="sub">site-to-site orders</div></div>
+  <div class="stat"><div class="lbl">Gear Out Between Sites</div><div class="val" id="st-out">—</div><div class="sub">shipped / part-ship / part-ret</div></div>
+  <div class="stat"><div class="lbl">External Sub-Rental POs</div><div class="val" id="st-ext">—</div><div class="sub">3rd-party vendors</div></div>
+  <div class="stat"><div class="lbl">External $ Committed</div><div class="val" id="st-dollars">—</div><div class="sub">sum of open PO totals</div></div>
+</div>
+
+<div class="section">
+  <h2>Internal Site-to-Site Sub-Rentals <span class="count" id="cnt-int">0</span></h2>
+  <div class="hint">SUBRENT orders in PENCIL · CONFIRMED · PART-SHIP · SHIPPED · SHIP-RET · PART-RET. From = lending site (order site), To = borrowing site.</div>
+  <div class="tbl-tools"><input type="text" id="filter-int" placeholder="Filter (order #, site, status, description…)" /></div>
+  <div class="tbl-wrap">
+    <table id="tbl-int">
+      <thead><tr id="head-int"></tr></thead>
+      <tbody id="body-int"><tr><td class="loading-row" colspan="8">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <h2>External Sub-Rentals — 3rd-Party Vendors <span class="count" id="cnt-ext">0</span></h2>
+  <div class="hint">Sub-Rental POs in DRAFT · APPROVED · CONFIRMED · PART-RECEIVED · RECEIVED · PART-RETURNED.</div>
+  <div class="tbl-tools"><input type="text" id="filter-ext" placeholder="Filter (PO #, vendor, site, status, description…)" /></div>
+  <div class="tbl-wrap">
+    <table id="tbl-ext">
+      <thead><tr id="head-ext"></tr></thead>
+      <tbody id="body-ext"><tr><td class="loading-row" colspan="8">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  Live from Rental Advantage (mlidb) · read-only · order &amp; PO numbers link to the RA portal ·
+  auto-refreshes every 5 min while visible · FL excluded, TN off (standing site rule).
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   CONFIG
+   ============================================================ */
+const APP_VERSION = "2.1.0";
+const APP_BUILD = "2026-09-14";
+const RA_ORDER_URL = n => `https://portal.mainlight.com/advantage/orders/contract/Order.rental_contract_number:${encodeURIComponent(n)}`;
+const RA_PO_URL = uuid => `https://portal.mainlight.com/advantage/purchase_orders/view/${encodeURIComponent(uuid)}`;
+const SITE = { 1: "DE", 2: "FL", 3: "NV", 4: "TN", 5: "NJ", 7: "MC" };
+const SITE_BY_COMPANY = {
+  "main light east": "DE", "main light tri-state": "NJ",
+  "main light west": "NV", "main light south": "TN", "main light": "MC"
+};
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
+const LS = { theme: "mll_subrent_theme", sortInt: "mll_subrent_sort_int", sortExt: "mll_subrent_sort_ext" };
+
+const INT_STATUSES = "10,3,6,5,11,9";   /* PENCIL, CONFIRMED, PART-SHIP, PART-RET, SHIP-RET, SHIPPED */
+const EXT_STATUSES = "1,3,8,11,12,13";  /* DRAFT, APPROVED, CONFIRMED, PART-RECEIVED, RECEIVED, PART-RETURNED */
+
+const SQL_INTERNAL = `
+SELECT o.id, o.rental_contract_number AS rcn, o.name AS descr, o.site_id,
+       ct.company AS counterparty, s.title AS status,
+       DATE_FORMAT(o.date_ship, '%Y-%m-%d') AS date_out,
+       DATE_FORMAT(o.date_receive, '%Y-%m-%d') AS date_in,
+       o.amount_total
+FROM mli_orders o
+JOIN mli_order_statuses s ON s.id = o.order_status_id
+LEFT JOIN mli_customers c ON c.id = o.customer_id
+LEFT JOIN mli_contacts ct ON ct.id = c.contact_id
+WHERE o.order_type_id = 11 AND o.is_active = 1
+  AND o.site_id NOT IN (2,4) /* standing site rule: FL never, TN off */
+  AND o.order_status_id IN (${INT_STATUSES})
+ORDER BY o.date_ship`;
+
+const SQL_EXTERNAL = `
+SELECT po.id AS uuid, po.number, po.description AS descr, po.site_id,
+       ct.company AS vendor, s.title AS status,
+       DATE_FORMAT(po.date, '%Y-%m-%d') AS po_date,
+       DATE_FORMAT(COALESCE(po.date_subrent_pickup, po.date_subrent_deliver, po.date), '%Y-%m-%d') AS date_start,
+       DATE_FORMAT(COALESCE(po.date_vendor_return, po.date_return_ship), '%Y-%m-%d') AS date_end,
+       po.amount_total
+FROM mli_purchase_orders po
+JOIN mli_statuses s ON s.id = po.status_id
+JOIN mli_vendors v ON v.id = po.vendor_id
+LEFT JOIN mli_contacts ct ON ct.id = v.contact_id
+WHERE po.purchase_order_type_id = 4 AND po.is_active = 1
+  AND po.site_id NOT IN (2,4) /* standing site rule: FL never, TN off */
+  AND po.status_id IN (${EXT_STATUSES})
+ORDER BY po.date`;
+
+/* ============================================================
+   TRANSPORT — v2 PORT (2026-09-14): claude.ai Code artifact runtime.
+   claude.use("mcp") -> callTool("Rental Advantage DB","mysql_query",{query},{cache:false}).
+   Connector addressed by DISPLAY NAME; fatal connector codes fail fast with a fixing hint.
+   Pattern: ARTIFACT_PORT_RUNBOOK / NAM Dashboard v2.0.1.
+   ============================================================ */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const MCP_FATAL_CODES = ["needs_reauth","server_not_connected","selection_required","not_in_manifest","blocked_by_policy","approval_required","not_granted","capability_disabled","capability_removed"];
+let __mcpNs;
+async function getMcp() {
+  if (__mcpNs !== undefined) return __mcpNs;
+  try {
+    __mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null;
+  } catch (e) { __mcpNs = null; }
+  return __mcpNs;
+}
+function mcpErrorHint(code) {
+  if (code === "server_not_connected") return "Enable the Rental Advantage DB connector for your claude.ai account (Settings > Connectors), then reload.";
+  if (code === "needs_reauth") return "Re-authenticate the Rental Advantage DB connector in claude.ai Settings > Connectors, then reload.";
+  if (code === "not_granted" || code === "approval_required") return "Reload the page and approve the Rental Advantage DB connector prompt.";
+  if (code === "not_in_manifest") return "This page's connector manifest does not cover the call - the artifact needs a republish.";
+  if (code === "blocked_by_policy") return "Connector calls are blocked by organization policy for this artifact.";
+  if (code === "upstream_error") return "The Rental Advantage MCP session went stale - disconnect + reconnect the connector in claude.ai Settings > Connectors, then Refresh.";
+  return "";
+}
+function isFatalMcp(e) { return !!(e && (e.fatal || (e.code && MCP_FATAL_CODES.indexOf(String(e.code)) >= 0))); }
+function fatalMcpError(e) {
+  if (e && e.fatal) return e;
+  const hint = mcpErrorHint(String(e.code));
+  const err = new Error("Connector error (" + e.code + ")" + (hint ? " - " + hint : ""));
+  err.code = e.code; err.fatal = true;
+  return err;
+}
+async function callDb(q) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const err = new Error("This page is not running inside the claude.ai artifact viewer (or the mcp capability is unavailable) - live data cannot load.");
+    err.fatal = true;
+    throw err;
+  }
+  return mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, { cache: false });
+}
+const DB_CALL_TIMEOUT_MS = 30000;
+const DB_MAX_ATTEMPTS = 3;
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error((label || "DB call") + " timed out after " + ms + "ms")), ms);
+    promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+  });
+}
+/* Runtime response shapes: {payload:{columns,rows,rowCount}} | {structuredContent} | {content:[{text}]} | bare array */
+function parseMysqlResult(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (res.isError) throw new Error("MCP error: " + ((res.content && res.content[0] && res.content[0].text) || JSON.stringify(res.content || res).slice(0, 200)));
+  let payload = (res.payload !== undefined && res.payload !== null) ? res.payload : res.structuredContent;
+  if (payload == null && res.content && Array.isArray(res.content)) {
+    for (const part of res.content) {
+      if (part && typeof part.text === "string") {
+        try { payload = JSON.parse(part.text); break; } catch (e) {
+          const m = part.text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+          if (m) { try { payload = JSON.parse(m[0]); break; } catch (e2) {} }
+        }
+      }
+    }
+  }
+  if (payload == null && typeof res === "string") { try { payload = JSON.parse(res); } catch (e) { return []; } }
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  if (Array.isArray(res.rows)) return res.rows;
+  return [];
+}
+async function sql(query) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    /* retries carry a SQL-comment nonce so no cache layer can replay a poisoned response */
+    const q = attempt === 1 ? query : query + "\n-- retry:" + Date.now() + ":" + Math.random().toString(36).slice(2, 8);
+    try {
+      const res = await withTimeout(callDb(q), DB_CALL_TIMEOUT_MS, "mysql query");
+      return parseMysqlResult(res);
+    } catch (e) {
+      lastErr = e;
+      if (isFatalMcp(e)) throw fatalMcpError(e);
+      if (attempt < DB_MAX_ATTEMPTS) await new Promise(r => setTimeout(r, 500 * attempt));
+    }
+  }
+  throw lastErr;
+}
+/* Sequential with retry-on-empty — a dropped/truncated response reads as an empty table. */
+async function sqlRetry(query, minRows, tries) {
+  let rows = [];
+  for (let i = 0; i < (tries || 3); i++) {
+    try { rows = await sql(i === 0 ? query : query + "\n-- pass:" + i + ":" + Date.now()); } catch (e) { if (isFatalMcp(e) || i === (tries || 3) - 1) throw e; rows = []; }
+    if (Array.isArray(rows) && rows.length >= minRows) return rows;
+    await new Promise(r => setTimeout(r, 600 * (i + 1)));
+  }
+  return Array.isArray(rows) ? rows : [];
+}
+
+/* ============================================================
+   THEME
+   ============================================================ */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("theme-icon").textContent = t === "dark" ? "🌙" : "☀";
+  try { localStorage.setItem(LS.theme, t); } catch (e) {}
+}
+(function () {
+  let t = "light";
+  try { t = localStorage.getItem(LS.theme) || "light"; } catch (e) {}
+  applyTheme(t);
+})();
+document.getElementById("btn-theme").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "light";
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const fmtMoney = v => {
+  const n = Number(v);
+  if (!isFinite(n)) return "—";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+};
+const todayStr = () => {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+const fmtDate = s => {
+  if (!s) return "—";
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[2]}/${m[3]}/${m[1].slice(2)}` : String(s);
+};
+const esc = s => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const siteFromCompany = c => SITE_BY_COMPANY[String(c || "").trim().toLowerCase()] || (c || "—");
+
+/* A site chip carries the house colour only when its text is one of Main Light's
+   own site codes. Anything else (an unmapped counterparty company name, the
+   em-dash placeholder) renders neutral rather than being forced into a colour
+   that would imply it is a site. */
+const SITE_CODES = { DE: 1, NJ: 1, NV: 1, MC: 1, FL: 1, TN: 1 };
+const siteChip = v => {
+  const t = String(v == null ? "" : v);
+  const key = t.trim().toUpperCase();
+  const cls = SITE_CODES[key] ? " site-" + key.toLowerCase() : "";
+  return `<span class="sitechip${cls}">${esc(t)}</span>`;
+};
+const firstLine = s => String(s || "").split(/\r?\n/)[0];
+
+const PILL = {
+  "PENCIL": "yellow", "DRAFT": "yellow",
+  "CONFIRMED": "blue", "APPROVED": "blue", "SENT": "blue",
+  "PART-SHIP": "green", "SHIPPED": "green", "SHIP-RET": "green",
+  "PART-RECEIVED": "green", "RECEIVED": "green",
+  "PART-RET": "gray", "PART-RETURNED": "gray"
+};
+const pill = s => `<span class="pill ${PILL[s] || "gray"}">${esc(s)}</span>`;
+
+/* ============================================================
+   GENERIC SORTABLE TABLE
+   ============================================================ */
+function makeTable(cfg) {
+  const headEl = document.getElementById(cfg.headId);
+  const bodyEl = document.getElementById(cfg.bodyId);
+  const filterEl = document.getElementById(cfg.filterId);
+  const cntEl = document.getElementById(cfg.countId);
+  let rows = [];
+  let sort = { key: cfg.defaultSort, dir: 1 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(cfg.lsKey) || "null");
+    if (saved && cfg.cols.some(c => c.key === saved.key)) sort = saved;
+  } catch (e) {}
+
+  function renderHead() {
+    headEl.innerHTML = cfg.cols.map(c => {
+      const arrow = sort.key === c.key ? `<span class="arrow">${sort.dir === 1 ? "▲" : "▼"}</span>` : "";
+      return `<th data-key="${c.key}" class="${c.num ? "num" : ""}">${esc(c.label)}${arrow}</th>`;
+    }).join("");
+    headEl.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+      const k = th.getAttribute("data-key");
+      if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = 1; }
+      try { localStorage.setItem(cfg.lsKey, JSON.stringify(sort)); } catch (e) {}
+      render();
+    }));
+  }
+
+  function cmp(a, b) {
+    const col = cfg.cols.find(c => c.key === sort.key) || {};
+    let va = a[sort.key], vb = b[sort.key];
+    if (col.num) { va = Number(va) || 0; vb = Number(vb) || 0; }
+    else { va = String(va == null ? "" : va).toLowerCase(); vb = String(vb == null ? "" : vb).toLowerCase(); }
+    if (va < vb) return -1 * sort.dir;
+    if (va > vb) return 1 * sort.dir;
+    return 0;
+  }
+
+  function render() {
+    renderHead();
+    const q = (filterEl.value || "").trim().toLowerCase();
+    let view = rows;
+    if (q) view = rows.filter(r => cfg.cols.some(c =>
+      String(r[c.key] == null ? "" : r[c.key]).toLowerCase().includes(q)));
+    view = view.slice().sort(cmp);
+    cntEl.textContent = q ? `${view.length} of ${rows.length}` : String(rows.length);
+    if (!view.length) {
+      bodyEl.innerHTML = `<tr><td class="empty" colspan="${cfg.cols.length}">${rows.length ? "No rows match the filter." : "Nothing active right now."}</td></tr>`;
+      return;
+    }
+    bodyEl.innerHTML = view.map(cfg.rowHtml).join("");
+  }
+
+  filterEl.addEventListener("input", render);
+  return { setRows(r) { rows = r || []; render(); }, getRows() { return rows; } };
+}
+
+/* ============================================================
+   TABLE CONFIGS
+   ============================================================ */
+const today = todayStr();
+const overdueCls = d => (d && d < today) ? " overdue" : "";
+
+const intTable = makeTable({
+  headId: "head-int", bodyId: "body-int", filterId: "filter-int", countId: "cnt-int",
+  lsKey: LS.sortInt, defaultSort: "date_out",
+  cols: [
+    { key: "rcn", label: "Order #" },
+    { key: "from", label: "From" },
+    { key: "to", label: "To" },
+    { key: "status", label: "Status" },
+    { key: "date_out", label: "Ship" },
+    { key: "date_in", label: "Return" },
+    { key: "descr", label: "Description" },
+    { key: "amount_total", label: "Value", num: true }
+  ],
+  rowHtml: r => `<tr>
+    <td><a class="ra-link" href="${RA_ORDER_URL(r.rcn)}" target="_blank" rel="noopener">${esc(r.rcn)}</a></td>
+    <td>${siteChip(r.from)}</td>
+    <td>${siteChip(r.to)}</td>
+    <td>${pill(r.status)}</td>
+    <td>${fmtDate(r.date_out)}</td>
+    <td class="${overdueCls(r.date_in)}">${fmtDate(r.date_in)}</td>
+    <td class="desc" title="${esc(r.descr)}">${esc(r.descr)}</td>
+    <td class="num">${fmtMoney(r.amount_total)}</td>
+  </tr>`
+});
+
+const extTable = makeTable({
+  headId: "head-ext", bodyId: "body-ext", filterId: "filter-ext", countId: "cnt-ext",
+  lsKey: LS.sortExt, defaultSort: "date_start",
+  cols: [
+    { key: "number", label: "PO #" },
+    { key: "vendor", label: "Vendor" },
+    { key: "site", label: "Site" },
+    { key: "status", label: "Status" },
+    { key: "date_start", label: "Start" },
+    { key: "date_end", label: "End" },
+    { key: "descr", label: "Description" },
+    { key: "amount_total", label: "PO Total", num: true }
+  ],
+  rowHtml: r => `<tr>
+    <td><a class="ra-link" href="${RA_PO_URL(r.uuid)}" target="_blank" rel="noopener">${esc(r.number)}</a></td>
+    <td>${esc(r.vendor || "—")}</td>
+    <td>${siteChip(r.site)}</td>
+    <td>${pill(r.status)}</td>
+    <td>${fmtDate(r.date_start)}</td>
+    <td class="${overdueCls(r.date_end)}">${fmtDate(r.date_end)}</td>
+    <td class="desc" title="${esc(r.descr)}">${esc(firstLine(r.descr))}</td>
+    <td class="num">${fmtMoney(r.amount_total)}</td>
+  </tr>`
+});
+
+/* ============================================================
+   LOAD
+   ============================================================ */
+const refreshBox = document.getElementById("refresh-box");
+const lastRefresh = document.getElementById("last-refresh");
+const errbar = document.getElementById("errbar");
+let loading = false;
+
+function setStatus(state, msg) {
+  refreshBox.classList.remove("loading", "error");
+  if (state !== "ok") refreshBox.classList.add(state);
+  lastRefresh.textContent = msg;
+}
+function showError(msg) {
+  errbar.style.display = "block";
+  errbar.textContent = msg;
+}
+function clearError() { errbar.style.display = "none"; }
+
+async function load() {
+  if (loading) return;
+  loading = true;
+  clearError();
+  setStatus("loading", "Refreshing…");
+  try {
+    /* Sequential — STANDING RULE: never fire two different queries through the connector concurrently. */
+    const internal = await sqlRetry(SQL_INTERNAL, 1, 3);
+    const external = await sqlRetry(SQL_EXTERNAL, 1, 3);
+
+    const intRows = internal.map(r => ({
+      ...r,
+      from: SITE[r.site_id] || String(r.site_id),
+      to: siteFromCompany(r.counterparty)
+    }));
+    const extRows = external.map(r => ({
+      ...r,
+      site: SITE[r.site_id] || String(r.site_id)
+    }));
+
+    intTable.setRows(intRows);
+    extTable.setRows(extRows);
+
+    /* Stats */
+    document.getElementById("st-int").textContent = intRows.length;
+    const outStatuses = new Set(["PART-SHIP", "SHIPPED", "SHIP-RET", "PART-RET"]);
+    document.getElementById("st-out").textContent = intRows.filter(r => outStatuses.has(r.status)).length;
+    document.getElementById("st-ext").textContent = extRows.length;
+    const committed = extRows.reduce((s, r) => s + (Number(r.amount_total) || 0), 0);
+    document.getElementById("st-dollars").textContent = fmtMoney(committed);
+
+    setStatus("ok", "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  } catch (e) {
+    setStatus("error", "Load failed");
+    showError("Could not load from Rental Advantage: " + (e && e.message ? e.message : String(e)) + (e && e.fatal ? "" : " — hit Refresh to retry."));
+  } finally {
+    loading = false;
+  }
+}
+
+document.getElementById("btn-refresh").addEventListener("click", load);
+setInterval(() => { if (document.visibilityState === "visible") load(); }, AUTO_REFRESH_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !loading) {
+    const stale = lastRefresh.textContent.indexOf("Updated") !== 0;
+    if (stale) load();
+  }
+});
+load();
+</script>
+</body>
+</html>
+
+</body></html>

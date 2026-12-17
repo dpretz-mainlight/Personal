@@ -1,0 +1,29 @@
+{
+  "skill_name": "outstanding-po-report",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "run the outstanding PO report",
+      "expected_output": "Excel workbook at Current Reports/Outstanding_POs_<today>.xlsx with a Summary tab containing main table, deferred table, CC sub-table, prepay sub-table, full Summary section with Balance on Open POs / Less: Deferred / Less: CC / Balance Left to Pay / CapEx Committed / CapEx Budget / Budget Remaining. One tab per vendor with full CY activity.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "pull open POs",
+      "expected_output": "Same workbook as eval 1. Tests casual phrasing triggers the skill.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "what's outstanding on POs right now",
+      "expected_output": "Same workbook as eval 1. Tests that conversational phrasing still triggers.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "run the outstanding PO report but use $6M as the CapEx budget",
+      "expected_output": "Same workbook but with CapEx Budget cell showing $6,000,000 instead of $5,000,000, and Budget Remaining recalculated accordingly.",
+      "files": []
+    }
+  ]
+}

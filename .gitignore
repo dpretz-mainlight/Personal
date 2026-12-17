@@ -1,0 +1,18 @@
+# Secrets & local settings — never commit
+*.env
+!ra-mcp/ra.env.example
+.env*
+*.key
+*.pem
+credentials*
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Report output / query dumps (live company data)
+*.xlsx
+*.csv
+data/
+!artifacts/**/*.csv
+# macOS
+.DS_Store

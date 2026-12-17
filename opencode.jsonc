@@ -1,0 +1,101 @@
+// OpenCode project config for Dave's local AI workspace (OpenCode V2 format).
+// Lives at the root of this repo; OpenCode loads it automatically when you run `opencode` here.
+// Full explanation: docs/WALKTHROUGH.md. Nothing secret belongs in this file.
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // ── The AI model ────────────────────────────────────────────────────────────
+  // Default = Qwen4 running in LM Studio on this Mac. Nothing leaves the laptop.
+  "model": "local/qwen4",
+  // Chat titles are made by the same local model (no cloud calls).
+  "agents": { "title": { "model": "local/qwen4" } },
+
+  "providers": {
+    // "local" talks to LM Studio's built-in server (http://127.0.0.1:1234).
+    // We declare the model by hand (instead of relying on auto-discovery) so tool use is
+    // always switched on and the context size matches what LM Studio actually loaded.
+    "local": {
+      "name": "LM Studio (this Mac)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:1234/v1", "apiKey": "lm-studio" },
+      "models": {
+        "qwen4": {
+          // Must match the model key LM Studio shows (`lms ls`). Change it here if yours differs.
+          "modelID": "qwen/qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B (local)",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          // Keep in step with: lms load qwen/qwen4-35b-a3b --context-length 65536
+          "limit": { "context": 65536, "output": 8192 },
+          "compatibility": { "reasoningField": "reasoning_content" }
+        }
+      }
+    }
+    // ── Cloud fallback (OFF) ──────────────────────────────────────────────────
+    // There is deliberately no cloud provider here. To use Claude for one hard task,
+    // run /connect → Anthropic in OpenCode with YOUR OWN personal API key, then /models.
+    // See docs/WALKTHROUGH.md, Part 8. Switching back: /models → "Qwen4 35B A3B (local)".
+  },
+
+  // ── Rental Advantage connection (MCP) ───────────────────────────────────────
+  "mcp": {
+    "timeout": { "startup": 60000, "execution": 300000 },
+    "servers": {
+      // Plan B (default): the read-only connector in ra-mcp/, using a read-only MySQL login
+      // stored in ~/.config/ra-mcp/ra.env + macOS Keychain (never in this repo).
+      // Tools: ra_mysql_query, ra_query_to_file, ra_list_tables, ra_describe_table
+      "ra": {
+        "type": "local",
+        "command": ["uv", "run", "--quiet", "ra-mcp/ra_mcp.py"],
+        "cwd": ".",
+        "codemode": false
+      },
+      // Plan A (off until Ben confirms): Main Light's hosted connector — the same one the
+      // claude.ai "Rental Advantage DB" connector uses. Ben must confirm the address and how
+      // it signs in. To switch: set "disabled": true on "ra" and false here (Part 5A).
+      "ra_remote": {
+        "type": "remote",
+        "url": "https://beta.mainlight.com/mcp/mysql",
+        "codemode": false,
+        "disabled": true
+      }
+    }
+  },
+
+  // ── Background knowledge loaded into every chat ─────────────────────────────
+  // AGENTS.md (repo root) is loaded automatically; it points at these files.
+  "instructions": ["context/ra-schema.md"],
+
+  // ── Safety rules (last matching rule wins) ──────────────────────────────────
+  "permissions": [
+    // Ask before running any command, editing files, or touching folders outside this repo
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "edit", "resource": "*", "effect": "ask" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+
+    // Routine, harmless commands the report skills use
+    { "action": "shell", "resource": ".venv/bin/python .opencode/skills/*", "effect": "allow" },
+    { "action": "shell", "resource": ".venv/bin/python tools/recalc.py *", "effect": "allow" },
+    { "action": "shell", "resource": "open *", "effect": "allow" },
+    { "action": "shell", "resource": "ls *", "effect": "allow" },
+    { "action": "shell", "resource": "mkdir -p *", "effect": "allow" },
+
+    // Read-only database tools: no need to ask every time
+    { "action": "ra_mysql_query", "resource": "*", "effect": "allow" },
+    { "action": "ra_query_to_file", "resource": "*", "effect": "allow" },
+    { "action": "ra_list_tables", "resource": "*", "effect": "allow" },
+    { "action": "ra_describe_table", "resource": "*", "effect": "allow" },
+    { "action": "ra_remote_mysql_query", "resource": "*", "effect": "allow" },
+
+    // Privacy: no web search (queries could carry company data); ask before fetching a URL
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "webfetch", "resource": "*", "effect": "ask" },
+
+    // Never publish code or secrets from here
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*ra.env", "effect": "deny" }
+  ],
+
+  // Don't create public share links for chats
+  "share": "disabled"
+}

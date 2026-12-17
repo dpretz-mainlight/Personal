@@ -1,0 +1,85 @@
+{
+  "skill_name": "used-shipped-report",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "Run the used shipped report.",
+      "expected_output": "An Excel file named 'Used Items Shipped M-D-YYYY.xlsx' saved to the outputs folder, with a Summary tab and per-warehouse tabs (DE, NJ, NV as needed). Summary tab sorted by category then item code then warehouse. Each tab has a Qty Shipped and Current Inventory column. Totals row at the bottom of each tab.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "excel_file_created",
+          "description": "An .xlsx file named 'Used Items Shipped ...' was created in the outputs folder"
+        },
+        {
+          "name": "summary_tab_present",
+          "description": "The workbook contains a tab named 'Summary'"
+        },
+        {
+          "name": "per_warehouse_tabs_present",
+          "description": "The workbook contains at least one per-warehouse tab (e.g. 'NJ - New Jersey')"
+        },
+        {
+          "name": "summary_has_warehouse_column",
+          "description": "The Summary tab includes a 'Warehouse' column"
+        },
+        {
+          "name": "current_inventory_column_present",
+          "description": "Each tab includes a 'Current Inventory' column"
+        },
+        {
+          "name": "totals_row_present",
+          "description": "Each tab has a TOTALS row at the bottom with summed quantities"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "What used items shipped this week?",
+      "expected_output": "Same Excel report as above — skill should trigger on casual phrasing. File delivered to outputs folder.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "excel_file_created",
+          "description": "An .xlsx file named 'Used Items Shipped ...' was created in the outputs folder"
+        },
+        {
+          "name": "summary_tab_present",
+          "description": "The workbook contains a tab named 'Summary'"
+        },
+        {
+          "name": "data_rows_present",
+          "description": "The Summary tab contains at least one data row below the header"
+        },
+        {
+          "name": "current_inventory_column_present",
+          "description": "Each tab includes a 'Current Inventory' column"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Pull the used sales shipments from the last 7 days and show me inventory levels too.",
+      "expected_output": "Same Excel report. The 'inventory levels' request maps to the Current Inventory column which is already part of the report.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "excel_file_created",
+          "description": "An .xlsx file named 'Used Items Shipped ...' was created in the outputs folder"
+        },
+        {
+          "name": "summary_tab_present",
+          "description": "The workbook contains a tab named 'Summary'"
+        },
+        {
+          "name": "current_inventory_column_present",
+          "description": "Each tab includes a 'Current Inventory' column"
+        },
+        {
+          "name": "summary_sorted_correctly",
+          "description": "Summary tab data is sorted by category, then item code, then warehouse"
+        }
+      ]
+    }
+  ]
+}

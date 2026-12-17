@@ -1,0 +1,29 @@
+{
+  "_comment": "ROR (Return on Replacement) targets by category. Used to color-code ROR cells in trend reports. Green = above target, red = below target. Keys are matched against mli_item_categories.title (case-insensitive, exact-word match first, then substring). The 'default' key is used when no category target is configured. Update this file when category targets change.",
+  "_last_updated": "2026-04-20",
+
+  "targets": {
+    "DISTRO": 0.40,
+    "TRUSS": 0.40,
+    "CONSOLES": 0.45,
+    "CONSOLE": 0.45,
+    "MOVINGLIGHT": 0.45,
+    "MOVING LIGHTS": 0.45,
+    "LEDLIGHT": 0.60,
+    "LED": 0.60,
+    "ASTERA": 0.60,
+    "default": 0.38
+  },
+
+  "_category_aliases": {
+    "_comment": "Maps substrings found in category titles to the target keys above. Tried before the default.",
+    "distro": "DISTRO",
+    "truss": "TRUSS",
+    "console": "CONSOLES",
+    "movinglight": "MOVINGLIGHT",
+    "moving light": "MOVINGLIGHT",
+    "ledlight": "LEDLIGHT",
+    "led": "LEDLIGHT",
+    "astera": "ASTERA"
+  }
+}

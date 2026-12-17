@@ -1,0 +1,2162 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL Used Sales Report",
+  "schemaVersion": 1,
+  "description": "MLL Used Sales Report — used equipment sales with COGS, straight from Rental Advantage. Pick a period (presets or a custom range) and warehouse sites, and see every USED sale order shipped in that window: order summary with sale amount, original purchase cost, book value, profit, recapture and margin; per-ItemCode rollup; barcode-level detail with acquisition cost, days in service and book value; and the top item on each order. Book value is straight-line over 1,825 days from barcode creation to sale, the same basis accounting uses. Styled 4-tab XLSX export + offline interactive HTML snapshot. v1.0.0 — live on claude.ai Code artifacts: data through the artifact runtime's mcp capability (claude.use) on the shared \"Rental Advantage DB\" connector; exports via the downloads capability.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Used Sales Report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="mll-app-css">
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --orange-fill: #FCE3C8; --orange-text: #9A4E00; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --total-bg: #1B1B1A; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; --navy: #1F4E79; --teal: #2C7873; --slate: #5C4D8C; }
+[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; --navy: #3A6CA0; --teal: #3E9A93; --slate: #8273B8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot { background: #6B7280; animation: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.18); }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"], .field input[type="date"], .field select { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; }
+.field input[type="text"]#search { min-width: 220px; }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+/* Filters collapse (2026-09-28): the controls and the headline KPI row fold
+   away; the summary strip deliberately does not — it is the scope readout.
+   On <html> because .kpis is rebuilt by innerHTML on every render. */
+html.mll-fb-collapsed .filterbar, html.mll-fb-collapsed .kpis { display: none !important; }
+#btn-filters[aria-expanded="false"] { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.4); }
+#btn-filters .fb-caret { display: inline-block; font-size: 9px; margin-left: 5px; opacity: 0.8; transition: transform 0.15s; }
+#btn-filters[aria-expanded="false"] .fb-caret { transform: rotate(-90deg); }
+.layout { display: flex; flex: 1; min-height: 0; }
+nav.sidebar { width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 14px 0; overflow-y: auto; }
+nav.sidebar .nav-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; padding: 12px 18px 5px; }
+nav.sidebar a { display: flex; align-items: center; gap: 8px; padding: 7px 18px; color: var(--text); text-decoration: none; font-size: 13px; cursor: pointer; border-left: 3px solid transparent; }
+nav.sidebar a:hover { background: var(--surface-hover); }
+nav.sidebar a.active { background: var(--surface-expanded); border-left-color: var(--ml-red); font-weight: 600; }
+nav.sidebar a .dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+nav.sidebar a .dot.navy { background: var(--navy); } nav.sidebar a .dot.teal { background: var(--teal); } nav.sidebar a .dot.slate { background: var(--slate); }
+nav.sidebar a .count { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+main.content { flex: 1; padding: 0 22px 60px; max-width: 100%; overflow: auto; min-width: 0; }
+.view-head { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 16px 0 10px; }
+.view-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; flex-wrap: wrap; }
+.view-title h1 { font-size: 19px; font-weight: 650; margin: 0; }
+.view-title .pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+.view-title .pill.navy { background: var(--navy); } .view-title .pill.teal { background: var(--teal); } .view-title .pill.slate { background: var(--slate); }
+.view-status { margin-left: auto; font-size: 19px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.view-status .vs-lbl { color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.view-status.st-good { color: var(--green-text); }
+.view-status.st-part { color: var(--yellow-text); }
+.view-status.st-bad { color: var(--red-text); }
+.view-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 16px; box-shadow: var(--shadow); min-width: 130px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--ml-red)); }
+.kpi .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.kpi .k-value { font-size: 22px; font-weight: 600; margin-top: 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.hdr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); padding: 12px 16px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 22px; font-size: 12.5px; }
+.hdr-card .hk { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.hdr-card .hv { font-weight: 600; margin-top: 1px; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: visible; box-shadow: var(--shadow); }
+/* table-layout:fixed + a per-view <colgroup> of PERCENTAGES is what makes the
+   columns track the window width instead of the content width (Dave, 2026-09-11).
+   With auto layout the long description columns pushed the money columns off the
+   right edge on anything narrower than a very wide monitor. Headers wrap on
+   spaces only (the NAM v1.9.0 / ROR v2.2.0 house pattern) so a two-word label
+   never holds a column open on its own. */
+table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { position: sticky; top: var(--vhh, 0px); z-index: 6; background: var(--header-row-bg); border-bottom: 1px solid var(--border); box-shadow: inset 0 -1px 0 var(--border); padding: 9px 8px; text-align: right; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; user-select: none; white-space: normal; overflow-wrap: normal; word-break: keep-all; line-height: 1.25; vertical-align: bottom; }
+table.grid thead th.text-left { text-align: left; }
+table.grid thead th:hover { color: var(--ml-red); }
+table.grid thead th .sort-ind { display: inline-block; width: 0; height: 0; margin-left: 4px; vertical-align: middle; opacity: 0.4; }
+table.grid thead th.sort-asc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid var(--ml-red); opacity: 1; }
+table.grid thead th.sort-desc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ml-red); opacity: 1; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody tr:hover { background: var(--surface-hover); }
+table.grid tbody td { padding: 8px 8px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.grid tbody td.text-left { text-align: left; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+table.grid tbody td.strong { font-weight: 600; }
+a.link { color: var(--ml-red); text-decoration: none; font-weight: 600; cursor: pointer; }
+a.link:hover { text-decoration: underline; }
+a.link.muted { color: var(--navy); }
+.neg { color: var(--red-text); }
+.pos { color: var(--green-text); }
+.zero { color: var(--muted); opacity: 0.5; }
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important; font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 9px 8px; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+.badge.ok { background: var(--green-fill); color: var(--green-text); }
+.badge.warn { background: var(--yellow-fill); color: var(--yellow-text); }
+.badge.over { background: var(--orange-fill); color: var(--orange-text); }
+.badge.bad { background: var(--red-fill); color: var(--red-text); }
+.badge.gray { background: var(--gray-fill); color: var(--gray-text); }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--ml-red); cursor: pointer; text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 720px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+.export-menu { position: relative; }
+.export-menu .menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 280px; padding: 6px 0; z-index: 30; }
+.export-menu .menu.open { display: block; }
+.export-menu .menu button { display: block; width: 100%; background: transparent; color: var(--text); text-align: left; padding: 8px 14px; border: none; border-radius: 0; font-size: 13px; }
+.export-menu .menu button:hover { background: var(--surface-hover); }
+.feat-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12.5px; }
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.97; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 100; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay .progress { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+.sticky-header { position: sticky; top: 0; z-index: 50; background: var(--bg); box-shadow: 0 2px 6px rgba(0,0,0,0.10); }
+.mode-hide { display: none !important; }
+.ms { position: relative; }
+.ms > button { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; min-width: 120px; text-align: left; }
+.ms > button:hover { background: var(--surface-hover); }
+.ms .ms-panel { display: none; position: absolute; top: 100%; left: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 170px; padding: 8px 10px; z-index: 40; }
+.ms .ms-panel.open { display: block; }
+.ms .ms-panel label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 4px 2px; cursor: pointer; white-space: nowrap; }
+.ms .ms-panel .ms-actions { display: flex; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.ms .ms-panel .ms-actions a { color: var(--ml-red); font-size: 11.5px; cursor: pointer; text-decoration: none; font-weight: 600; }
+.ms .ms-panel .ms-actions a:hover { text-decoration: underline; }
+@media (max-width: 860px) { .layout { flex-direction: column; } nav.sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; padding: 8px; } nav.sidebar .nav-group-label { width: 100%; } }
+/* --- expandable order rows (v1.2.0), matching the ROR Report's pattern --- */
+.expand-btn { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase;
+  padding: 1px 7px; border-radius: 9px; border: 1px solid transparent; cursor: pointer;
+  background: var(--yellow-fill); color: var(--yellow-text); }
+.expand-btn:hover { border-color: var(--yellow-text); }
+.expand-btn .chev { display: inline-block; margin-left: 3px; transition: transform 0.15s; }
+.expand-btn.open .chev { transform: rotate(90deg); }
+table.grid tbody tr.order-row.expanded { background: var(--surface-expanded); }
+/* NB: child combinators throughout. The nested table lives INSIDE a tr.detail-row
+   td, so a descendant selector like `table.grid tbody tr.detail-row td` also
+   matches every cell of the sub-table and paints the red inset bar on all of
+   them. Everything below is scoped with > or .detail-wrap for the same reason —
+   `table.grid tbody td` (0,1,3) otherwise outranks `table.sub td` (0,1,2). */
+table.grid tbody tr.detail-row > td { padding: 0; background: var(--surface-2); box-shadow: inset 5px 0 0 var(--ml-red); }
+table.grid tbody tr.detail-row:hover { background: transparent; }
+.detail-wrap { padding: 10px 16px 14px 30px; }
+.detail-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 7px; }
+.detail-head .dh-title { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
+.collapse-btn { font: inherit; font-size: 11px; font-weight: 600; background: transparent; color: var(--ml-red);
+  border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; cursor: pointer; margin-left: auto; }
+.collapse-btn:hover { border-color: var(--ml-red); background: var(--surface-hover); }
+.detail-wrap table.sub { width: 100%; table-layout: auto; border-collapse: collapse; font-size: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.detail-wrap table.sub th { text-align: right; font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.4px; color: var(--muted); padding: 6px 9px; background: var(--header-row-bg);
+  border-bottom: 1px solid var(--border); box-shadow: none; white-space: nowrap; position: static; cursor: default; }
+.detail-wrap table.sub th.text-left, .detail-wrap table.sub td.text-left { text-align: left; white-space: normal; }
+.detail-wrap table.sub td { padding: 6px 9px; text-align: right; background: transparent; box-shadow: none;
+  border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 400; }
+.detail-wrap table.sub tbody tr { border-bottom: none; }
+.detail-wrap table.sub tbody tr:hover { background: var(--surface-hover); }
+.detail-wrap table.sub tbody tr:last-child td { border-bottom: none; }
+.detail-wrap table.sub tbody tr.sub-nocost td { background: var(--yellow-fill); }
+/* --- second table on Barcode Detail: the $0 line items (v1.5.0) --- */
+.split-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 26px 0 8px; }
+.split-head h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.split-head .split-sub { font-size: 12px; color: var(--muted); }
+.split-head .pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; color: #fff;
+  text-transform: uppercase; letter-spacing: 0.5px; background: var(--gray-text); }
+/* --- Targets dialog (v1.6.0) --- */
+table.targets-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.targets-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+  font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+table.targets-table th.text-left, table.targets-table td.text-left { text-align: left; }
+table.targets-table td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+table.targets-table tr:last-child td { border-bottom: none; }
+table.targets-table .t-sub { font-size: 11px; color: var(--muted); }
+table.targets-table input { font-family: inherit; font-size: 13px; width: 74px; padding: 5px 8px; text-align: right;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); }
+table.targets-table input:focus { outline: 2px solid var(--ml-red); outline-offset: 1px; }
+.targets-error { margin-top: 12px; padding: 9px 12px; border-radius: 6px; font-size: 12px;
+  background: var(--red-fill); color: var(--red-text); }
+.targets-saved { font-size: 12px; font-weight: 600; color: var(--green-text); }
+/* --- clickable KPI tiles (v1.11.0) ---
+   The confirmed tiles open their order list. They stay DIVs (the .kpi::before
+   accent bar does not survive being a <button>) and borrow button semantics. */
+.kpi.kpi-click { cursor: pointer; transition: box-shadow 0.12s, transform 0.12s, border-color 0.12s; }
+.kpi.kpi-click:hover { border-color: var(--border-strong); box-shadow: 0 2px 4px rgba(0,0,0,0.06), 0 8px 18px rgba(0,0,0,0.10); transform: translateY(-1px); }
+.kpi.kpi-click:focus-visible { outline: 2px solid var(--ml-red); outline-offset: 2px; }
+.kpi.kpi-click .k-label::after { content: " \2197"; font-size: 11px; opacity: 0.75; }
+/* The order list inside the window. */
+table.conf-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.conf-table th { position: sticky; top: 0; z-index: 1; background: var(--header-row-bg); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted); font-weight: 700; padding: 7px 9px; text-align: right;
+  border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.conf-table th.text-left, table.conf-table td.text-left { text-align: left; }
+table.conf-table td { padding: 7px 9px; text-align: right; border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.conf-table tbody tr:hover { background: var(--surface-hover); }
+/* break-word, not anywhere: `anywhere` split "Henderson" mid-word on a phone. */
+table.conf-table td.cust { white-space: normal; overflow-wrap: break-word; }
+/* On a phone the money columns matter more than the full customer name, which
+   stays reachable as the cell's tooltip. */
+@media (max-width: 560px) {
+  table.conf-table td.cust { max-width: 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+table.conf-table tr.total-row td { padding: 8px 9px; }
+.conf-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+.conf-note strong { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">Used Sales Report</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box off" id="refresh-box" title="Last data pull from Rental Advantage"><span class="dot"></span><span id="refresh-label">Idle</span></div>
+    <button id="reload-btn" title="Re-run the current period">&#8635; Reload</button>
+    <div class="export-menu">
+      <button id="export-btn">Export &#9662;</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx-full">Full Report &mdash; XLSX (Orders + Items + Barcodes + Top Item)</button>
+        <button data-export="xlsx-view">This View &mdash; XLSX (current sheet)</button>
+        <button data-export="html">Interactive HTML &mdash; full report (offline)</button>
+      </div>
+    </div>
+    <button id="theme-btn" class="icon-only" title="Toggle light/dark"><span id="theme-icon">&#9728;</span></button>
+    <button id="targets-btn" title="Set the Margin and Recapture colour targets">Targets</button>
+    <button id="btn-filters" type="button" aria-expanded="true" aria-controls="filterbar" title="Hide the filters and the headline metrics to give the table more room">Filters<span class="fb-caret">▼</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+    <button id="features-btn" class="beta-only" style="display:none;" title="Feature flags">Features</button>
+    <button id="promote-btn" class="primary beta-only" style="display:none;">Promote</button>
+    <button id="sync-btn" class="beta-only" style="display:none;">Sync</button>
+  </div>
+</header>
+
+<div class="filterbar" id="filterbar">
+  <div class="field">
+    <label class="lbl" for="preset">Period</label>
+    <select id="preset">
+      <option value="this-month">This Month</option>
+      <option value="last-month" selected>Last Month</option>
+      <option value="this-quarter">This Quarter</option>
+      <option value="last-quarter">Last Quarter</option>
+      <option value="last-6-full">Last 6 Full Months</option>
+      <option value="last-12-full">Last 12 Full Months</option>
+      <option value="ytd">Year to Date</option>
+      <option value="last-12">Last 12 Months</option>
+      <option value="t30">Trailing 30 Days</option>
+      <option value="t90">Trailing 90 Days</option>
+      <option value="custom">Custom Range&hellip;</option>
+    </select>
+  </div>
+  <div class="field"><label class="lbl" for="start-date">Start</label><input type="date" id="start-date" /></div>
+  <div class="field"><label class="lbl" for="end-date">End</label><input type="date" id="end-date" /></div>
+  <div class="field">
+    <label class="lbl">Sites</label>
+    <div class="ms" id="site-ms">
+      <button id="site-btn" type="button">Active Sites &#9662;</button>
+      <div class="ms-panel" id="site-panel"></div>
+    </div>
+  </div>
+  <div class="field"><label class="lbl">&nbsp;</label><button id="load-btn" class="primary" style="height:30px;">Load</button></div>
+  <div class="field">
+    <label class="lbl" for="search">Search</label>
+    <input type="text" id="search" placeholder="order #, customer, ItemCode, barcode&hellip;" />
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip"><span>Pick a period and hit Load.</span></div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="content" id="content"><div class="empty-state">Choose a period above and hit <strong>Load</strong> to pull used equipment sales from Rental Advantage.<br><br>Book value is straight-line over 60 months (1,825 days) from the date each barcode was created, measured to the date it sold &mdash; the same basis accounting uses on the Used Sales COGS workbook.</div></main>
+</div>
+</div>
+
+<!-- Diagnostics modal -->
+<div class="modal" id="diag-modal">
+  <div class="modal-card" style="max-width:820px;">
+    <header><h2>Diagnostics <small id="diag-ver"></small></h2><button class="x" data-close="diag-modal">&times;</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button id="diag-copy" style="background:var(--ml-red); border-color:var(--ml-red);">Copy log</button>
+        <button id="diag-clear" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear log</button>
+        <button id="diag-test" style="background:transparent; color:var(--text); border:1px solid var(--border);">Test DB query</button>
+      </div>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Targets modal -->
+<div class="modal" id="targets-modal">
+  <div class="modal-card" style="max-width:620px;">
+    <header><h2>Margin &amp; Recapture Targets</h2><button class="x" data-close="targets-modal">&times;</button></header>
+    <div class="body">
+      <p style="margin:0 0 14px; color:var(--muted); font-size:12px; line-height:1.55;">
+        These set the colour bands on every Margin and Recapture chip in the report. A value
+        <strong>at or below</strong> the red figure is red, <strong>at or above</strong> the green figure is
+        green, anything between is yellow. Saved to this browser and applied to every future load.
+      </p>
+      <table class="targets-table">
+        <thead><tr><th class="text-left">Metric</th><th>Red at or below</th><th>Green at or above</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="text-left"><strong>Margin</strong><br><span class="t-sub">(Sale &minus; Book Value) &divide; Sale</span></td>
+            <td><input type="number" id="t-margin-red" min="-100" max="100" step="1"> %</td>
+            <td><input type="number" id="t-margin-green" min="-100" max="100" step="1"> %</td>
+          </tr>
+          <tr>
+            <td class="text-left"><strong>Recapture</strong><br><span class="t-sub">Sale &divide; Original Purchase Cost</span></td>
+            <td><input type="number" id="t-recap-red" min="0" max="500" step="1"> %</td>
+            <td><input type="number" id="t-recap-green" min="0" max="500" step="1"> %</td>
+          </tr>
+        </tbody>
+      </table>
+      <div id="targets-error" class="targets-error" style="display:none;"></div>
+      <div style="display:flex; gap:8px; align-items:center; margin-top:16px;">
+        <button id="targets-save" class="primary">Save Targets</button>
+        <button id="targets-reset" style="background:transparent; color:var(--text); border:1px solid var(--border);">Reset to defaults</button>
+        <span id="targets-saved" class="targets-saved" style="display:none;">Saved &check;</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmed orders modal (v1.11.0) — in the STATIC body so it is captured in
+     INITIAL_BODY and works in the exported HTML snapshot. -->
+<div class="modal" id="confirmed-modal">
+  <div class="modal-card" style="max-width:920px;">
+    <header><h2 id="confirmed-title">Confirmed Orders</h2><button class="x" data-close="confirmed-modal">&times;</button></header>
+    <div class="body" id="confirmed-body"></div>
+  </div>
+</div>
+
+<!-- Features modal -->
+<div class="modal" id="features-modal">
+  <div class="modal-card" style="max-width:560px;">
+    <header><h2>Feature Flags</h2><button class="x" data-close="features-modal">&times;</button></header>
+    <div class="body" id="features-body"></div>
+  </div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal" id="promote-modal">
+  <div class="modal-card" style="max-width:600px;">
+    <header><h2>Promote Beta &rarr; Production</h2><button class="x" data-close="promote-modal">&times;</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Production baseline: <strong id="promote-prod-ver"></strong>. Review pending changes, then approve. Claude archives the current Production file (rollback-safe) and copies Beta &rarr; Production.</p>
+      <div id="promote-changes" style="font-size:12.5px; margin-bottom:14px;"></div>
+      <div id="promote-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="promote-approve" class="primary">Approve Promotion</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal" id="sync-modal">
+  <div class="modal-card" style="max-width:520px;">
+    <header><h2>Sync Beta from Production</h2><button class="x" data-close="sync-modal">&times;</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Reset this Beta to match Production <strong id="sync-prod-ver"></strong>, discarding un-promoted Beta changes.</p>
+      <div id="sync-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="sync-approve" class="primary">Approve Sync</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading&hellip;</div></div>
+
+<script id="mll-app">
+/* Capture clean static markup + stylesheet + app source SYNCHRONOUSLY at boot,
+   BEFORE render() mutates the DOM and BEFORE the claude.ai artifact shell's
+   theme/transform modules load (they stamp data-theme / inject styles / rewrite
+   stylesheets later — NAM v2.0.1 lesson: an export that reads the live DOM at
+   export time ships every one of those mutations). The HTML export is built
+   from these pristine copies only; own assets are identified by id
+   (mll-app-css / mll-app). */
+const IS_EXPORT = !!window.__EMBEDDED_DATA__;
+const STYLE_PRISTINE = (function () { try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const APP_JS_PRISTINE = (function () { try { const el = document.getElementById("mll-app"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const INITIAL_BODY = (function () {
+  const c = document.body.cloneNode(true);
+  c.querySelectorAll("script").forEach(s => s.remove());
+  c.querySelectorAll("style, link, base").forEach(el => { if (el.id !== "mll-app-css") el.remove(); });
+  c.querySelectorAll("[data-id]").forEach(el => el.removeAttribute("data-id"));
+  c.removeAttribute("style");
+  Array.from(c.attributes).forEach(a => { if (a.name.indexOf("data-") === 0) c.removeAttribute(a.name); });
+  return c.innerHTML;
+})();
+
+/* ===================== ENV / VERSION ===================== */
+const APP_VERSION = "1.11.1";
+const APP_BUILD = "2026-11-25";
+/* The ONLY difference between the two deployed files is MLL_ENV. On promote,
+   Claude copies this file across with MLL_ENV flipped to "production" and
+   PROD_BASELINE_VERSION bumped to the promoted version. */
+const MLL_ENV = "production";                 // "beta" | "production"
+const IS_BETA = MLL_ENV === "beta";
+const PROD_BASELINE_VERSION = "1.6.0";  // version currently live in Production
+const KEY_NS = IS_BETA ? "mll_usedsales_beta_" : "mll_usedsales_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const DIAG_KEY = KEY_NS + "diag_v1";
+const FLAGS_KEY = KEY_NS + "flags_v1";
+const TARGETS_KEY = KEY_NS + "targets_v1";
+const DIAG_MAX = 400;
+
+const CHANGELOG = [
+  { v: "1.11.1", date: "2026-11-25", desc: "Two status fixes. <strong>The Status column was wrong</strong>: it read the order\u2019s status number against the purchase-order status list, so every shipped order was labelled PART-SHIPPED. It now reads the order status list and says SHIPPED. <strong>The \u201cInclude DRAFT orders\u201d option pulled in CANCELED orders</strong>: sales orders have no DRAFT status, and the number it used (1) is CANCELED. The option is now <strong>Include QUOTE orders</strong> and adds quotes with a ship date in the period. It stays off by default, so the standard report is unchanged apart from the Status label." },
+  { v: "1.11.0", date: "2026-10-26", desc: "<strong>Both confirmed tiles open a list.</strong> Dave, 2026-10-26: “can we make the total confirmed tile clickable to bring up a pop up window with a list of the confirmed sales orders?” — and, asked, he wanted <strong>Confirmed In Period</strong> clickable too. Clicking either tile (or tabbing to it and pressing Enter) opens a window listing every order behind that figure: order number, status, site, customer, ship date and Sale Amount, oldest ship date first, with a TOTAL row and the confirmed / staged split restated at the top. Order numbers link into Rental Advantage like everywhere else on the page. Nothing new is fetched — this is the same set the tile has been summarising since v1.9.0, which until now could only be read as a hover tooltip that stopped at twelve orders, could not scroll, and was unreadable on a phone. The window is part of the page itself, so it works in an exported HTML snapshot as well." },
+  { v: "1.10.0", date: "2026-10-26", desc: "Two confirmed tiles \u2014 Dave, 2026-10-26: \u201cmake the new tile for Confirmed In Period. add another tile called \u2018Total Confirmed\u2019.\u201d The v1.9.0 tile is renamed <strong>Confirmed In Period</strong> (unchanged: CONFIRMED / PART-STAGED / STAGED used orders whose ship date falls in the selected period). New <strong>Total Confirmed</strong> beside it: every open used sale order at those three statuses <em>regardless of ship date</em> \u2014 the whole confirmed book as of the load, so it reads the same on every period. Same Sale Amount, same staged sub-line plus the span of ship dates, same site rules (FL never, the site selection applies). Both sit on their own row beneath the shipped figures. Neither is in any other number on the page, which counts shipped orders only." },
+  { v: "1.9.0", date: "2026-10-26", desc: "A <strong>Confirmed, not shipped</strong> tile on Order Summary \u2014 Dave, 2026-10-26: \u201cadd a tile to the Used sales tab showing combined revenue used sales orders with a status of confirmed.\u201d It sums the Sale Amount (amount_sales, the same figure as the page\u2019s Sale Amount) of every used sale order at CONFIRMED, PART-STAGED or STAGED whose ship date falls inside the selected period \u2014 staged orders included at Dave\u2019s call, so an order does not drop out of the tile the moment the warehouse starts on it; the staged share is shown underneath. The site selection applies as it does to everything else, and FL never counts. These orders are NOT in any other figure on the page, which counts shipped orders only. Because confirmed orders ship in the future, a period that ends today will usually show $0 here; a custom range that runs past today shows what is coming. A window with confirmed orders but no shipped ones now loads instead of stopping with \u201cno used sale orders shipped\u201d." },
+  { v: "1.8.0", date: "2026-09-28", desc: "A <strong>Filters</strong> button in the header folds the filter bar and the headline KPI row out of the way \u2014 Dave, 2026-09-28, after the same button landed on the ROR tab: \u201cadd the same hide/unhide option to the rest of the modules of the accounting hub.\u201d The <strong>summary strip stays visible</strong> when collapsed, deliberately: it is the readout that says which period, sites and mode the figures cover, and a table whose scope is invisible gets misread. State is remembered per browser, so the report reopens the way you left it. The collapse class sits on the root element because the KPI row is rebuilt on every render \u2014 which also means it can never ride into an exported HTML snapshot, and the toggle itself is carried into that export so the button works there too." },
+  { v: "1.7.0", date: "2026-09-18", desc: "Whole-calendar-month period presets \u2014 Dave, 2026-09-18: \u201cadd \u2018Last 6 Full Months\u2019 as a pre-selected option to any of our artifacts that have drop downs for selecting a time period.\u201d **Last 6 Full Months** and **Last 12 Full Months** join the period list, between Last Quarter and Year to Date. Both END ON THE LAST DAY OF LAST MONTH \u2014 the current partial month is excluded \u2014 so on 2026-09-18 the six-month window is 03-01-26 \u2192 08-31-26. The existing \u2018Last 12 Months\u2019 is the TRAILING version, counted back from today, and always carries a partial month; it is unchanged and both now sit in the list, distinguishable by name. Neither new preset is the default \u2014 this report opens on the same period it always has (Dave\u2019s call). Added identically to Sub-Rental, PO Receiving, Used Sales and Manufacturing, which share one preset vocabulary." },
+  { v: "1.6.0", date: "2026-09-11", desc: "TARGETS button in the top bar, the same idea as the ROR Report\u2019s (Dave, 2026-09-11): set the red and green lines for Margin and Recapture yourself and they hold in perpetuity \u2014 saved to the browser and applied on every future load, not just this session. Four figures, entered as whole percents, with the rule stated in the dialog: at or below the red figure is red, at or above the green figure is green, between is yellow. Validation refuses a green line at or under its red one. Reset to defaults restores Dave\u2019s stated lines (margin 15 / 31, recapture 50 / 61). The summary strip flags \u201cTargets: custom\u201d whenever they differ from those defaults, so a chip\u2019s colour is never quietly running on someone else\u2019s numbers, and an exported HTML snapshot carries the targets that were in force when it was made so the colours travel with the file." },
+  { v: "1.5.1", date: "2026-09-11", desc: "Margin and Recapture colour bands set to Dave\u2019s targets (2026-09-11). Margin: red at or below 15%, yellow 16\u201330%, green at or above 31%. Recapture: red at or below 50%, yellow 51\u201360%, green at or above 61%. These replace thresholds I had invented \u2014 margin\u2019s were round numbers with no basis at all, and recapture\u2019s only defensible line was 65%, lifted from the ROR framework\u2019s expected 65\u201375% residual at sale, which is not the same thing as Dave\u2019s target. Both badges now carry a tooltip stating their bands, so the colour is never a standard the reader has to guess at. The two thresholds live in MARGIN_BANDS / RECAPTURE_BANDS at the top of the view layer." },
+  { v: "1.5.0", date: "2026-09-11", desc: "Barcode Detail is now TWO tables (Dave, 2026-09-11): units with a sale value above $0 on top, $0 line items in their own table below. The $0 rows are the bundled accessories, yokes and cases that ride along on a package price \u2014 no sale dollars, but real original purchase cost and book value, so they stay in the report rather than being filtered away; they are simply out of the list you read for money. Each table carries its own TOTAL row (PRICED TOTAL and $0 TOTAL) and the two add up to the period figures in the KPI cards, and each sorts independently. A new KPI counts the $0 lines and the original cost riding on them. The $0 table is omitted entirely when a period has none. The .xlsx Barcode Detail tab is still a single table \u2014 one tab, one dataset, easier to pivot downstream." },
+  { v: "1.4.1", date: "2026-09-11", desc: "Barcode Detail\u2019s \u201cAcq Cost\u201d column is now \u201cOriginal Purchase Cost\u201d \u2014 the name every other view, the Excel tabs and accounting\u2019s own workbook already use for that number (Dave, 2026-09-11). It had been abbreviated to fit a narrow column, borrowing the internal field name (acq_cost, the aging reports\u2019 \u201cbase cost\u201d); column width is not a reason to give one number two names. The column was widened to carry the longer header, and the expanded line-item list\u2019s \u201cOriginal Cost\u201d was renamed to match as well. Same figure throughout: the cost_per_unit on the barcode\u2019s first costed receive." },
+  { v: "1.4.0", date: "2026-09-11", desc: "Removed the \u201cShow $0 line items\u201d checkbox at Dave\u2019s call \u2014 the expand/collapse on an order\u2019s \u201cno cost\u201d badge covers the same ground. Every line is listed again in Barcode Detail and Item Rollup, so what you see is what is in the totals, with no filter to reason about. Worth recording why it read as broken: it was wired to filter the DETAIL views only, and Order Summary \u2014 the view the report opens on \u2014 was deliberately left unfiltered, so ticking the box from there changed nothing visible. Not a dead control, a badly scoped one." },
+  { v: "1.3.0", date: "2026-09-11", desc: "All four views now scale their columns to the window (Dave, 2026-09-11). The tables were laid out to their CONTENT width, so the long description columns pushed money columns off the right edge on anything narrower than a very wide monitor. Now table-layout: fixed with a per-view <colgroup> of percentages, so every column grows and shrinks proportionally with the pane; headers wrap on spaces only (the NAM v1.9.0 / ROR v2.2.0 house pattern) so a two-word label no longer holds a column open by itself; left-aligned text wraps while numbers stay on one line; cell padding tightened 11px to 8px. The expanded line-item table keeps auto layout so it sizes to its own content. Harness now checks every view at 1600 / 1180 / 900 px for one <col> per column and zero horizontal overflow." },
+  { v: "1.2.0", date: "2026-09-11", desc: "Order numbers are now direct links into Rental Advantage (/advantage/sales/orders/view/sale:<sale_invoice_number>, per Dave\u2019s example for order 301476), opening in a new tab \u2014 in Order Summary, Barcode Detail and Top Item by Order, and as real cell hyperlinks in the .xlsx. The \u201cN no cost\u201d badge on an order is now a button: click it to expand an indented list of EVERY line item on that order \u2014 ItemCode, description, category, units, barcodes, sale, original cost, book value, profit and margin \u2014 with the uncosted lines highlighted, and a Collapse button to fold it back, the same pattern as the ROR Report. The expanded list always shows every item regardless of the $0 line-item checkbox, since seeing what is actually on the order is the point of opening it." },
+  { v: "1.1.1", date: "2026-09-11", desc: "Corrects the checkbox added in v1.1.0 to what Dave actually asked for: it now hides **$0 LINE ITEMS** \u2014 the accessories, yokes and cases bundled into a package price \u2014 not $0 orders, matching the CapEx Report\u2019s behavior. Unchecked by default; it filters the Barcode Detail and Item Rollup lists. It is a DISPLAY filter only: a bundled $0 accessory that carries a barcode still carries real acquisition cost and book value, and accounting counts it (order 228634 is 90 barcodes INCLUDING the companions, $214,843.15), so the money totals always include hidden lines and each view states how many are hidden and what cost and book value they carry. Exports stay complete. The superseded \u2018Hide $0 lines\u2019 feature flag has been retired." },
+  { v: "1.1.0", date: "2026-09-11", desc: "MATH FIX (Dave, 2026-09-11): book value and original purchase cost were rendering NEGATIVE, and Profit was adding book value back instead of subtracting it. Cause: on a type-8 (used sale) transaction `is_reduction` is 1 on EVERY row \u2014 it marks the inventory movement as outbound, which a sale always is \u2014 and the model read it as a reversal flag and flipped the sign on every unit. Verified against the database: all 43,351 type-8 rows ever written carry is_reduction = 1, so this transaction type has no reversal signal at all. Every unit now counts positive, which makes book value and purchase cost positive, Profit = Sale \u2212 Book Value, and Margin = (Sale \u2212 Book Value) \u00f7 Sale. Recapture = Sale \u00f7 Original Purchase Cost is likewise no longer negative. Also new: a \u201cShow $0 orders\u201d checkbox in the filter bar \u2014 orders booked at zero are hidden from Order Summary by default, and the view states how many are hidden and what cost and book value they carry." },
+  { v: "1.0.1", date: "2026-09-11", desc: "Fixes the load failure Dave hit on first run: the order query selected `cu.title` for the customer code, and mli_customers has no title column \u2014 the customer name and code both live on mli_contacts (c.company / c.title), reached through mli_customers.contact_id. Every load failed with \u201cUnknown column \u2018cu.title\u2019 in field list\u201d and burned all three retries. Both queries have now been executed against the live database and verified to return the validated figures (August 2026: 31 orders, $632,060.43; order 228634 purchase cost $214,843.15). Also corrects the boot log line, which identified this module as the PO Receiving Report." },
+  { v: "1.0.0", date: "2026-09-11", desc: "Initial release — Used Equipment Sales with COGS, built from Dave's accounting workbook (Used Sales COGS 0826.xlsx). Live from mlidb only: USED sale orders (order_type_id 9, status SHIPPED) scoped by ship date, with the same period presets / custom range and site multi-select as the PO Receiving Report. Four views: Order Summary (sale amount, original purchase cost, book value, profit, recapture, margin, top item), Item Rollup (per ItemCode across the period), Barcode Detail (every unit sold with acquisition cost, days in service, book value) and Top Item by Order. Book value is straight-line over 1,825 days from barcode creation to the sale transaction — the basis accounting uses — with Profit = Sale − Book Value, Recapture = Sale ÷ Purchase Cost, Margin = (Sale − Book Value) ÷ Sale. Validated against accounting's August 2026 close: order 228634 ties to the cent on all three of sale amount, purchase cost ($214,843.15) and book value ($81,077.92); 228708 and 229146 tie exactly; 229126 is $82.70 (0.19%) under on purchase cost. Styled 4-tab XLSX export + offline interactive HTML snapshot, RA links on order numbers, ItemCodes and barcodes." },
+];
+
+/* ===================== FEATURE FLAGS ===================== */
+const FLAG_DEFS = [
+  { key: "include_draft", label: "Include QUOTE orders", def: false, desc: "Used sale orders still at QUOTE have a ship date but have not shipped. Off by default — accounting only books shipped orders." },
+  { key: "show_ra_bv", label: "Also show RA book value", def: false, desc: "Adds a second book value using RA's own convention (100% for months 1–12, 20% drop at day 366, then ~1.667%/mo to month 60) next to the straight-line basis, for comparison." },
+];
+function loadFlags() {
+  const o = {}; FLAG_DEFS.forEach(f => o[f.key] = f.def);
+  try { const raw = JSON.parse(localStorage.getItem(FLAGS_KEY) || "{}"); Object.assign(o, raw); } catch (e) {}
+  return o;
+}
+function saveFlags(f) { try { localStorage.setItem(FLAGS_KEY, JSON.stringify(f)); } catch (e) {} }
+
+/* ===================== TARGETS ===================== */
+/* Dave's colour targets (2026-09-11), editable from the Targets dialog and kept
+   in this browser so they apply to every future load. A value at or below `red`
+   is red, at or above `green` is green, anything between is yellow. Defaults are
+   the figures Dave gave; earlier versions shipped thresholds I had invented. */
+const DEFAULT_TARGETS = { marginRed: 0.15, marginGreen: 0.31, recapRed: 0.50, recapGreen: 0.61 };
+function loadTargets() {
+  const t = Object.assign({}, DEFAULT_TARGETS);
+  try {
+    const raw = JSON.parse(localStorage.getItem(TARGETS_KEY) || "{}");
+    Object.keys(DEFAULT_TARGETS).forEach(k => {
+      const v = parseFloat(raw[k]);
+      if (isFinite(v)) t[k] = v;
+    });
+  } catch (e) {}
+  return t;
+}
+function saveTargets(t) { try { localStorage.setItem(TARGETS_KEY, JSON.stringify(t)); } catch (e) {} }
+function targetsAreDefault(t) { return Object.keys(DEFAULT_TARGETS).every(k => Math.abs(t[k] - DEFAULT_TARGETS[k]) < 1e-9); }
+
+/* ===================== SITES ===================== */
+const SITE_NAMES = { 1: "Delaware", 2: "Florida", 3: "Nevada", 4: "Tennessee", 5: "New Jersey", 7: "Corporate" };
+/* STANDING RULE (Dave, 2026-07-30): Tennessee defaults OFF (selectable, but
+   unchecked unless explicitly turned on); Florida is IGNORED OUTRIGHT — never
+   offered as an option, its rows are always dropped. FL removal is baseline
+   behavior, not a "filter". Sites filter on the ORDER's site. */
+const SITE_OPTIONS = ["DE", "NJ", "NV", "MC", "TN"];
+const DEFAULT_SITES = ["DE", "NJ", "NV", "MC"]; // TN off by default
+const SITE_LABELS = { DE: "Delaware", NJ: "New Jersey", NV: "Nevada", MC: "Corporate", TN: "Tennessee" };
+
+/* ===================== DEPRECIATION ===================== */
+/* Accounting's basis (Used Sales COGS workbook, "Used Sales-depreciation" tab):
+   straight-line over 1,825 days (60 months) from the barcode's creation to the
+   moment it sold. daily rate = acquisition cost / 1825; book value = cost minus
+   rate x days, floored at zero. Verified against the August 2026 close:
+   grandMA3 NPU L at $12,215.10 -> 6.693205479 per day (12215.10 / 1825). */
+const DEPR_DAYS = 1825;
+function daysBetween(fromIso, toIso) {
+  const a = Date.parse(fromIso), b = Date.parse(toIso);
+  if (!isFinite(a) || !isFinite(b)) return null;
+  return (b - a) / 86400000;
+}
+function bookValueSL(cost, days) {
+  const c = sf(cost);
+  if (!c) return 0;
+  if (days == null) return c;
+  const bv = c - (c / DEPR_DAYS) * days;
+  return bv > 0 ? bv : 0;
+}
+/* RA's own convention, for the optional comparison column: 100% of cost for the
+   first 12 months, a 20% drop at day 366, then straight-line to zero at month 60. */
+function bookValueRA(cost, days) {
+  const c = sf(cost);
+  if (!c || days == null) return c;
+  if (days <= 365) return c;
+  const months = Math.min(60, 12 + (days - 365) / 30.4375);
+  const remaining = 0.8 - 0.8 * ((months - 12) / 48);
+  return remaining > 0 ? c * remaining : 0;
+}
+
+/* ===================== DIAGNOSTICS ===================== */
+const Diag = (function () {
+  let buf = [];
+  try { const raw = localStorage.getItem(DIAG_KEY); if (raw) buf = JSON.parse(raw) || []; } catch (e) { buf = []; }
+  function persist() { try { localStorage.setItem(DIAG_KEY, JSON.stringify(buf.slice(-DIAG_MAX))); } catch (e) {} }
+  function add(level, tag, msg, extra) {
+    const e = { t: new Date().toISOString(), level, tag, msg };
+    if (extra !== undefined) e.extra = extra;
+    buf.push(e); if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX); persist();
+    if (level === "error") console.error(`[${tag}] ${msg}`, extra || "");
+    else if (level === "warn") console.warn(`[${tag}] ${msg}`, extra || "");
+  }
+  return {
+    info: (t, m, e) => add("info", t, m, e),
+    warn: (t, m, e) => add("warn", t, m, e),
+    error: (t, m, e) => add("error", t, m, e),
+    dump() {
+      const L = [];
+      L.push(`Version: ${APP_VERSION} (${APP_BUILD})  Env: ${MLL_ENV}`);
+      buf.slice(-DIAG_MAX).forEach(e => L.push(`${e.t} [${e.level}] (${e.tag}) ${e.msg}` + (e.extra !== undefined ? "  " + JSON.stringify(e.extra) : "")));
+      return L.join("\n");
+    },
+    clear() { buf = []; persist(); },
+  };
+})();
+Diag.info("boot", `MLL Used Sales Report v${APP_VERSION} (${MLL_ENV}) starting`);
+
+/* ===================== THEME ===================== */
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || "light"; } catch (e) { return "light"; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); const i = document.getElementById("theme-icon"); if (i) i.textContent = t === "dark" ? "☾" : "☀"; }
+
+/* ===================== DATA TRANSPORT (claude.ai artifact runtime) ===================== */
+/* v2.0.0 — the retired Cowork bridge (window.cowork.callMcpTool, tool-id
+   allowlists) is gone. Data comes through the artifact runtime's mcp
+   capability: claude.use("mcp") resolves the namespace (or null when this
+   view cannot run it), and callTool addresses the connector by DISPLAY NAME.
+   Each viewer approves the Rental Advantage DB connector on first load. */
+function parseMcpJson(res) {
+  if (!res) return [];
+  let payload = res.payload !== undefined ? res.payload : res.structuredContent;
+  if (payload === undefined || payload === null) {
+    const txt = res.content && res.content[0] && res.content[0].text;
+    if (!txt) return [];
+    try { payload = JSON.parse(txt); } catch (e) {
+      const m = txt.match(/\[[\s\S]*\]/);
+      if (m) payload = JSON.parse(m[0]); else throw e;
+    }
+  }
+  if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) {} }
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const DB_CALL_TIMEOUT_MS = 60000, DB_MAX_ATTEMPTS = 3;
+/* Connector states no amount of unattended retrying can fix — bail immediately
+   and put the one fixing action in front of the viewer (diagnoseLoadError). */
+const MCP_FATAL_CODES = new Set(["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed"]);
+let mcpNs; // undefined = not resolved yet · null = unavailable · object = ready
+async function getMcp() {
+  if (mcpNs !== undefined) return mcpNs;
+  try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; }
+  catch (e) { mcpNs = null; }
+  return mcpNs;
+}
+function bridgeStatus() {
+  if (!(window.claude && typeof window.claude.use === "function")) return "missing";
+  if (mcpNs === null) return "mcp-unavailable";
+  return "ok";
+}
+async function sqlQuery(sql) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const msg = (window.claude && typeof window.claude.use === "function")
+      ? "The mcp capability is unavailable on this view — the page cannot reach the Rental Advantage DB connector."
+      : "window.claude is not present — this page is not running inside the claude.ai artifact viewer.";
+    Diag.error("db", "aborted — " + msg, { runtime: bridgeStatus() });
+    const err = new Error(msg); err.bridge = bridgeStatus(); throw err;
+  }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    const q = attempt === 1 ? sql : sql + "\n-- r:" + Date.now() + ":" + Math.floor(Math.random() * 1e6);
+    const t0 = Date.now();
+    try {
+      const opts = { cache: false }; // lookups must always reflect current receiving state
+      try { if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") opts.signal = AbortSignal.timeout(DB_CALL_TIMEOUT_MS); } catch (e) {}
+      const r = await mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, opts);
+      return parseMcpJson(r);
+    } catch (e) {
+      lastErr = e;
+      const code = e && e.code ? String(e.code) : "";
+      Diag.warn("db", "sqlQuery attempt " + attempt + "/" + DB_MAX_ATTEMPTS + " failed after " + (Date.now() - t0) + "ms", { code: code, msg: (e && e.message) || String(e) });
+      if (MCP_FATAL_CODES.has(code)) { e.fatalCode = code; Diag.error("db", "fatal connector state (" + code + ") — retrying cannot help; see the load message for the fix."); break; }
+      if (attempt < DB_MAX_ATTEMPTS) { const backoff = Math.max((e && e.retryAfterMs) || 0, 500 * attempt); await new Promise(res => setTimeout(res, backoff)); }
+    }
+  }
+  throw lastErr;
+}
+function diagnoseLoadError(err) {
+  const code = (err && (err.fatalCode || err.code)) ? String(err.fatalCode || err.code) : "";
+  const msg = (err && err.message) || String(err);
+  const bs = err && err.bridge ? err.bridge : bridgeStatus();
+  if (code === "needs_reauth")
+    return "<b>The Rental Advantage DB connector needs to be reconnected for your account.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 reconnect <b>Rental Advantage DB</b>, then hit <b>Reload</b>.";
+  if (code === "server_not_connected")
+    return "<b>Your claude.ai account doesn't have the Rental Advantage DB connector.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 add <b>Rental Advantage DB</b> (org connector), then hit <b>Reload</b>.";
+  if (code === "selection_required")
+    return "You have more than one connector named <b>Rental Advantage DB</b> and haven't chosen which one this page may use — pick one in the prompt (reload the page if it's gone), then hit <b>Reload</b>.";
+  if (code === "not_in_manifest")
+    return "<b>This is a publish problem, not a data problem.</b> The artifact's published capabilities manifest doesn't cover <b>Rental Advantage DB :: mysql_query</b> — the artifact needs to be re-published with the connector declared.";
+  if (code === "blocked_by_policy" || code === "approval_required")
+    return "Org policy is blocking this page from calling the <b>Rental Advantage DB</b> connector for your account — an admin needs to allow it (claude.ai Admin settings \u2192 Capabilities / connector policy).";
+  if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed" || bs === "mcp-unavailable")
+    return "The artifact runtime didn't grant this page connector access (mcp capability unavailable on this view). Reload the page; if it persists, the org's <b>Enable artifact connectors</b> setting is off or the artifact was published without the connector declared.";
+  if (bs === "missing")
+    return "This page isn't running inside the claude.ai artifact viewer, so it has no connector runtime. Open the report from its claude.ai artifact link.";
+  if (code === "cancelled" || /timeout/i.test(msg))
+    return "The query timed out. The connector usually drops its first idle connection — hit <b>Load</b> once more; if it keeps timing out the database or the connector is down.";
+  if (code === "server_unavailable" || code === "upstream_error" || code === "tool_error" || code === "server_not_found")
+    return "The connector was reachable but the call failed upstream (<code>" + esc(code) + "</code>). Try <b>Load</b> again; if it persists, open Diagnostics and copy the log.";
+  return "Unexpected failure — open Diagnostics and copy the log so it can be traced.";
+}
+
+/* ===================== HELPERS ===================== */
+function sf(x) { const n = parseFloat(x); return isFinite(n) ? n : 0; }
+function si(x) { const n = parseInt(x, 10); return isFinite(n) ? n : 0; }
+function dstr(s) { return s ? String(s).slice(0, 10) : ""; }
+/* Display format (Dave, 2026-07-30): MM-DD-YY, no timestamps. Internal values
+   stay ISO (YYYY-MM-DD) for sorting/comparison; format at display time only. */
+function fmtDate(s) { const d = dstr(s); if (!d || d.length < 10) return ""; return d.slice(5, 7) + "-" + d.slice(8, 10) + "-" + d.slice(2, 4); }
+function fmtDateMs(ms) { const d = new Date(ms); return String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "-" + String(d.getFullYear()).slice(2); }
+const money = (v) => (v == null || v === "") ? "" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intf = (v) => (v == null || v === "") ? "" : Number(v).toLocaleString("en-US");
+const pctf = (v) => (v == null) ? "" : (v * 100).toFixed(1) + "%";
+function dateStamp() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function sqlEsc(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "''"); }
+/* RA sale-order page (Dave, 2026-09-11): keyed by sale_invoice_number with a
+   "sale:" prefix — e.g. order 301476 ->
+   /advantage/sales/orders/view/sale:301476 */
+const RA_ORDER_URL = (num) => num ? `https://portal.mainlight.com/advantage/sales/orders/view/sale:${encodeURIComponent(num)}` : null;
+function orderCell(num) {
+  const url = RA_ORDER_URL(num);
+  const txt = esc(num || "");
+  return url ? `<a class="link" href="${url}" target="_blank" rel="noopener" title="Open order ${txt} in Rental Advantage">${txt}</a>` : txt;
+}
+/* mli_barcodes has NO separate "barcode" column — the number printed on the unit IS
+   mli_barcodes.id, which is also what the RA barcode page keys on.
+   e.g. barcode 19183681 -> /advantage/barcodes/view/19183681 (verified 2026-09-08). */
+const RA_BARCODE_URL = (bc) => bc ? `https://portal.mainlight.com/advantage/barcodes/view/${bc}` : null;
+/* RA item page keys on mli_items.id. The ?title= + &search.type= params are the
+   search context RA itself puts on the link (Dave's reference:
+   /advantage/items/view/7585?title=chavsolobar1&search.type=rent — 7585 IS
+   CHAVSOLOBAR1, verified 2026-09-08); the page loads on the id alone, the params
+   just prime RA's back-to-search. search.type follows mli_items.is_rent_item. */
+const RA_ITEM_URL = (item_id, item_code, isRent) => {
+  if (!item_id) return null;
+  const qs = [];
+  if (item_code) qs.push("title=" + encodeURIComponent(String(item_code).toLowerCase()));
+  qs.push("search.type=" + ((isRent === 0 || isRent === "0") ? "sale" : "rent"));
+  return `https://portal.mainlight.com/advantage/items/view/${item_id}?${qs.join("&")}`;
+};
+/* Anchor for an ItemCode cell — falls back to plain text when there is no id. */
+function itemCodeCell(item_id, item_code, isRent) {
+  const url = RA_ITEM_URL(item_id, item_code, isRent);
+  const txt = esc(item_code || "");
+  return url ? `<a class="link" href="${url}" target="_blank" rel="noopener" title="Open ${txt} in Rental Advantage">${txt}</a>` : txt;
+}
+
+const HISTORY_FLOOR = "2021-03-01";
+
+/* ===================== DATE PRESETS ===================== */
+function isoLocal(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function computePreset(p) {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const mk = (yy, mm, dd) => new Date(yy, mm, dd);
+  let s, e = mk(y, m, d);
+  switch (p) {
+    case "this-month": s = mk(y, m, 1); break;
+    case "last-month": s = mk(y, m - 1, 1); e = mk(y, m, 0); break;
+    case "this-quarter": { const q = Math.floor(m / 3); s = mk(y, q * 3, 1); break; }
+    case "last-quarter": { const q = Math.floor(m / 3) - 1; const yy = q < 0 ? y - 1 : y; const qq = (q + 4) % 4; s = mk(yy, qq * 3, 1); e = mk(yy, qq * 3 + 3, 0); break; }
+    /* WHOLE calendar months — the current partial month is excluded, so the
+       window ends on the last day of last month. "last-12" below is the
+       TRAILING twelve months and always carries a partial month; these two do
+       not. Both shapes are offered because they answer different questions. */
+    case "last-6-full": s = mk(y, m - 6, 1); e = mk(y, m, 0); break;
+    case "last-12-full": s = mk(y, m - 12, 1); e = mk(y, m, 0); break;
+    case "ytd": s = mk(y, 0, 1); break;
+    case "last-12": s = mk(y - 1, m, d); break;
+    case "t30": s = mk(y, m, d - 29); break;
+    case "t90": s = mk(y, m, d - 89); break;
+    default: return null;
+  }
+  let sIso = isoLocal(s); if (sIso < HISTORY_FLOOR) sIso = HISTORY_FLOOR;
+  return { start: sIso, end: isoLocal(e) };
+}
+
+/* ===================== SQL BUILDERS ===================== */
+/* Used equipment sales live on mli_orders with order_type_id = 9 (USED) and
+   order_status_id = 9 (shipped). The money on the order is amount_sales.
+   Each unit that left is an mli_item_transactions row of type 8 (used sale)
+   carrying cost_per_unit = the SALE price per unit (not a cost), joined out to
+   the barcode(s) it covered. The unit's ORIGINAL acquisition cost is the
+   cost_per_unit on that barcode's first receive transaction (type 1) — the same
+   basis the aging reports use. Verified against accounting's August 2026 close. */
+/* v1.11.1: mli_order_statuses has no DRAFT. Id 1 there is CANCELED (it is DRAFT only
+   in mli_statuses, the PO list), so the old "include draft" option pulled in canceled
+   orders. The not-yet-confirmed state on an order is QUOTE (7). */
+const ORDER_TYPE_USED = 9, STATUS_SHIPPED = 9, STATUS_DRAFT = 7;
+/* v1.9.0 - mli_ORDER_statuses ids (mli_statuses is the PO table and numbers differently):
+   3 CONFIRMED, 12 PART-STAGED, 13 STAGED. Confirmed-but-not-shipped = these three. */
+const CONFIRMED_STATUSES = { 3: "CONFIRMED", 12: "PART-STAGED", 13: "STAGED" };
+const TXN_USED_SALE = 8, TXN_RECEIVE = 1;
+
+function ordersSql(start, end, includeDraft) {
+  const statuses = includeDraft ? `${STATUS_SHIPPED},${STATUS_DRAFT}` : `${STATUS_SHIPPED}`;
+  return `SELECT o.id AS order_id, o.sale_invoice_number AS order_num, o.name AS order_name,
+  o.order_status_id, st.title AS status_title,
+  o.site_id, s.title AS site_code, s.description AS site_name,
+  o.date_sales_ship AS ship_at, o.created AS order_created,
+  o.amount_sales, o.amount_subtotal, o.amount_tax, o.amount_total, o.po_number,
+  c.company AS customer, c.title AS customer_code, u.full_name AS salesperson
+FROM mli_orders o
+LEFT JOIN mli_order_statuses st ON st.id = o.order_status_id
+LEFT JOIN mli_sites s ON s.id = o.site_id
+LEFT JOIN mli_customers cu ON cu.id = o.customer_id
+LEFT JOIN mli_contacts c ON c.id = cu.contact_id
+LEFT JOIN mli_users u ON u.id = o.salesperson_user_id
+WHERE o.order_type_id = ${ORDER_TYPE_USED} AND o.is_active = 1
+  AND o.order_status_id IN (${statuses})
+  AND o.date_sales_ship >= '${sqlEsc(start)} 00:00:00'
+  AND o.date_sales_ship <= '${sqlEsc(end)} 23:59:59'
+ORDER BY o.date_sales_ship, o.sale_invoice_number`;
+}
+
+/* v1.9.0 - used sale orders confirmed (or being staged) but not yet shipped, by ship date in the
+   window. Header-level only: there are no sold units yet, so no cost or book value. */
+function confirmedSql(start, end) {
+  return `SELECT o.id AS order_id, o.sale_invoice_number AS order_num, o.order_status_id,
+  o.site_id, s.title AS site_code, o.date_sales_ship AS ship_at, o.amount_sales,
+  c.company AS customer
+FROM mli_orders o
+LEFT JOIN mli_sites s ON s.id = o.site_id
+LEFT JOIN mli_customers cu ON cu.id = o.customer_id
+LEFT JOIN mli_contacts c ON c.id = cu.contact_id
+WHERE o.order_type_id = ${ORDER_TYPE_USED} AND o.is_active = 1
+  AND o.order_status_id IN (${Object.keys(CONFIRMED_STATUSES).join(",")})
+  AND o.date_sales_ship >= '${sqlEsc(start)} 00:00:00'
+  AND o.date_sales_ship <= '${sqlEsc(end)} 23:59:59'
+ORDER BY o.date_sales_ship, o.sale_invoice_number`;
+}
+
+/* v1.10.0 - Total Confirmed: every open confirmed / staged used order, no date bounds. */
+function confirmedAllSql() {
+  return `SELECT o.id AS order_id, o.sale_invoice_number AS order_num, o.order_status_id,
+  o.site_id, s.title AS site_code, o.date_sales_ship AS ship_at, o.amount_sales,
+  c.company AS customer
+FROM mli_orders o
+LEFT JOIN mli_sites s ON s.id = o.site_id
+LEFT JOIN mli_customers cu ON cu.id = o.customer_id
+LEFT JOIN mli_contacts c ON c.id = cu.contact_id
+WHERE o.order_type_id = ${ORDER_TYPE_USED} AND o.is_active = 1
+  AND o.order_status_id IN (${Object.keys(CONFIRMED_STATUSES).join(",")})
+ORDER BY o.date_sales_ship, o.sale_invoice_number`;
+}
+
+/* One row per sold unit. Non-barcoded sale lines (bundled $0 companions, hand-count
+   commodities) come back with a NULL barcode and are kept — they carry sale dollars
+   but no acquisition cost. The acq_cost subquery is correlated per barcode and
+   ordered by itb.id so it lands on the FIRST costed receive, matching the aging
+   reports' "base cost". */
+function soldSqlByOrders(orderIds) {
+  const inList = orderIds.map(n => si(n)).join(",");
+  return `SELECT it.order_id, it.id AS txn_id, it.item_id,
+  i.title AS item_code, i.description AS item_desc, i.is_rent_item,
+  ic.title AS category, im.title AS make,
+  it.quantity AS txn_qty, it.cost_per_unit AS sale_per_unit, it.total AS txn_total,
+  it.is_reduction, it.created AS sold_at, it.site_id AS txn_site_id,
+  itb.barcode_id, b.serialnum, b.created AS bc_created, b.is_active AS bc_active,
+  bs.title AS bc_site_code,
+  (SELECT t2.cost_per_unit
+     FROM mli_item_transaction_barcodes itb2
+     JOIN mli_item_transactions t2 ON t2.id = itb2.item_transaction_id
+    WHERE itb2.barcode_id = itb.barcode_id
+      AND t2.item_transaction_type_id = ${TXN_RECEIVE} AND t2.cost_per_unit > 0
+    ORDER BY itb2.id LIMIT 1) AS acq_cost
+FROM mli_item_transactions it
+LEFT JOIN mli_item_transaction_barcodes itb ON itb.item_transaction_id = it.id AND itb.is_active = 1
+LEFT JOIN mli_barcodes b ON b.id = itb.barcode_id
+LEFT JOIN mli_sites bs ON bs.id = b.site_id
+LEFT JOIN mli_items i ON i.id = it.item_id
+LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+LEFT JOIN mli_item_makes im ON im.id = i.item_make_id
+WHERE it.order_id IN (${inList}) AND it.is_active = 1
+  AND it.item_transaction_type_id = ${TXN_USED_SALE}
+ORDER BY it.order_id, it.created, itb.barcode_id`;
+}
+
+/* ===================== LOAD ===================== */
+let RAW = null; // {params, orders:[], soldRows:[], fetchedAt}
+const ORDER_CHUNK = 60;   // keeps each sold-lines call inside the MCP payload cap
+async function loadPeriod(start, end, includeDraft, progress) {
+  progress(`Finding used sale orders shipped ${fmtDate(start)} → ${fmtDate(end)}…`);
+  const orders = await sqlQuery(ordersSql(start, end, includeDraft));
+  progress(`Checking confirmed orders shipping ${fmtDate(start)} → ${fmtDate(end)}…`);
+  const confirmed = await sqlQuery(confirmedSql(start, end));
+  progress("Checking all open confirmed orders…");
+  const confirmedAll = await sqlQuery(confirmedAllSql());
+  if (!orders.length && !confirmed.length) throw new Error(`No used sale orders shipped or confirmed between ${fmtDate(start)} and ${fmtDate(end)}.`);
+  const ids = orders.map(o => o.order_id);
+  let soldRows = [];
+  for (let i = 0; i < ids.length; i += ORDER_CHUNK) {
+    const chunk = ids.slice(i, i + ORDER_CHUNK);
+    progress(`Pulling sold units — orders ${i + 1}–${Math.min(i + ORDER_CHUNK, ids.length)} of ${ids.length}…`);
+    const batch = await sqlQuery(soldSqlByOrders(chunk));
+    soldRows = soldRows.concat(batch);
+  }
+  return { params: { start, end, includeDraft }, orders, soldRows, confirmed, confirmedAll, fetchedAt: Date.now() };
+}
+
+/* ===================== MODEL ===================== */
+/* Dedupe rule (same as the PO Receiving Report): one sale transaction can carry
+   several barcode rows through the LEFT JOIN, so dollars are summed ONCE per
+   txn_id while unit rows come from the barcode rows. Order-level Sale Amount
+   uses mli_orders.amount_sales — that is what accounting's pivot reports and it
+   ties to the cent on every order checked. */
+function processData(raw) {
+  const flags = loadFlags();
+  const oById = {};
+  raw.orders.forEach(o => {
+    o.ship_date = dstr(o.ship_at);
+    o.site_code = (o.site_code || SITE_NAMES[o.site_id] || "").toUpperCase();
+    oById[o.order_id] = o;
+  });
+
+  /* ---- unit rows (Barcode Detail) ---- */
+  /* NB: on a type-8 (used sale) transaction `is_reduction` is 1 on EVERY row — it
+     marks the inventory movement as outbound, which a sale always is. It is NOT a
+     reversal flag here: verified 2026-09-11 that all 43,351 type-8 rows ever
+     written carry is_reduction = 1. Treating it as a reversal flipped the sign on
+     every unit, which put a minus in front of book value and purchase cost and
+     turned Profit = Sale − BookValue into Sale + BookValue. Every unit counts
+     positive; this transaction type carries no reversal signal. */
+  const units = [];
+  const txnSeen = {};
+  raw.soldRows.forEach(r => {
+    const o = oById[r.order_id];
+    if (!o) return;
+    const t = txnSeen[r.txn_id] || (txnSeen[r.txn_id] = {
+      qty: si(r.txn_qty), total: sf(r.txn_total), per: sf(r.sale_per_unit), bcCount: 0,
+    });
+    if (r.barcode_id) t.bcCount++;
+    const acq = r.acq_cost == null ? null : sf(r.acq_cost);
+    const days = r.barcode_id ? daysBetween(r.bc_created, r.sold_at) : null;
+    units.push({
+      order_id: r.order_id, order_num: o.order_num || "", customer: o.customer || "",
+      site_code: o.site_code, ship_date: o.ship_date, status_title: o.status_title || "",
+      txn_id: r.txn_id, item_id: r.item_id || null, item_code: r.item_code || "(no code)",
+      item_desc: r.item_desc || "", category: r.category || "", make: r.make || "",
+      is_rent: r.is_rent_item == null ? null : si(r.is_rent_item),
+      barcode: r.barcode_id || "", serial: r.serialnum || "",
+      bc_created: dstr(r.bc_created), bc_created_at: r.bc_created || null,
+      bc_site_code: r.bc_site_code || "", bc_active: r.barcode_id ? si(r.bc_active) : null,
+      sold_at: r.sold_at, sold_date: dstr(r.sold_at),
+      days_in_service: days == null ? null : Math.round(days * 100) / 100,
+      acq_cost: acq,
+    });
+  });
+
+  /* money + book value per unit row */
+  units.forEach(u => {
+    const t = txnSeen[u.txn_id];
+    u.units = u.barcode ? 1 : si(t.qty);
+    u.sale_amt = u.barcode ? t.per : t.total;
+    u.book_value = u.barcode ? bookValueSL(u.acq_cost, u.days_in_service) : 0;
+    u.book_value_ra = u.barcode ? bookValueRA(u.acq_cost, u.days_in_service) : 0;
+    u.purchase_cost = u.barcode && u.acq_cost != null ? sf(u.acq_cost) : 0;
+    u.profit = u.sale_amt - u.book_value;
+    u.margin = u.sale_amt ? u.profit / u.sale_amt : null;
+    u.recapture = u.purchase_cost ? u.sale_amt / u.purchase_cost : null;
+    u.no_cost = !!u.barcode && u.acq_cost == null;
+  });
+  const unitRows = units;
+
+  /* ---- order rollup (Order Summary) ---- */
+  const byOrder = {};
+  units.forEach(u => {
+    const a = byOrder[u.order_id] || (byOrder[u.order_id] = {
+      order_id: u.order_id, purchase_cost: 0, book_value: 0, book_value_ra: 0,
+      units: 0, barcodes: 0, no_cost: 0, items: {}, txnTotals: {},
+    });
+    a.purchase_cost += u.purchase_cost;
+    a.book_value += u.book_value;
+    a.book_value_ra += u.book_value_ra;
+    a.units += u.units;
+    if (u.barcode) a.barcodes++;
+    if (u.no_cost) a.no_cost++;
+    if (a.txnTotals[u.txn_id] === undefined) a.txnTotals[u.txn_id] = sf(txnSeen[u.txn_id].total);
+    const k = u.item_code;
+    const it = a.items[k] || (a.items[k] = { item_code: k, item_id: u.item_id, is_rent: u.is_rent,
+      item_desc: u.item_desc, category: u.category, barcodes: 0, ext_cost: 0, units: 0,
+      book_value: 0, sale_amt: 0, no_cost: 0 });
+    if (!it.item_id && u.item_id) it.item_id = u.item_id;
+    if (u.barcode) it.barcodes++;
+    it.ext_cost += u.purchase_cost;
+    it.book_value += u.book_value;
+    it.sale_amt += u.sale_amt;
+    it.units += u.units;
+    if (u.no_cost) it.no_cost++;
+  });
+  const orders = raw.orders.map(o => {
+    const a = byOrder[o.order_id] || { purchase_cost: 0, book_value: 0, book_value_ra: 0, units: 0, barcodes: 0, no_cost: 0, items: {}, txnTotals: {} };
+    const sale = sf(o.amount_sales);
+    /* Sale Amount is the ORDER's sales total in RA — that is the figure accounting
+       reports and it ties to the cent. The sale transactions behind the units are
+       summed separately: when the two disagree, part of the order's money is not
+       attributable to a scanned unit (a freight line, a manual price override, a
+       line still unshipped). Surfaced rather than reconciled away. */
+    const txnSale = Object.keys(a.txnTotals).reduce((x, k) => x + a.txnTotals[k], 0);
+    const itemList = Object.values(a.items).sort((x, y) => y.ext_cost - x.ext_cost);
+    const top = itemList[0] || null;
+    return {
+      order_id: o.order_id, order_num: o.order_num || "", customer: o.customer || "",
+      site_code: o.site_code, site_name: o.site_name || SITE_NAMES[o.site_id] || "",
+      status_title: o.status_title || "", ship_date: o.ship_date, salesperson: o.salesperson || "",
+      po_number: o.po_number || "", amount_tax: sf(o.amount_tax), amount_total: sf(o.amount_total),
+      sale_amt: sale, txn_sale: txnSale, unallocated: sale - txnSale, purchase_cost: a.purchase_cost, book_value: a.book_value, book_value_ra: a.book_value_ra,
+      units: a.units, barcodes: a.barcodes, item_count: itemList.length, no_cost: a.no_cost,
+      profit: sale - a.book_value,
+      margin: sale ? (sale - a.book_value) / sale : null,
+      recapture: a.purchase_cost ? sale / a.purchase_cost : null,
+      top_item: top ? top.item_code : "", top_item_id: top ? top.item_id : null,
+      top_is_rent: top ? top.is_rent : null,
+      top_desc: top ? top.item_desc : "", top_barcodes: top ? top.barcodes : 0,
+      top_ext_cost: top ? top.ext_cost : 0,
+      top_unit_cost: top && top.barcodes ? top.ext_cost / top.barcodes : (top ? top.ext_cost : 0),
+      top_share: top && a.purchase_cost ? top.ext_cost / a.purchase_cost : null,
+      /* full line-item list for the expandable detail row */
+      items: itemList,
+    };
+  }).filter(o => o.sale_amt !== 0 || o.units !== 0);
+
+  /* ---- item rollup ---- */
+  const byItem = {};
+  units.forEach(u => {
+    const a = byItem[u.item_code] || (byItem[u.item_code] = {
+      item_code: u.item_code, item_id: u.item_id, is_rent: u.is_rent, item_desc: u.item_desc,
+      category: u.category, make: u.make, units: 0, barcodes: 0,
+      sale_amt: 0, purchase_cost: 0, book_value: 0, book_value_ra: 0,
+      orders: {}, sites: {}, first: null, last: null,
+    });
+    if (!a.item_id && u.item_id) a.item_id = u.item_id;
+    a.units += u.units;
+    if (u.barcode) a.barcodes++;
+    a.sale_amt += u.sale_amt; a.purchase_cost += u.purchase_cost;
+    a.book_value += u.book_value; a.book_value_ra += u.book_value_ra;
+    a.orders[u.order_id] = 1;
+    if (u.site_code) a.sites[u.site_code] = (a.sites[u.site_code] || 0) + u.units;
+    const d = u.sold_date;
+    if (d) { if (!a.first || d < a.first) a.first = d; if (!a.last || d > a.last) a.last = d; }
+  });
+  const items = Object.values(byItem).map(a => ({
+    item_code: a.item_code, item_id: a.item_id, is_rent: a.is_rent, item_desc: a.item_desc,
+    category: a.category, make: a.make, units: a.units, barcodes: a.barcodes,
+    sale_amt: a.sale_amt, purchase_cost: a.purchase_cost, book_value: a.book_value, book_value_ra: a.book_value_ra,
+    profit: a.sale_amt - a.book_value,
+    margin: a.sale_amt ? (a.sale_amt - a.book_value) / a.sale_amt : null,
+    recapture: a.purchase_cost ? a.sale_amt / a.purchase_cost : null,
+    avg_sale: a.units ? a.sale_amt / a.units : null,
+    avg_cost: a.barcodes ? a.purchase_cost / a.barcodes : null,
+    order_count: Object.keys(a.orders).length,
+    sites: Object.keys(a.sites).sort().map(s => `${s}:${a.sites[s]}`).join("  "),
+    first: a.first || "", last: a.last || "",
+  })).sort((x, y) => y.sale_amt - x.sale_amt);
+
+  /* ---- top item by order ---- */
+  const topItems = orders.filter(o => o.top_item).map(o => ({
+    order_num: o.order_num, order_id: o.order_id, site_code: o.site_code, customer: o.customer,
+    ship_date: o.ship_date, item_code: o.top_item, item_id: o.top_item_id, is_rent: o.top_is_rent,
+    item_desc: o.top_desc, unit_cost: o.top_unit_cost, barcodes: o.top_barcodes,
+    ext_cost: o.top_ext_cost, order_cost: o.purchase_cost, share: o.top_share,
+  })).sort((a, b) => b.ext_cost - a.ext_cost);
+
+  const totSale = orders.reduce((a, o) => a + o.sale_amt, 0);
+  const totCost = orders.reduce((a, o) => a + o.purchase_cost, 0);
+  const totBv = orders.reduce((a, o) => a + o.book_value, 0);
+  const totUnits = orders.reduce((a, o) => a + o.units, 0);
+  const totBarcodes = orders.reduce((a, o) => a + o.barcodes, 0);
+  const noCost = units.filter(u => u.no_cost).length;
+  const totTxnSale = orders.reduce((a, o) => a + o.txn_sale, 0);
+  const unallocatedOrders = orders.filter(o => Math.abs(o.unallocated) > 0.005).length;
+
+  return {
+    params: raw.params, orders, items, unitRows, topItems, fetchedAt: raw.fetchedAt,
+    totSale, totCost, totBv, totUnits, totBarcodes, noCost, totTxnSale, unallocatedOrders,
+    totProfit: totSale - totBv,
+    totMargin: totSale ? (totSale - totBv) / totSale : null,
+    totRecapture: totCost ? totSale / totCost : null,
+    siteFiltered: !!raw._siteFiltered, flags,
+    confirmed: confirmedSummary(raw.confirmed || []),
+    confirmedAll: raw.confirmedAll ? confirmedSummary(raw.confirmedAll) : null,
+  };
+}
+
+/* v1.9.0 - the Confirmed tile. Sale = amount_sales; staged = PART-STAGED + STAGED. */
+function confirmedSummary(rows) {
+  const out = { count: 0, sale: 0, stagedCount: 0, stagedSale: 0, rows: [] };
+  rows.forEach(r => {
+    const sid = si(r.order_status_id); if (!CONFIRMED_STATUSES[sid]) return;
+    const sale = sf(r.amount_sales);
+    out.count++; out.sale += sale;
+    if (sid !== 3) { out.stagedCount++; out.stagedSale += sale; }
+    out.rows.push({ order_num: r.order_num, status: CONFIRMED_STATUSES[sid], site: (r.site_code || SITE_NAMES[r.site_id] || "").toUpperCase(),
+      ship_date: dstr(r.ship_at), sale, customer: r.customer || "" });
+  });
+  return out;
+}
+/* ---------- Confirmed orders window (v1.11.0) ----------
+   One renderer for both tiles; `which` picks the summary and the sentence.
+   Reads the already-filtered model, so the site selection and the standing FL
+   rule are applied here exactly as they are in the tile figure. */
+const CONF_VIEWS = {
+  all: { key: "confirmedAll", title: "Total Confirmed",
+         note: "Every open used sale order at CONFIRMED, PART-STAGED or STAGED, whatever its ship date \u2014 the whole confirmed book as of this load. These are Sale Amounts on orders that have not shipped, so they appear in no other figure on this page." },
+  period: { key: "confirmed", title: "Confirmed In Period",
+            note: "Used sale orders at CONFIRMED, PART-STAGED or STAGED whose ship date falls inside the selected period. These are Sale Amounts on orders that have not shipped, so they appear in no other figure on this page." },
+};
+function confirmedModalHtml(c, view) {
+  if (!c || !c.count) {
+    return `<p class="conf-note">${esc(view.note)}</p><div class="empty-state">No matching orders${view.key === "confirmed" ? " shipping in this period" : ""}.</div>`;
+  }
+  const rows = c.rows.slice().sort((a, b) => {
+    const ka = a.ship_date || "9999-99-99", kb = b.ship_date || "9999-99-99";
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    return String(a.order_num) < String(b.order_num) ? -1 : String(a.order_num) > String(b.order_num) ? 1 : 0;
+  });
+  const confirmedOnly = c.count - c.stagedCount, confirmedSale = c.sale - c.stagedSale;
+  const split = `<strong>${intf(c.count)}</strong> order${c.count === 1 ? "" : "s"} \u00b7 <strong>${money(c.sale)}</strong>`
+    + (c.stagedCount ? ` \u2014 ${intf(confirmedOnly)} confirmed ${money(confirmedSale)} \u00b7 ${intf(c.stagedCount)} staged ${money(c.stagedSale)}` : "");
+  const body = rows.map(r => {
+    const url = RA_ORDER_URL(r.order_num);
+    const num = url ? `<a class="link" href="${url}" target="_blank" rel="noopener">${esc(r.order_num)}</a>` : esc(r.order_num);
+    const badge = r.status === "CONFIRMED" ? "gray" : "warn";
+    return `<tr><td class="text-left strong">${num}</td>`
+      + `<td class="text-left"><span class="badge ${badge}">${esc(r.status)}</span></td>`
+      + `<td class="text-left">${esc(r.site)}</td>`
+      + `<td class="text-left cust" title="${esc(r.customer)}">${esc(r.customer)}</td>`
+      + `<td>${esc(fmtDate(r.ship_date))}</td>`
+      + `<td>${money(r.sale)}</td></tr>`;
+  }).join("");
+  const total = `<tr class="total-row"><td class="text-left">TOTAL</td><td class="text-left"></td><td class="text-left"></td>`
+    + `<td class="text-left">${intf(c.count)} order${c.count === 1 ? "" : "s"}</td><td></td><td>${money(c.sale)}</td></tr>`;
+  return `<p class="conf-note">${esc(view.note)}</p><p class="conf-note">${split}</p>`
+    + `<div class="table-wrap" style="max-height:52vh; overflow:auto;"><table class="conf-table">`
+    + `<thead><tr><th class="text-left">Order</th><th class="text-left">Status</th><th class="text-left">Site</th>`
+    + `<th class="text-left">Customer</th><th>Ships</th><th>Sale Amount</th></tr></thead>`
+    + `<tbody>${body}${total}</tbody></table></div>`;
+}
+function openConfirmedModal(which) {
+  const view = CONF_VIEWS[which]; if (!view) return;
+  const m = state.model; if (!m) return;
+  const c = m[view.key];
+  const t = document.getElementById("confirmed-title");
+  const b = document.getElementById("confirmed-body");
+  if (!t || !b) return;
+  t.textContent = view.title;
+  b.innerHTML = confirmedModalHtml(c, view);
+  b.scrollTop = 0;
+  const mo = document.getElementById("confirmed-modal");
+  if (mo) mo.classList.add("open");
+  Diag.info("ui", "opened the " + view.title + " list", { orders: c ? c.count : 0 });
+}
+
+function confirmedKpi(m) {
+  const c = m.confirmed || { count: 0, sale: 0, stagedCount: 0, stagedSale: 0, rows: [] };
+  const sub = c.count
+    ? `${intf(c.count)} order${c.count === 1 ? "" : "s"}` + (c.stagedCount ? ` · ${money(c.stagedSale)} staged` : "")
+    : "none shipping in this period";
+  /* v1.11.0: the list moved into a window; the tooltip now says so instead of
+     repeating twelve of the orders in text that cannot scroll. */
+  const tip = "Used sale orders at CONFIRMED, PART-STAGED or STAGED whose ship date falls in this period. Sale Amount, not yet shipped, so they are in no other figure on this page." + (c.count ? "\n\nClick to list all " + c.count + " order" + (c.count === 1 ? "" : "s") + "." : "");
+  return `<div class="kpi kpi-confirmed kpi-click" id="kpi-confirmed" role="button" tabindex="0" data-conf-open="period" aria-haspopup="dialog" style="--accent:var(--yellow-text)" title="${esc(tip)}"><div class="k-label">Confirmed In Period</div><div class="k-value">${money(c.sale)}</div><div class="k-sub">${esc(sub)}</div></div>`;
+}
+function totalConfirmedKpi(m) {
+  const c = m.confirmedAll;
+  if (!c) return "";   /* snapshot exported before v1.10.0 carries no total */
+  const ships = c.rows.map(r => r.ship_date).filter(Boolean).sort();
+  const span = ships.length ? ` · ships ${fmtDate(ships[0])}${ships.length > 1 && ships[ships.length - 1] !== ships[0] ? " → " + fmtDate(ships[ships.length - 1]) : ""}` : "";
+  const sub = c.count
+    ? `${intf(c.count)} order${c.count === 1 ? "" : "s"}` + (c.stagedCount ? ` · ${money(c.stagedSale)} staged` : "") + span
+    : "no open confirmed orders";
+  const tip = "Every open used sale order at CONFIRMED, PART-STAGED or STAGED, whatever its ship date - the whole confirmed book as of this load, so it does not change with the period. Sale Amount, not yet shipped." + (c.count ? "\n\nClick to list all " + c.count + " order" + (c.count === 1 ? "" : "s") + "." : "");
+  return `<div class="kpi kpi-confirmed-total kpi-click" id="kpi-confirmed-total" role="button" tabindex="0" data-conf-open="all" aria-haspopup="dialog" style="--accent:var(--gray-text)" title="${esc(tip)}"><div class="k-label">Total Confirmed</div><div class="k-value">${money(c.sale)}</div><div class="k-sub">${esc(sub)}</div></div>`;
+}
+
+/* Apply the standing site rules + the user's selection to the raw window.
+   FL is ALWAYS dropped. Filtering is on the ORDER's site. */
+function filteredRawFrom(raw) {
+  if (!raw) return raw;
+  const flFree = raw.orders.filter(o => (o.site_code || SITE_NAMES[o.site_id] || "").toUpperCase() !== "FL");
+  let orders = flFree;
+  if (!allSitesSelected()) {
+    const sel = state.siteSel;
+    orders = flFree.filter(o => sel.has((o.site_code || SITE_NAMES[o.site_id] || "").toUpperCase()));
+  }
+  const siteFiltered = orders.length !== flFree.length;
+  const siteOk = c => { const sc = (c.site_code || SITE_NAMES[c.site_id] || "").toUpperCase(); return sc !== "FL" && (allSitesSelected() || state.siteSel.has(sc)); };
+  const confirmed = (raw.confirmed || []).filter(siteOk);
+  const confirmedAll = (raw.confirmedAll || []).filter(siteOk);
+  if (!siteFiltered && orders.length === raw.orders.length && confirmed.length === (raw.confirmed || []).length && confirmedAll.length === (raw.confirmedAll || []).length) return raw;
+  const keep = new Set(orders.map(o => o.order_id));
+  return { ...raw, orders, confirmed, confirmedAll, soldRows: raw.soldRows.filter(r => keep.has(r.order_id)), _siteFiltered: siteFiltered };
+}
+
+function allSitesSelected() { return SITE_OPTIONS.every(s => state.siteSel.has(s)); }
+function isDefaultSelection() { return state.siteSel.size === DEFAULT_SITES.length && DEFAULT_SITES.every(s => state.siteSel.has(s)); }
+function siteSelLabel() {
+  if (allSitesSelected()) return "All Sites (incl TN)";
+  if (isDefaultSelection()) return "Active Sites";
+  return state.siteSel.size ? SITE_OPTIONS.filter(s => state.siteSel.has(s)).join(", ") : "No Sites";
+}
+/* Apply the site rules + filter to the loaded raw window before processData.
+   FL rows are ALWAYS dropped (baseline, not a filter). _siteFiltered — which
+   switches the math to scanned-receipts-only — is set only when the user's
+   selection removes non-FL rows. */
+function rebuildModel() {
+  if (!RAW) return;
+  state.model = processData(filteredRawFrom(RAW));
+  renderSidebar(); renderStrip(); render();
+}
+function renderSitePanel() {
+  const panel = document.getElementById("site-panel"); if (!panel) return;
+  panel.innerHTML = SITE_OPTIONS.map(s => `<label><input type="checkbox" data-site="${s}" ${state.siteSel.has(s) ? "checked" : ""}> ${s} — ${SITE_LABELS[s] || s}</label>`).join("") +
+    `<div class="ms-actions"><a data-siteact="default">Default (TN off)</a><a data-siteact="all">All (incl TN)</a><a data-siteact="none">Clear</a></div>`;
+  const btn = document.getElementById("site-btn"); if (btn) btn.textContent = siteSelLabel() + " ▾";
+  panel.querySelectorAll("input[data-site]").forEach(cb => cb.addEventListener("change", () => {
+    const s = cb.getAttribute("data-site");
+    if (cb.checked) state.siteSel.add(s); else state.siteSel.delete(s);
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open"); rebuildModel();
+  }));
+  panel.querySelectorAll("a[data-siteact]").forEach(a => a.addEventListener("click", () => {
+    const act = a.getAttribute("data-siteact");
+    state.siteSel = act === "all" ? new Set(SITE_OPTIONS) : (act === "default" ? new Set(DEFAULT_SITES) : new Set());
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open"); rebuildModel();
+  }));
+}
+function setProgress(msg) { const m = document.getElementById("progress-msg"); if (m) m.textContent = msg; }
+function showLoading(on) { const o = document.getElementById("loading-overlay"); if (o) o.classList.toggle("show", on); }
+function toast(msg, kind) { const t = document.createElement("div"); t.className = "toast" + (kind ? " " + kind : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function showModal(id) { const m = document.getElementById(id); if (m) m.classList.add("open"); }
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove("open"); }
+function matchSearch(obj, q) {
+  if (!q) return true; q = q.toLowerCase();
+  return Object.values(obj).some(v => v != null && typeof v !== "object" && String(v).toLowerCase().includes(q));
+}
+function sortRows(rows, view, defaultKey, defaultDir) {
+  const sc = state.sort[view] || { key: defaultKey, dir: defaultDir || "desc" };
+  const { key, dir } = sc;
+  const out = rows.slice().sort((a, b) => {
+    let x = a[key], y = b[key];
+    const xn = typeof x === "number", yn = typeof y === "number";
+    if (xn && yn) return x - y;
+    x = (x == null ? "" : String(x)).toLowerCase(); y = (y == null ? "" : String(y)).toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  if (dir === "desc") out.reverse();
+  return out;
+}
+function th(label, key, align, view) {
+  const sc = state.sort[view] || {};
+  const cls = (align === "left" ? "text-left " : "") + (sc.key === key ? (sc.dir === "asc" ? "sort-asc" : "sort-desc") : "");
+  return `<th class="${cls}" data-sort="${key}" data-view="${view}">${esc(label)}<span class="sort-ind"></span></th>`;
+}
+function cellNum(v, fmt, cls) { const txt = fmt(v); const z = (v === 0 || v == null) ? " zero" : ""; const neg = (typeof v === "number" && v < 0 && cls === "money") ? " neg" : ""; return `<td class="${z}${neg}">${txt}</td>`; }
+const VIEW_TITLES = {};
+function currentViewLabel() { return VIEW_TITLES[state.view] || "View"; }
+function kpi(label, value, sub, accent) { return `<div class="kpi" style="--accent:${accent || "var(--ml-red)"}"><div class="k-label">${esc(label)}</div><div class="k-value">${value}</div>${sub ? `<div class="k-sub">${esc(sub)}</div>` : ""}</div>`; }
+function titleCase(s) { return String(s || "").toLowerCase().replace(/(^|[\s\-\/])([a-z])/g, (x, a, b) => a + b.toUpperCase()); }
+function pctBadge(pct, ordered) {
+  if (pct == null) return "";
+  if (pct >= 1.0001) return `<span class="badge over">${pctf(pct)} OVER</span>`;
+  if (pct >= 1) return `<span class="badge ok">100%</span>`;
+  if (pct > 0) return `<span class="badge warn">${pctf(pct)}</span>`;
+  return `<span class="badge bad">0%</span>`;
+}
+
+/* ===================== STATE ===================== */
+const state = { model: null, view: "orders", sort: {}, search: "", siteSel: new Set(DEFAULT_SITES), expanded: new Set(), targets: Object.assign({}, DEFAULT_TARGETS) };
+
+/* ---------- Sidebar ---------- */
+function renderSidebar() {
+  const m = state.model; const sb = document.getElementById("sidebar"); if (!sb) return;
+  if (!m) { sb.innerHTML = ""; return; }
+  const items = [];
+  items.push(`<div class="nav-group-label">Views</div>`);
+  items.push(navLink("orders", "Order Summary", "navy", m.orders.length));
+  items.push(navLink("items", "Item Rollup", "teal", m.items.length));
+  items.push(navLink("barcodes", "Barcode Detail", "slate", m.unitRows.length));
+  items.push(navLink("topitem", "Top Item by Order", "navy", m.topItems.length));
+  sb.innerHTML = items.join("");
+}
+function navLink(view, label, color, count) {
+  const active = state.view === view ? " active" : "";
+  return `<a class="navlink${active}" data-view="${esc(view)}"><span class="dot ${color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(label)}</span><span class="count">${count != null ? intf(count) : ""}</span></a>`;
+}
+
+/* ---------- Summary strip ---------- */
+function renderStrip() {
+  const m = state.model; const el = document.getElementById("summary-strip"); if (!el) return;
+  if (!m) { el.innerHTML = `<span>Pick a period and hit Load.</span>`; return; }
+  const f = m.fetchedAt ? fmtDateMs(m.fetchedAt) : "n/a";
+  const siteChip = m.siteFiltered ? `<span>Sites: <strong>${esc(siteSelLabel())}</strong></span>` : "";
+  el.innerHTML = `<span>Shipped <strong>${esc(fmtDate(m.params.start))}</strong> → <strong>${esc(fmtDate(m.params.end))}</strong></span>${siteChip}` +
+    `<span>Orders: <strong>${intf(m.orders.length)}</strong></span>` +
+    `<span>Units: <strong>${intf(m.totUnits)}</strong></span>` +
+    `<span>Sale: <strong>${money(m.totSale)}</strong></span>` +
+    `<span>Purchase Cost: <strong>${money(m.totCost)}</strong></span>` +
+    `<span>Book Value: <strong>${money(m.totBv)}</strong></span>` +
+    `<span>Profit: <strong>${money(m.totProfit)}</strong></span>` +
+    `<span>Margin: <strong>${m.totMargin == null ? "—" : pctf(m.totMargin)}</strong></span>` +
+    (m.confirmed && m.confirmed.count ? `<span title="Confirmed / staged used orders shipping in this period - not in any other figure here">Confirmed in period: <strong>${money(m.confirmed.sale)}</strong></span>` : "") +
+    (m.confirmedAll && m.confirmedAll.count ? `<span title="Every open confirmed / staged used order, any ship date">Total confirmed: <strong>${money(m.confirmedAll.sale)}</strong></span>` : "") +
+    (m.unallocatedOrders ? `<span title="These orders carry sales dollars that no scanned unit accounts for">Unallocated: <strong>${intf(m.unallocatedOrders)} order(s)</strong></span>` : "") +
+    (targetsAreDefault(state.targets) ? "" : `<span title="Custom colour targets are in effect — open Targets to review">Targets: <strong>custom</strong></span>`) +
+    `<span style="margin-left:auto;">Data as of ${f}</span>`;
+  const rb = document.getElementById("refresh-box"), rl = document.getElementById("refresh-label");
+  if (rb) rb.classList.remove("off"); if (rl) rl.textContent = "Loaded";
+}
+
+/* ---------- Render dispatch ---------- */
+function render() {
+  const m = state.model; const c = document.getElementById("content"); if (!c) return;
+  document.querySelectorAll("nav.sidebar a.navlink").forEach(a => a.classList.toggle("active", a.getAttribute("data-view") === state.view));
+  if (!m) return;
+  const v = state.view;
+  if (v === "orders") renderOrders(c);
+  else if (v === "items") renderItems(c);
+  else if (v === "barcodes") renderBarcodes(c);
+  else if (v === "topitem") renderTopItem(c);
+  else c.innerHTML = `<div class="empty-state">Unknown view.</div>`;
+  setStickyOffsets();
+}
+/* Column widths are PERCENTAGES of the table, which is itself 100% of the
+   content area — so every column grows and shrinks with the window. Each view
+   passes its own array; they are normalized here, so the numbers below only have
+   to express relative weight, not add to exactly 100. */
+function colGroup(widths) {
+  if (!widths || !widths.length) return "";
+  const total = widths.reduce((a, w) => a + w, 0) || 1;
+  return `<colgroup>${widths.map(w => `<col style="width:${(w / total * 100).toFixed(3)}%">`).join("")}</colgroup>`;
+}
+/* minWidth is a LEGIBILITY FLOOR, not a layout width. Above it the table is
+   100% of the pane and every column scales with the window; below it the table
+   holds this width and the page scrolls sideways, which beats squeezing sixteen
+   columns into 1,000px and ellipsising the dollar figures. The floor lives on
+   the table rather than on .table-wrap because the wrap must keep
+   `overflow: visible` for the sticky header to pin to the viewport. */
+function gridTable(headHtml, bodyHtml, widths, minWidth) {
+  const mw = minWidth ? ` style="min-width:${minWidth}px"` : "";
+  return `<div class="table-wrap"><table class="grid"${mw}>${colGroup(widths)}<thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+function tableShell(titleHtml, subHtml, headHtml, bodyHtml, kpisHtml, extraHead, widths, minWidth, afterHtml) {
+  return `<div class="view-head"><div class="view-title">${titleHtml}</div>${subHtml ? `<p class="view-sub">${subHtml}</p>` : ""}${extraHead || ""}${kpisHtml || ""}</div>` +
+    gridTable(headHtml, bodyHtml, widths, minWidth) + (afterHtml || "");
+}
+function setStickyOffsets() {
+  const c = document.getElementById("content"); if (!c) return;
+  const vh = c.querySelector(".view-head");
+  const h = vh ? Math.round(vh.getBoundingClientRect().height) : 0;
+  c.style.setProperty("--vhh", h + "px");
+}
+/* Margin and Recapture colour bands. The figures live in state.targets, set from
+   the Targets dialog and persisted per browser; DEFAULT_TARGETS holds Dave's
+   stated lines (margin red ≤ 15% / green ≥ 31%, recapture red ≤ 50% / green ≥ 61%).
+   Boundaries read as stated: at or below the red figure is red, at or above the
+   green figure is green, everything between is yellow. */
+function bandBadge(v, red, green, label) {
+  if (v == null) return "";
+  const cls = v <= red ? "bad" : (v >= green ? "ok" : "warn");
+  const tip = `${label}: red at or below ${pctf(red)}, yellow between, green at or above ${pctf(green)}`;
+  return `<span class="badge ${cls}" title="${esc(tip)}">${pctf(v)}</span>`;
+}
+function marginBadge(v) { const t = state.targets; return bandBadge(v, t.marginRed, t.marginGreen, "Margin"); }
+function recaptureBadge(v) { const t = state.targets; return bandBadge(v, t.recapRed, t.recapGreen, "Recapture"); }
+const BV_NOTE = "Book value is straight-line over 1,825 days (60 months) from the date the barcode was created to the date it sold — the same basis as accounting's Used Sales COGS workbook. Profit = Sale − Book Value · Recapture = Sale ÷ Original Purchase Cost · Margin = Profit ÷ Sale.";
+
+/* ---------- Order Summary ---------- */
+function renderOrders(c) {
+  const m = state.model; const view = "orders"; VIEW_TITLES[view] = "Order Summary";
+  let rows = m.orders.filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "sale_amt", "desc");
+  let tSale = 0, tCost = 0, tBv = 0, tUnits = 0, tBc = 0;
+  const body = rows.map(r => {
+    tSale += r.sale_amt; tCost += r.purchase_cost; tBv += r.book_value; tUnits += r.units; tBc += r.barcodes;
+    const open = state.expanded.has(String(r.order_id));
+    const warn = r.no_cost
+      ? ` <button type="button" class="expand-btn${open ? " open" : ""}" data-expand="${esc(String(r.order_id))}" aria-expanded="${open ? "true" : "false"}" title="${intf(r.no_cost)} unit(s) on this order have no costed receive transaction, so they add nothing to Purchase Cost or Book Value. Click to list every item on the order.">${intf(r.no_cost)} no cost<span class="chev">&#9656;</span></button>`
+      : "";
+    const unalloc = Math.abs(r.unallocated) > 0.005 ? ` <span class="badge gray" title="${money(r.unallocated)} of this order's sales total is not attributable to a scanned unit — freight, a manual price, or a line that has not shipped. The Barcode Detail view sums ${money(r.txn_sale)} for this order.">${money(r.unallocated)} unallocated</span>` : "";
+    return `<tr class="order-row${open ? " expanded" : ""}"><td class="strong text-left">${orderCell(r.order_num)}${warn}${unalloc}</td><td class="text-left">${esc(r.customer)}</td><td>${esc(r.site_code)}</td><td>${esc(fmtDate(r.ship_date))}</td>${cellNum(r.units, intf)}${cellNum(r.barcodes, intf)}${cellNum(r.sale_amt, money, "money")}${cellNum(r.purchase_cost, money, "money")}${cellNum(r.book_value, money, "money")}${cellNum(r.profit, money, "money")}<td>${recaptureBadge(r.recapture)}</td><td>${marginBadge(r.margin)}</td><td class="text-left">${itemCodeCell(r.top_item_id, r.top_item, r.top_is_rent)}</td><td class="text-left">${esc(r.top_desc)}</td></tr>` +
+      (open ? orderDetailRow(r) : "");
+  }).join("");
+  const tProfit = tSale - tBv;
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td></td><td>${intf(tUnits)}</td><td>${intf(tBc)}</td><td>${money(tSale)}</td><td>${money(tCost)}</td><td>${money(tBv)}</td><td>${money(tProfit)}</td><td>${tCost ? pctf(tSale / tCost) : ""}</td><td>${tSale ? pctf(tProfit / tSale) : ""}</td><td></td><td></td></tr>`;
+  const head = th("Order #", "order_num", "left", view) + th("Customer", "customer", "left", view) + th("Site", "site_code", null, view) + th("Ship Date", "ship_date", null, view) + th("Units", "units", null, view) + th("Barcodes", "barcodes", null, view) + th("Sale Amount", "sale_amt", null, view) + th("Original Purchase Cost", "purchase_cost", null, view) + th("Book Value", "book_value", null, view) + th("Profit", "profit", null, view) + th("Recapture", "recapture", null, view) + th("Margin", "margin", null, view) + th("Top Item", "top_item", "left", view) + th("Top Item Description", "top_desc", "left", view);
+  const kpis = `<div class="kpis">${kpi("Orders", intf(m.orders.length))}${kpi("Units Sold", intf(m.totUnits), intf(m.totBarcodes) + " barcoded", "var(--teal)")}${kpi("Sale Amount", money(m.totSale), null, "var(--navy)")}${kpi("Book Value", money(m.totBv), "original cost " + money(m.totCost), "var(--slate)")}${kpi("Profit", money(m.totProfit), null, m.totProfit >= 0 ? "var(--green-text)" : "var(--red-text)")}${kpi("Margin", m.totMargin == null ? "—" : pctf(m.totMargin), m.totRecapture == null ? "" : "recapture " + pctf(m.totRecapture), "var(--ml-red)")}</div><div class="kpis kpis-confirmed">${confirmedKpi(m)}${totalConfirmedKpi(m)}</div>`;
+  /* Order# Cust Site Ship Units Bc Sale Cost BV Profit Recap Margin TopItem TopDesc */
+  const widths = [8, 11, 4, 7, 5, 6, 8, 9, 8, 8, 7, 6, 10, 9];
+  c.innerHTML = tableShell(`<h1>Order Summary</h1><span class="pill navy">summary</span>`,
+    "One row per used sale order shipped in the period. Sale Amount is the order's sales total in Rental Advantage — the figure accounting reports. An <em>unallocated</em> badge means part of that total is not attributable to a scanned unit (freight, a manual price, an unshipped line), so Barcode Detail will sum less for that order. " + BV_NOTE,
+    head, body + totalRow, kpis, "", widths, 1180);
+}
+
+/* Expanded line-item list for one order — every item on the order, including the
+   uncosted ones the badge is complaining about, which is the whole point of
+   opening it. Unaffected by the $0 line-item checkbox: this view exists to show
+   what is actually on the order. */
+function orderDetailRow(r) {
+  const items = (r.items || []).slice().sort((a, b) => b.ext_cost - a.ext_cost);
+  if (!items.length) return "";
+  const rows = items.map(it => {
+    const nc = it.no_cost ? ` <span class="badge warn">${intf(it.no_cost)} no cost</span>` : "";
+    const margin = it.sale_amt ? (it.sale_amt - it.book_value) / it.sale_amt : null;
+    return `<tr class="${it.no_cost ? "sub-nocost" : ""}"><td class="text-left">${itemCodeCell(it.item_id, it.item_code, it.is_rent)}${nc}</td><td class="text-left">${esc(it.item_desc)}</td><td class="text-left">${esc(it.category)}</td><td>${intf(it.units)}</td><td>${intf(it.barcodes)}</td><td>${money(it.sale_amt)}</td><td>${money(it.ext_cost)}</td><td>${money(it.book_value)}</td><td>${money(it.sale_amt - it.book_value)}</td><td>${margin == null ? "" : pctf(margin)}</td></tr>`;
+  }).join("");
+  return `<tr class="detail-row"><td colspan="14"><div class="detail-wrap">` +
+    `<div class="detail-head"><span class="dh-title">Order ${esc(r.order_num)} — every line item (${intf(items.length)})</span>` +
+    `<button type="button" class="collapse-btn" data-collapse="${esc(String(r.order_id))}">&#9662; Collapse</button></div>` +
+    `<table class="sub"><thead><tr><th class="text-left">ItemCode</th><th class="text-left">Description</th><th class="text-left">Category</th><th>Units</th><th>Barcodes</th><th>Sale Amount</th><th>Original Purchase Cost</th><th>Book Value</th><th>Profit</th><th>Margin</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `</div></td></tr>`;
+}
+
+/* ---------- Item Rollup ---------- */
+function renderItems(c) {
+  const m = state.model; const view = "items"; VIEW_TITLES[view] = "Item Rollup";
+  let rows = m.items.filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "sale_amt", "desc");
+  let tSale = 0, tCost = 0, tBv = 0, tUnits = 0, tBc = 0;
+  m.items.forEach(r => { tSale += r.sale_amt; tCost += r.purchase_cost; tBv += r.book_value; tUnits += r.units; tBc += r.barcodes; });
+  const body = rows.map(r => {
+    return `<tr><td class="strong text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td><td class="text-left">${esc(r.category)}</td>${cellNum(r.order_count, intf)}${cellNum(r.units, intf)}${cellNum(r.barcodes, intf)}${cellNum(r.sale_amt, money, "money")}${cellNum(r.avg_sale, money, "money")}${cellNum(r.purchase_cost, money, "money")}${cellNum(r.avg_cost, money, "money")}${cellNum(r.book_value, money, "money")}${cellNum(r.profit, money, "money")}<td>${recaptureBadge(r.recapture)}</td><td>${marginBadge(r.margin)}</td><td class="text-left">${esc(r.sites)}</td><td>${esc(fmtDate(r.first))}</td><td>${esc(fmtDate(r.last))}</td></tr>`;
+  }).join("");
+  const tProfit = tSale - tBv;
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td></td><td>${intf(tUnits)}</td><td>${intf(tBc)}</td><td>${money(tSale)}</td><td></td><td>${money(tCost)}</td><td></td><td>${money(tBv)}</td><td>${money(tProfit)}</td><td>${tCost ? pctf(tSale / tCost) : ""}</td><td>${tSale ? pctf(tProfit / tSale) : ""}</td><td></td><td></td><td></td></tr>`;
+  const head = th("ItemCode", "item_code", "left", view) + th("Description", "item_desc", "left", view) + th("Category", "category", "left", view) + th("# Orders", "order_count", null, view) + th("Units", "units", null, view) + th("Barcodes", "barcodes", null, view) + th("Sale Amount", "sale_amt", null, view) + th("Avg Sale / Unit", "avg_sale", null, view) + th("Original Purchase Cost", "purchase_cost", null, view) + th("Avg Cost / Unit", "avg_cost", null, view) + th("Book Value", "book_value", null, view) + th("Profit", "profit", null, view) + th("Recapture", "recapture", null, view) + th("Margin", "margin", null, view) + th("Site Split", "sites", "left", view) + th("First Sold", "first", null, view) + th("Last Sold", "last", null, view);
+  const best = rows.filter(r => r.recapture != null).sort((a, b) => b.recapture - a.recapture)[0];
+  const worst = rows.filter(r => r.recapture != null && r.purchase_cost > 0).sort((a, b) => a.recapture - b.recapture)[0];
+  const kpis = `<div class="kpis">${kpi("ItemCodes Sold", intf(rows.length), null, "var(--teal)")}${kpi("Units Sold", intf(tUnits))}${kpi("Sale Amount", money(tSale), null, "var(--navy)")}${kpi("Best Recapture", best ? pctf(best.recapture) : "—", best ? best.item_code : "", "var(--green-text)")}${kpi("Worst Recapture", worst ? pctf(worst.recapture) : "—", worst ? worst.item_code : "", "var(--red-text)")}</div>`;
+  /* Item Desc Cat #Ord Units Bc Sale AvgSale Cost AvgCost BV Profit Recap Margin Sites First Last */
+  const widths = [9, 12, 7, 5, 4.5, 5.5, 7.5, 6.5, 8, 6.5, 7, 7, 6.5, 5.5, 5, 5, 5];
+  c.innerHTML = tableShell(`<h1>Item Rollup</h1><span class="pill teal">by itemcode</span>`,
+    "Every ItemCode sold in the period, aggregated across orders. " + BV_NOTE,
+    head, body + totalRow, kpis, "", widths, 1400);
+}
+
+/* ---------- Barcode Detail ---------- */
+/* Two tables (Dave, 2026-09-11): priced units on top, $0 line items below. The
+   $0 rows are the bundled accessories, yokes and cases that ride along on a
+   package price — no sale dollars, but real original purchase cost and book
+   value, so they belong in the report, just not mixed into the list you read for
+   money. Each table totals itself and the two add up to the period. */
+function renderBarcodes(c) {
+  const m = state.model; const view = "barcodes", zview = "barcodeszero";
+  VIEW_TITLES[view] = "Barcode Detail";
+  const showRa = !!m.flags.show_ra_bv;
+
+  /* Bc Serial Item Desc Order Cust Site Created Sold Days OrigCost (flag) BV [RA BV] Sale Profit Margin */
+  const widths = [7, 7.5, 8.5, 9, 6, 8, 4, 5.5, 5.5, 5.5, 9, 5, 6.5, 6.5, 6, 5.5];
+  if (showRa) widths.splice(13, 0, 6.5);
+  const minWidth = showRa ? 1420 : 1340;
+  const nCols = 16 + (showRa ? 1 : 0);
+  const costCol = 10, bvCol = 12, saleCol = showRa ? 14 : 13, profitCol = saleCol + 1;
+
+  function rowHtml(r) {
+    const bcUrl = RA_BARCODE_URL(r.barcode);
+    const bcCell = r.barcode
+      ? (bcUrl ? `<a class="link" href="${bcUrl}" target="_blank" rel="noopener" title="Open barcode ${esc(r.barcode)} in Rental Advantage">${esc(r.barcode)}</a>` : esc(r.barcode))
+      : `<span class="badge gray">no barcode</span>`;
+    const noCost = r.no_cost ? ` <span class="badge warn">no cost</span>` : "";
+    const raCol = showRa ? cellNum(r.book_value_ra, money, "money") : "";
+    return `<tr><td class="strong text-left">${bcCell}</td><td class="text-left">${esc(r.serial)}</td><td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td><td class="text-left">${orderCell(r.order_num)}</td><td class="text-left">${esc(r.customer)}</td><td>${esc(r.site_code)}</td><td>${esc(fmtDate(r.bc_created))}</td><td>${esc(fmtDate(r.sold_date))}</td>${cellNum(r.days_in_service == null ? null : Math.round(r.days_in_service), intf)}${cellNum(r.acq_cost, money, "money")}<td>${noCost}</td>${cellNum(r.book_value, money, "money")}${raCol}${cellNum(r.sale_amt, money, "money")}${cellNum(r.profit, money, "money")}<td>${marginBadge(r.margin)}</td></tr>`;
+  }
+  function totalRow(label, rows) {
+    let tSale = 0, tCost = 0, tBv = 0, tUnits = 0;
+    rows.forEach(r => { tSale += r.sale_amt; tCost += r.purchase_cost; tBv += r.book_value; tUnits += r.units; });
+    let cells = `<td class="text-left">${label} — ${intf(rows.length)} row(s), ${intf(tUnits)} unit(s)</td>`;
+    for (let i = 1; i < nCols; i++) {
+      if (i === costCol) cells += `<td>${money(tCost)}</td>`;
+      else if (i === bvCol) cells += `<td>${money(tBv)}</td>`;
+      else if (i === saleCol) cells += `<td>${money(tSale)}</td>`;
+      else if (i === profitCol) cells += `<td>${money(tSale - tBv)}</td>`;
+      else cells += `<td></td>`;
+    }
+    return `<tr class="total-row">${cells}</tr>`;
+  }
+  function headFor(vw) {
+    const raHead = showRa ? th("Book Value (RA basis)", "book_value_ra", null, vw) : "";
+    return th("Barcode", "barcode", "left", vw) + th("Serial #", "serial", "left", vw) + th("ItemCode", "item_code", "left", vw) + th("Description", "item_desc", "left", vw) + th("Order #", "order_num", "left", vw) + th("Customer", "customer", "left", vw) + th("Site", "site_code", null, vw) + th("Created", "bc_created", null, vw) + th("Sold", "sold_date", null, vw) + th("Days in Service", "days_in_service", null, vw) + th("Original Purchase Cost", "acq_cost", null, vw) + th("", "no_cost", null, vw) + th("Book Value", "book_value", null, vw) + raHead + th("Sale Amount", "sale_amt", null, vw) + th("Profit", "profit", null, vw) + th("Margin", "margin", null, vw);
+  }
+
+  const priced = m.unitRows.filter(r => r.sale_amt > 0);
+  const zeroed = m.unitRows.filter(r => !(r.sale_amt > 0));
+  const pricedRows = sortRows(priced.filter(r => matchSearch(r, state.search)), view, "sold_at", "asc");
+  const zeroRows = sortRows(zeroed.filter(r => matchSearch(r, state.search)), zview, "sold_at", "asc");
+
+  const zeroCost = zeroed.reduce((a, r) => a + r.purchase_cost, 0);
+  const zeroBv = zeroed.reduce((a, r) => a + r.book_value, 0);
+  const tSale = m.unitRows.reduce((a, r) => a + r.sale_amt, 0);
+  const tBv = m.unitRows.reduce((a, r) => a + r.book_value, 0);
+  const kpis = `<div class="kpis">${kpi("Unit Rows", intf(m.unitRows.length), intf(m.totBarcodes) + " barcoded", "var(--slate)")}${kpi("Sale Amount", money(tSale), null, "var(--navy)")}${kpi("Book Value", money(tBv), null, "var(--teal)")}${kpi("Profit", money(tSale - tBv), null, (tSale - tBv) >= 0 ? "var(--green-text)" : "var(--red-text)")}${zeroed.length ? kpi("$0 Line Items", intf(zeroed.length), money(zeroCost) + " original cost", "var(--yellow-text)") : ""}${m.noCost ? kpi("Units With No Cost", intf(m.noCost), "no costed receive found", "var(--red-text)") : ""}</div>`;
+
+  const zeroTable = zeroed.length
+    ? `<div class="split-head"><h2>$0 Line Items</h2><span class="pill">${intf(zeroed.length)} row(s)</span>` +
+      `<span class="split-sub">Bundled accessories, yokes and cases that ride along on a package price — no sale dollars, but ${money(zeroCost)} of original purchase cost and ${money(zeroBv)} of book value. Counted in the period totals above.</span></div>` +
+      gridTable(headFor(zview), zeroRows.map(rowHtml).join("") + totalRow("$0 TOTAL", zeroRows), widths, minWidth)
+    : "";
+
+  c.innerHTML = tableShell(`<h1>Barcode Detail</h1><span class="pill slate">detail</span>`,
+    "One row per unit sold, summing the sale transactions themselves — so the total can come in under the Order Summary's Sale Amount where an order carries money no unit accounts for. " + BV_NOTE +
+    (zeroed.length ? " Units billed at $0 are split into their own table below." : ""),
+    headFor(view), pricedRows.map(rowHtml).join("") + totalRow(zeroed.length ? "PRICED TOTAL" : "TOTAL", pricedRows),
+    kpis, "", widths, minWidth, zeroTable);
+}
+
+/* ---------- Top Item by Order ---------- */
+function renderTopItem(c) {
+  const m = state.model; const view = "topitem"; VIEW_TITLES[view] = "Top Item by Order";
+  let rows = m.topItems.filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "ext_cost", "desc");
+  let tExt = 0, tOrder = 0, tBc = 0;
+  const body = rows.map(r => {
+    tExt += r.ext_cost; tOrder += r.order_cost; tBc += r.barcodes;
+    const shareCls = r.share != null && r.share >= 0.8 ? "ok" : (r.share != null && r.share >= 0.4 ? "warn" : "gray");
+    return `<tr><td class="strong text-left">${orderCell(r.order_num)}</td><td class="text-left">${esc(r.customer)}</td><td>${esc(r.site_code)}</td><td>${esc(fmtDate(r.ship_date))}</td><td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td>${cellNum(r.unit_cost, money, "money")}${cellNum(r.barcodes, intf)}${cellNum(r.ext_cost, money, "money")}${cellNum(r.order_cost, money, "money")}<td>${r.share == null ? "" : `<span class="badge ${shareCls}">${pctf(r.share)}</span>`}</td></tr>`;
+  }).join("");
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td></td><td></td><td></td><td></td><td>${intf(tBc)}</td><td>${money(tExt)}</td><td>${money(tOrder)}</td><td>${tOrder ? pctf(tExt / tOrder) : ""}</td></tr>`;
+  const head = th("Order #", "order_num", "left", view) + th("Customer", "customer", "left", view) + th("Site", "site_code", null, view) + th("Ship Date", "ship_date", null, view) + th("Item", "item_code", "left", view) + th("Description", "item_desc", "left", view) + th("Unit Cost", "unit_cost", null, view) + th("Barcodes", "barcodes", null, view) + th("Extended Cost", "ext_cost", null, view) + th("Order Total Cost", "order_cost", null, view) + th("Share of Order", "share", null, view);
+  const dominated = rows.filter(r => r.share != null && r.share >= 0.8).length;
+  const kpis = `<div class="kpis">${kpi("Orders", intf(rows.length))}${kpi("Top-Item Cost", money(tExt), "of " + money(tOrder) + " total", "var(--navy)")}${kpi("Single-Item Orders", intf(dominated), "top item ≥ 80% of cost", "var(--teal)")}</div>`;
+  /* Order Cust Site Ship Item Desc UnitCost Bc ExtCost OrderCost Share */
+  const widths = [8, 13, 4.5, 7, 11, 16, 8, 6, 9, 9.5, 7];
+  c.innerHTML = tableShell(`<h1>Top Item by Order</h1><span class="pill navy">concentration</span>`,
+    "The highest purchase-value ItemCode on each order, with its share of that order's total original cost — which orders were really one fixture and which were a mixed clear-out.",
+    head, body + totalRow, kpis, "", widths, 980);
+}
+
+/* ===================== STYLED OOXML XLSX WRITER ===================== */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {};
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({});
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) {
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+function sheetXml(sh) {
+  const links = [];
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) {
+        if (cell.link.type === "int") links.push({ ref, location: cell.link.target, display: cell.link.display || String(v) });
+        else links.push({ ref, target: cell.link.target });
+      }
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => {
+      if (l.location) return `<hyperlink ref="${l.ref}" location="${xmlEsc(l.location)}" display="${xmlEsc(l.display)}"/>`;
+      rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`;
+    });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+/* v2.0.0 — the artifact viewer's sandbox blocks page-initiated downloads, so
+   saving goes through the runtime's `downloads` capability (the viewer
+   confirms every save). The direct <a download> path stays as the fallback
+   for copies of this page opened OUTSIDE the viewer (exported snapshots). */
+let downloadsNs;
+async function getDownloads() {
+  if (downloadsNs !== undefined) return downloadsNs;
+  try { downloadsNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { downloadsNs = null; }
+  return downloadsNs;
+}
+async function downloadBlob(data, filename, mime) {
+  try {
+    const dl = await getDownloads();
+    if (dl) {
+      try {
+        await dl.save({ filename: filename, data: data });
+        Diag.info("export", "Saved via the downloads capability: " + filename);
+        return;
+      } catch (e) {
+        const code = e && e.code ? String(e.code) : "";
+        if (code === "declined") { Diag.info("export", "Save declined by the viewer: " + filename); return; }
+        if (code === "rate_limited") { alert("A save prompt is already open — answer it first, then try again."); return; }
+        if (code === "extension_not_enabled" || code === "rejected_extension") {
+          alert("This file type (." + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet.");
+          Diag.warn("export", "downloads.save refused " + filename + " (" + code + ")");
+          return;
+        }
+        Diag.warn("export", "downloads.save failed (" + (code || (e && e.message) || e) + ") — trying the direct browser path");
+      }
+    }
+    const blob = new Blob([data], { type: mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (err) {
+    Diag.error("export", "downloadBlob failed: " + ((err && err.message) || err));
+  }
+}
+
+/* ===================== FULL XLSX (4 tabs: Orders navy / Items teal / Barcodes slate / Top Item navy) ===================== */
+const TAB_SUMMARY = "1F4E79", TAB_ITEMS = "2C7873", TAB_DETAIL = "5C4D8C", TAB_TOP = "8C5800";
+const fmtCode = { money: '"$"#,##0.00', int: "#,##0", pct: "0.0%" };
+function scopeLabel(m) { const base = `Shipped ${fmtDate(m.params.start)} to ${fmtDate(m.params.end)}`; return m.siteFiltered ? `${base}  ·  Sites: ${siteSelLabel()}` : base; }
+function buildFullWorkbook(m) {
+  const reg = StyleReg();
+  const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left", v: "center" });
+  const stWindow = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "7030A0", h: "left", v: "center", indent: 1 });
+  const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+  const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+  const stKvLbl = reg.xf({ b: true, color: "FF333333", sz: 11, fill: "D6E4F0", h: "right", v: "center", indent: 1, border: true });
+  function kvVal(fmt) { return reg.xf({ b: true, color: "FF1F4E79", sz: 11, h: "left", v: "center", indent: 1, border: true, fmt }); }
+  function dataXf(fmt, align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, fmt, border: true }); }
+  function linkXf(align, alt, sz) { return reg.xf({ b: true, u: true, color: "FF0563C1", sz: sz || 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+  function totalXf(fmt, align) { return reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "4D4D4D", h: align, fmt, border: true }); }
+  const wrapXf = (alt) => reg.xf({ color: "FF333333", sz: 10, fill: alt ? "D6E4F0" : null, h: "left", v: "center", wrap: true, border: true });
+  const sheets = [];
+  const scope = scopeLabel(m);
+  const genAt = fmtDateMs(m.fetchedAt || Date.now());
+
+  function genTable(sh, title, columns, rows, totalsMap, headerBlockRows) {
+    const nC = columns.length;
+    sh.set(1, 1, title, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, `Scope:  ${scope}     Generated:  ${genAt}`, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    let hr = 4;
+    if (headerBlockRows && headerBlockRows.length) {
+      let r = 4;
+      headerBlockRows.forEach(([lbl, val, fmt, link]) => {
+        sh.set(r, 1, lbl, stKvLbl); sh.merge(r, 1, r, 2);
+        sh.set(r, 3, val == null ? "" : val, link ? linkXf("left", false) : kvVal(fmt ? fmtCode[fmt] : null), link || null);
+        sh.merge(r, 3, r, Math.min(5, nC)); r++;
+      });
+      hr = r + 1;
+    }
+    columns.forEach((col, i) => sh.set(hr, i + 1, col.label, col.align === "left" ? stHeaderL : stHeader));
+    sh.rowH(hr, 34);
+    let r = hr + 1; const startR = r;
+    rows.forEach((row, ri) => {
+      const alt = ri % 2 === 1;
+      columns.forEach((col, i) => {
+        const val = col.get(row);
+        const link = col.link ? col.link(row) : null;
+        let xf;
+        if (link) xf = linkXf(col.align === "left" ? "left" : (col.align || "right"), alt, col.linkSz);
+        else if (col.wrap) xf = wrapXf(alt);
+        else xf = dataXf(col.fmt ? fmtCode[col.fmt] : null, col.align === "left" ? "left" : (col.fmt ? "right" : (col.align || "left")), alt);
+        sh.set(r, i + 1, val, xf, link);
+      });
+      r++;
+    });
+    const tr = r;
+    columns.forEach((col, i) => {
+      const tv = i === 0 ? "TOTAL" : (totalsMap && (col.label in totalsMap) ? totalsMap[col.label] : null);
+      sh.set(tr, i + 1, tv == null ? null : tv, totalXf(col.fmt ? fmtCode[col.fmt] : null, i === 0 ? "left" : (col.fmt ? "right" : "left")));
+    });
+    columns.forEach((col, i) => { if (col.width) sh.setCol(i + 1, col.width); });
+    sh.setFreeze(hr, 0);
+    if (startR <= tr - 1) sh.setFilter(hr, 1, tr - 1, nC);
+    sheets.push(sh);
+  }
+
+
+  const ITEM_LINK = { linkSz: 11, link: r => RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) ? { type: "ext", target: RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) } : null };
+  const TOP_LINK = { linkSz: 11, link: r => RA_ITEM_URL(r.top_item_id, r.top_item, r.top_is_rent) ? { type: "ext", target: RA_ITEM_URL(r.top_item_id, r.top_item, r.top_is_rent) } : null };
+
+  /* ---- Tab 1: Order Summary ---- */
+  {
+    const sh = Sheet("Order Summary", TAB_SUMMARY);
+    const rows = m.orders.slice().sort((a, b) => b.sale_amt - a.sale_amt);
+    const T = { units: 0, bc: 0, sale: 0, cost: 0, bv: 0 };
+    rows.forEach(r => { T.units += r.units; T.bc += r.barcodes; T.sale += r.sale_amt; T.cost += r.purchase_cost; T.bv += r.book_value; });
+    const cols = [
+      { label: "Order #", width: 11, align: "left", linkSz: 11, get: r => r.order_num, link: r => RA_ORDER_URL(r.order_num) ? { type: "ext", target: RA_ORDER_URL(r.order_num) } : null },
+      { label: "Customer", width: 30, align: "left", get: r => r.customer },
+      { label: "Site", width: 7, align: "center", get: r => r.site_code },
+      { label: "Ship Date", width: 12, align: "center", get: r => fmtDate(r.ship_date) },
+      { label: "Status", width: 14, align: "center", get: r => r.status_title },
+      { label: "Units", width: 9, fmt: "int", get: r => r.units },
+      { label: "Barcodes", width: 10, fmt: "int", get: r => r.barcodes },
+      { label: "Sale Amount", width: 15, fmt: "money", get: r => r.sale_amt },
+      { label: "Original Purchase Cost", width: 20, fmt: "money", get: r => r.purchase_cost },
+      { label: "Book Value", width: 15, fmt: "money", get: r => r.book_value },
+      { label: "Profit", width: 15, fmt: "money", get: r => r.profit },
+      { label: "Unallocated", width: 13, fmt: "money", get: r => r.unallocated },
+      { label: "Recapture", width: 11, fmt: "pct", get: r => r.recapture },
+      { label: "Margin", width: 10, fmt: "pct", get: r => r.margin },
+      Object.assign({ label: "Top Item", width: 22, align: "left", get: r => r.top_item }, TOP_LINK),
+      { label: "Top Item Description", width: 38, align: "left", wrap: true, get: r => r.top_desc },
+    ];
+    genTable(sh, `Used Sales — Order Summary — ${scope}`, cols, rows, {
+      "Units": T.units, "Barcodes": T.bc, "Sale Amount": T.sale, "Original Purchase Cost": T.cost,
+      "Book Value": T.bv, "Profit": T.sale - T.bv, "Recapture": T.cost ? T.sale / T.cost : null,
+      "Margin": T.sale ? (T.sale - T.bv) / T.sale : null,
+    });
+  }
+
+  /* ---- Tab 2: Item Rollup ---- */
+  {
+    const sh = Sheet("Item Rollup", TAB_ITEMS);
+    const rows = m.items.slice().sort((a, b) => b.sale_amt - a.sale_amt);
+    const T = { units: 0, bc: 0, sale: 0, cost: 0, bv: 0 };
+    rows.forEach(r => { T.units += r.units; T.bc += r.barcodes; T.sale += r.sale_amt; T.cost += r.purchase_cost; T.bv += r.book_value; });
+    const cols = [
+      Object.assign({ label: "ItemCode", width: 22, align: "left", get: r => r.item_code }, ITEM_LINK),
+      { label: "Description", width: 40, align: "left", wrap: true, get: r => r.item_desc },
+      { label: "Category", width: 16, align: "left", get: r => r.category },
+      { label: "# Orders", width: 9, fmt: "int", get: r => r.order_count },
+      { label: "Units", width: 9, fmt: "int", get: r => r.units },
+      { label: "Barcodes", width: 10, fmt: "int", get: r => r.barcodes },
+      { label: "Sale Amount", width: 15, fmt: "money", get: r => r.sale_amt },
+      { label: "Avg Sale / Unit", width: 14, fmt: "money", get: r => r.avg_sale },
+      { label: "Original Purchase Cost", width: 20, fmt: "money", get: r => r.purchase_cost },
+      { label: "Avg Cost / Unit", width: 14, fmt: "money", get: r => r.avg_cost },
+      { label: "Book Value", width: 15, fmt: "money", get: r => r.book_value },
+      { label: "Profit", width: 15, fmt: "money", get: r => r.profit },
+      { label: "Recapture", width: 11, fmt: "pct", get: r => r.recapture },
+      { label: "Margin", width: 10, fmt: "pct", get: r => r.margin },
+      { label: "Site Split", width: 18, align: "left", get: r => r.sites },
+      { label: "First Sold", width: 12, align: "center", get: r => fmtDate(r.first) },
+      { label: "Last Sold", width: 12, align: "center", get: r => fmtDate(r.last) },
+    ];
+    genTable(sh, `Used Sales — Item Rollup — ${scope}`, cols, rows, {
+      "Units": T.units, "Barcodes": T.bc, "Sale Amount": T.sale, "Original Purchase Cost": T.cost,
+      "Book Value": T.bv, "Profit": T.sale - T.bv, "Recapture": T.cost ? T.sale / T.cost : null,
+      "Margin": T.sale ? (T.sale - T.bv) / T.sale : null,
+    });
+  }
+
+  /* ---- Tab 3: Barcode Detail ---- */
+  {
+    const sh = Sheet("Barcode Detail", TAB_DETAIL);
+    const rows = m.unitRows.slice().sort((a, b) => String(a.sold_at) < String(b.sold_at) ? -1 : 1);
+    const T = { sale: 0, cost: 0, bv: 0 };
+    rows.forEach(r => { T.sale += r.sale_amt; T.cost += r.purchase_cost; T.bv += r.book_value; });
+    const cols = [
+      { label: "Barcode", width: 13, align: "left", linkSz: 11, get: r => r.barcode || "(no barcode)", link: r => RA_BARCODE_URL(r.barcode) ? { type: "ext", target: RA_BARCODE_URL(r.barcode) } : null },
+      { label: "Serial #", width: 18, align: "left", get: r => r.serial },
+      Object.assign({ label: "ItemCode", width: 20, align: "left", get: r => r.item_code }, ITEM_LINK),
+      { label: "Description", width: 34, align: "left", wrap: true, get: r => r.item_desc },
+      { label: "Order #", width: 11, align: "center", linkSz: 11, get: r => r.order_num, link: r => RA_ORDER_URL(r.order_num) ? { type: "ext", target: RA_ORDER_URL(r.order_num) } : null },
+      { label: "Customer", width: 28, align: "left", get: r => r.customer },
+      { label: "Site", width: 7, align: "center", get: r => r.site_code },
+      { label: "Created", width: 12, align: "center", get: r => fmtDate(r.bc_created) },
+      { label: "Sold", width: 12, align: "center", get: r => fmtDate(r.sold_date) },
+      { label: "Days in Service", width: 13, fmt: "int", get: r => r.days_in_service == null ? null : Math.round(r.days_in_service) },
+      { label: "Original Purchase Cost", width: 20, fmt: "money", get: r => r.acq_cost },
+      { label: "Book Value", width: 14, fmt: "money", get: r => r.book_value },
+      { label: "Sale Amount", width: 14, fmt: "money", get: r => r.sale_amt },
+      { label: "Profit", width: 14, fmt: "money", get: r => r.profit },
+      { label: "Margin", width: 10, fmt: "pct", get: r => r.margin },
+    ];
+    if (m.flags.show_ra_bv) cols.splice(12, 0, { label: "Book Value (RA basis)", width: 16, fmt: "money", get: r => r.book_value_ra });
+    genTable(sh, `Used Sales — Barcode Detail — ${scope}`, cols, rows, {
+      "Original Purchase Cost": T.cost, "Book Value": T.bv, "Sale Amount": T.sale, "Profit": T.sale - T.bv,
+      "Margin": T.sale ? (T.sale - T.bv) / T.sale : null,
+    });
+  }
+
+  /* ---- Tab 4: Top Item by Order ---- */
+  {
+    const sh = Sheet("Top Item by Order", TAB_TOP);
+    const rows = m.topItems.slice().sort((a, b) => b.ext_cost - a.ext_cost);
+    const T = { bc: 0, ext: 0, order: 0 };
+    rows.forEach(r => { T.bc += r.barcodes; T.ext += r.ext_cost; T.order += r.order_cost; });
+    const cols = [
+      { label: "Order #", width: 11, align: "left", linkSz: 11, get: r => r.order_num, link: r => RA_ORDER_URL(r.order_num) ? { type: "ext", target: RA_ORDER_URL(r.order_num) } : null },
+      { label: "Customer", width: 30, align: "left", get: r => r.customer },
+      { label: "Site", width: 7, align: "center", get: r => r.site_code },
+      { label: "Ship Date", width: 12, align: "center", get: r => fmtDate(r.ship_date) },
+      Object.assign({ label: "Item", width: 24, align: "left", get: r => r.item_code }, ITEM_LINK),
+      { label: "Description", width: 40, align: "left", wrap: true, get: r => r.item_desc },
+      { label: "Unit Cost", width: 13, fmt: "money", get: r => r.unit_cost },
+      { label: "Barcodes", width: 10, fmt: "int", get: r => r.barcodes },
+      { label: "Extended Cost", width: 15, fmt: "money", get: r => r.ext_cost },
+      { label: "Order Total Cost", width: 16, fmt: "money", get: r => r.order_cost },
+      { label: "Share of Order", width: 13, fmt: "pct", get: r => r.share },
+    ];
+    genTable(sh, `Used Sales — Top Item by Order — ${scope}`, cols, rows, {
+      "Barcodes": T.bc, "Extended Cost": T.ext, "Order Total Cost": T.order,
+      "Share of Order": T.order ? T.ext / T.order : null,
+    });
+  }
+
+  return buildWorkbook(sheets, reg.xml());
+}
+
+function exportViewXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const reg = StyleReg();
+    const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left" });
+    const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+    function dataXf(align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+    const tables = document.querySelectorAll("#content table.grid");
+    if (!tables.length) { toast("No table in this view to export", "error"); return; }
+    const sh = Sheet(currentViewLabel().slice(0, 31) || "View", TAB_SUMMARY);
+    sh.set(1, 1, currentViewLabel() + "  —  " + scopeLabel(state.model), stTitle);
+    let r = 3;
+    tables.forEach((tbl, ti) => {
+      if (ti > 0) r++;
+      const heads = [...tbl.querySelectorAll("thead th")].map(el => el.textContent.replace(/[▲▼]/g, "").trim());
+      heads.forEach((h, i) => sh.set(r, i + 1, h, stHeader)); r++;
+      const bodyRows = tbl.querySelectorAll("tbody tr");
+      bodyRows.forEach((tr, ri) => {
+        const tds = [...tr.children]; const alt = ri % 2 === 1;
+        tds.forEach((td, i) => { const raw = td.textContent.trim(); const v = parseNum(raw); sh.set(r, i + 1, v == null ? "" : v, dataXf(typeof v === "number" ? "right" : "left", alt)); });
+        r++;
+      });
+    });
+    const ncol = [...tables[0].querySelectorAll("thead th")].length;
+    for (let c = 1; c <= ncol; c++) sh.setCol(c, 16);
+    const bytes = buildWorkbook([sh], reg.xml());
+    downloadBlob(bytes, `Receiving ${safeName(currentViewLabel())} ${dateStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    toast("View XLSX downloaded", "success");
+  } catch (e) { Diag.error("export", "view XLSX failed", { message: e.message }); toast("View export failed: " + e.message, "error"); }
+}
+
+/* ===================== PROMOTE / SYNC ===================== */
+function verGt(a, b) { const pa = String(a).split("."), pb = String(b).split("."); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = parseInt(pa[i]) || 0, y = parseInt(pb[i]) || 0; if (x !== y) return x > y; } return false; }
+function pendingChanges() { return CHANGELOG.filter(e => verGt(e.v, PROD_BASELINE_VERSION)); }
+function openPromote() {
+  document.getElementById("promote-prod-ver").textContent = PROD_BASELINE_VERSION === "0.0.0" ? "none (no Production deploy yet)" : "v" + PROD_BASELINE_VERSION;
+  document.getElementById("promote-confirm-note").style.display = "none";
+  const pend = pendingChanges(); const box = document.getElementById("promote-changes"); const ap = document.getElementById("promote-approve");
+  if (!pend.length) { box.innerHTML = `<div style="color:var(--muted);">✓ Beta is in sync with Production (v${PROD_BASELINE_VERSION}). Nothing to promote.</div>`; ap.disabled = true; ap.style.opacity = .5; }
+  else { box.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">${pend.length} pending change(s):</div>` + pend.map(e => `<div style="margin-bottom:6px;"><strong>v${e.v}</strong> <span style="color:var(--muted);">(${e.date})</span><br>${esc(e.desc)}</div>`).join(""); ap.disabled = false; ap.style.opacity = 1; ap.textContent = "Approve Promotion"; }
+  showModal("promote-modal");
+}
+function approvePromote() {
+  const pend = pendingChanges();
+  try { localStorage.setItem(KEY_NS + "promote_request_v1", JSON.stringify({ type: "promote", fromVersion: APP_VERSION, prodBaseline: PROD_BASELINE_VERSION, changes: pend, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("promote-confirm-note"); n.innerHTML = `✓ <strong>Promotion approved</strong> — ${pend.length} change(s).<br>To execute, tell Claude: <strong>"promote receiving beta to production"</strong>.`; n.style.display = "block";
+  const ap = document.getElementById("promote-approve"); ap.disabled = true; ap.style.opacity = .5; ap.textContent = "Approved ✓";
+}
+function openSync() { document.getElementById("sync-prod-ver").textContent = "v" + PROD_BASELINE_VERSION; document.getElementById("sync-confirm-note").style.display = "none"; const a = document.getElementById("sync-approve"); a.disabled = false; a.style.opacity = 1; a.textContent = "Approve Sync"; showModal("sync-modal"); }
+function approveSync() {
+  try { localStorage.setItem(KEY_NS + "sync_request_v1", JSON.stringify({ type: "sync", prodBaseline: PROD_BASELINE_VERSION, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("sync-confirm-note"); n.innerHTML = `✓ <strong>Sync approved.</strong> Tell Claude: <strong>"sync receiving beta from production"</strong>.`; n.style.display = "block";
+  const a = document.getElementById("sync-approve"); a.disabled = true; a.style.opacity = .5; a.textContent = "Approved ✓";
+}
+
+/* ===================== FEATURES + DIAGNOSTICS ===================== */
+function openFeatures() {
+  const f = loadFlags(); const body = document.getElementById("features-body");
+  body.innerHTML = FLAG_DEFS.map(d => `<div class="feat-toggle"><label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-flag="${d.key}" ${f[d.key] ? "checked" : ""} style="margin-top:2px;"><span><strong>${esc(d.label)}</strong><br><span style="color:var(--muted); font-size:11.5px;">${esc(d.desc)}</span></span></label></div>`).join("") + `<p style="color:var(--muted); font-size:11.5px; margin-top:10px;">Changes apply immediately to the current view.</p>`;
+  body.querySelectorAll("input[data-flag]").forEach(cb => cb.onchange = () => { const fl = loadFlags(); fl[cb.getAttribute("data-flag")] = cb.checked; saveFlags(fl); render(); toast("Flag saved", "success"); });
+  showModal("features-modal");
+}
+function openDiag() {
+  document.getElementById("diag-ver").textContent = `v${APP_VERSION} (${APP_BUILD}) · ${MLL_ENV}`;
+  const m = state.model; const kv = document.getElementById("diag-kvs");
+  const rows = [["Version", `${APP_VERSION} (${MLL_ENV})`], ["Runtime", (window.claude && typeof window.claude.use === "function") ? `claude.use present \u00b7 mcp ${bridgeStatus()}` : "no claude runtime (outside the artifact viewer)"], ["Scope", m ? scopeLabel(m) : "n/a"], ["Orders", m ? m.orders.length : 0], ["ItemCodes", m ? m.items.length : 0], ["Unit rows", m ? m.unitRows.length : 0], ["Units / barcodes", m ? `${m.totUnits} / ${m.totBarcodes}` : "n/a"], ["Sale / cost / BV", m ? `${money(m.totSale)} / ${money(m.totCost)} / ${money(m.totBv)}` : "n/a"], ["Units with no cost", m ? m.noCost : 0], ["Depreciation basis", `straight-line over ${DEPR_DAYS} days from barcode creation to sale`], ["Data as of", m && m.fetchedAt ? new Date(m.fetchedAt).toLocaleString() : "n/a"]];
+  kv.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${esc(v)}</div>`).join("");
+  document.getElementById("diag-log").textContent = Diag.dump();
+  showModal("diag-modal");
+}
+
+
+/* ===================== TARGETS DIALOG ===================== */
+const T_FIELDS = [["marginRed", "t-margin-red"], ["marginGreen", "t-margin-green"],
+                  ["recapRed", "t-recap-red"], ["recapGreen", "t-recap-green"]];
+function fillTargetInputs(t) {
+  T_FIELDS.forEach(([k, id]) => { const el = document.getElementById(id); if (el) el.value = Math.round(t[k] * 1000) / 10; });
+  const err = document.getElementById("targets-error"); if (err) err.style.display = "none";
+  const ok = document.getElementById("targets-saved"); if (ok) ok.style.display = "none";
+}
+function openTargets() { fillTargetInputs(state.targets); showModal("targets-modal"); }
+function readTargetInputs() {
+  const out = {}, bad = [];
+  T_FIELDS.forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    const v = el ? parseFloat(el.value) : NaN;
+    if (!isFinite(v)) bad.push(k); else out[k] = v / 100;
+  });
+  if (bad.length) return { error: "Every field needs a number." };
+  if (out.marginGreen <= out.marginRed) return { error: "Margin: the green figure has to be above the red one." };
+  if (out.recapGreen <= out.recapRed) return { error: "Recapture: the green figure has to be above the red one." };
+  return { targets: out };
+}
+function applyTargets(t, persist) {
+  state.targets = t;
+  if (persist) saveTargets(t);
+  if (state.model) { renderStrip(); render(); }
+}
+function saveTargetsFromDialog() {
+  const r = readTargetInputs();
+  const err = document.getElementById("targets-error");
+  if (r.error) { err.textContent = r.error; err.style.display = "block"; return; }
+  err.style.display = "none";
+  applyTargets(r.targets, true);
+  const ok = document.getElementById("targets-saved");
+  ok.style.display = "inline"; setTimeout(() => { ok.style.display = "none"; }, 2500);
+  Diag.info("targets", "targets saved", r.targets);
+  toast("Targets saved — they apply to every future load", "success");
+}
+function resetTargets() {
+  fillTargetInputs(DEFAULT_TARGETS);
+  applyTargets(Object.assign({}, DEFAULT_TARGETS), true);
+  toast("Targets reset to the defaults", "success");
+}
+
+/* ===================== EXPORTS ===================== */
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, "-"); }
+function exportName(m, ext) { return `MLL Used Sales Report ${m.params.start} to ${m.params.end}.${ext}`; }
+function exportFullXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const bytes = buildFullWorkbook(state.model);
+    downloadBlob(bytes, exportName(state.model, "xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    Diag.info("export", "full XLSX built", { bytes: bytes.length, sheets: 4 });
+    toast("Full XLSX downloaded (4 tabs)", "success");
+  } catch (e) { Diag.error("export", "full XLSX failed", { message: e.message, stack: e.stack }); toast("XLSX export failed: " + e.message, "error"); }
+}
+function buildStandaloneHtml() {
+  const data = RAW ? { params: RAW.params, orders: RAW.orders, soldRows: RAW.soldRows, confirmed: RAW.confirmed || [], confirmedAll: RAW.confirmedAll || null, fetchedAt: RAW.fetchedAt,
+    siteSel: [...state.siteSel], targets: state.targets } : {};
+  const dataJson = JSON.stringify(data);
+  const t = state.model ? scopeLabel(state.model) : "Used Sales Report";
+  /* Built ONLY from pristine boot-captured copies (STYLE_PRISTINE / INITIAL_BODY /
+     APP_JS_PRISTINE) — never from the live DOM, which the claude.ai artifact
+     shell mutates at runtime (theme stamps, injected styles). NAM v2.0.1 pattern. */
+  return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>MLL Used Sales Report — " + t +
+    "</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style id=\"mll-app-css\">" + STYLE_PRISTINE + "</style></head><body>" + INITIAL_BODY +
+    "<script id=\"mll-snapshot-data\">window.__EMBEDDED_DATA__=" + JSON.stringify(dataJson).replace(/</g, "\\u003c") + ";window.__EXPORT_TS__=" + (RAW && RAW.fetchedAt || Date.now()) + ";<\/script>" +
+    "<script id=\"mll-app\">" + APP_JS_PRISTINE + "<\/script></body></html>";
+}
+function exportHtml() {
+  if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+  downloadBlob(strBytes(buildStandaloneHtml()), exportName(state.model, "html"), "text/html");
+  toast("Interactive HTML downloaded", "success");
+}
+
+/* ===================== LOAD ORCHESTRATION ===================== */
+async function doLoad() {
+  showLoading(true); setProgress("Querying Rental Advantage…");
+  try {
+    let start = document.getElementById("start-date").value, end = document.getElementById("end-date").value;
+    if (!start || !end || start > end) { toast("Invalid date range", "error"); showLoading(false); return; }
+    if (start < HISTORY_FLOOR) { start = HISTORY_FLOOR; document.getElementById("start-date").value = start; toast("Clamped to history floor 2021-03-01", "success"); }
+    const flags = loadFlags();
+    const raw = await loadPeriod(start, end, !!flags.include_draft, setProgress);
+    RAW = raw;
+    setProgress("Processing…");
+    state.model = processData(filteredRawFrom(raw));
+    state.view = "orders"; state.search = ""; document.getElementById("search").value = "";
+    renderSidebar(); renderStrip(); render();
+    Diag.info("load", "load complete", { orders: raw.orders.length, soldRows: raw.soldRows.length });
+  } catch (e) {
+    Diag.error("load", "failed", { message: e.message, stack: e.stack });
+    document.getElementById("content").innerHTML = `<div class="empty-state">Load failed: ${esc(e.message)}<br><br><span style="display:inline-block; max-width:680px; text-align:left; font-size:12.5px; line-height:1.5;">${diagnoseLoadError(e)}</span><br><br>Open Diagnostics for details, or try Load again.</div>`;
+    toast(e.message, "error");
+  } finally { showLoading(false); }
+}
+
+function syncDateInputs() {
+  const p = document.getElementById("preset").value;
+  if (p !== "custom") { const r = computePreset(p); if (r) { document.getElementById("start-date").value = r.start; document.getElementById("end-date").value = r.end; } }
+}
+
+/* Wrap appbar + filterbar + summary-strip in one sticky block so the header
+   stays pinned; only the sidebar/tables scroll beneath it. */
+function lockHeader() {
+  try {
+    if (document.querySelector(".sticky-header")) return;
+    const app = document.querySelector(".app");
+    const bar = document.querySelector("header.appbar");
+    const fb = document.querySelector(".filterbar");
+    const strip = document.querySelector(".summary-strip");
+    if (app && bar) {
+      const wrap = document.createElement("div"); wrap.className = "sticky-header";
+      app.insertBefore(wrap, bar);
+      [bar, fb, strip].forEach(el => { if (el) wrap.appendChild(el); });
+    }
+  } catch (e) { Diag.warn("ui", "sticky header wrap failed", { msg: e.message }); }
+}
+
+/* ===================== BOOT ===================== */
+function boot() {
+  applyTheme(getStoredTheme());
+  state.targets = loadTargets();
+  document.getElementById("ver-label").textContent = `v${APP_VERSION}`;
+  if (IS_BETA && !IS_EXPORT) { document.getElementById("beta-badge").style.display = "inline-block"; document.querySelectorAll(".beta-only").forEach(b => b.style.display = "inline-block"); }
+  if (IS_EXPORT) {
+    ["reload-btn", "export-btn", "diag-btn", "targets-btn", "features-btn", "promote-btn", "sync-btn", "load-btn"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    document.querySelectorAll(".filterbar .field").forEach(el => { if (!el.querySelector("#search")) el.style.display = "none"; });
+    const sub = document.querySelector(".ml-brand .subtitle"); if (sub) sub.textContent = "Used Sales Report (Snapshot)";
+  }
+  lockHeader();
+  syncDateInputs();
+  renderSitePanel();
+
+  if (!IS_EXPORT) {
+    document.getElementById("site-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("site-panel").classList.toggle("open"); });
+    document.getElementById("site-panel").addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("click", () => { const p = document.getElementById("site-panel"); if (p) p.classList.remove("open"); });
+    document.getElementById("preset").addEventListener("change", syncDateInputs);
+    document.getElementById("start-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("end-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("load-btn").addEventListener("click", doLoad);
+    document.getElementById("reload-btn").addEventListener("click", doLoad);
+    document.getElementById("export-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("export-menu").classList.toggle("open"); });
+    document.getElementById("export-menu").addEventListener("click", e => { const b = e.target.closest("button[data-export]"); if (!b) return; document.getElementById("export-menu").classList.remove("open"); const k = b.getAttribute("data-export"); if (k === "xlsx-full") exportFullXlsx(); else if (k === "xlsx-view") exportViewXlsx(); else if (k === "html") exportHtml(); });
+    document.addEventListener("click", () => document.getElementById("export-menu").classList.remove("open"));
+    document.getElementById("diag-btn").addEventListener("click", openDiag);
+    document.getElementById("targets-btn").addEventListener("click", openTargets);
+    document.getElementById("targets-save").addEventListener("click", saveTargetsFromDialog);
+    document.getElementById("targets-reset").addEventListener("click", resetTargets);
+    document.getElementById("features-btn").addEventListener("click", openFeatures);
+    document.getElementById("promote-btn").addEventListener("click", openPromote);
+    document.getElementById("sync-btn").addEventListener("click", openSync);
+    document.getElementById("promote-approve").addEventListener("click", approvePromote);
+    document.getElementById("sync-approve").addEventListener("click", approveSync);
+    document.getElementById("diag-copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(Diag.dump()); toast("Log copied", "success"); });
+    document.getElementById("diag-clear").addEventListener("click", () => { Diag.clear(); document.getElementById("diag-log").textContent = Diag.dump(); });
+    document.getElementById("diag-test").addEventListener("click", async () => { try { const r = await sqlQuery("SELECT 1 AS ok -- n:" + Date.now()); toast("DB OK: " + JSON.stringify(r[0]), "success"); } catch (e) { toast("DB test failed: " + e.message, "error"); } });
+  }
+  document.getElementById("theme-btn").addEventListener("click", () => { const t = getStoredTheme() === "dark" ? "light" : "dark"; setStoredTheme(t); applyTheme(t); });
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.getAttribute("data-close"))));
+  document.querySelectorAll(".modal").forEach(mo => mo.addEventListener("click", e => { if (e.target === mo) mo.classList.remove("open"); }));
+
+  document.getElementById("content").addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    const t = e.target.closest && e.target.closest("[data-conf-open]");
+    if (!t) return;
+    e.preventDefault();                       /* Space would scroll the pane */
+    openConfirmedModal(t.getAttribute("data-conf-open"));
+  });
+  /* Esc closes whichever modal is open. */
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal.open").forEach(mo => mo.classList.remove("open"));
+  });
+
+  let st; document.getElementById("search").addEventListener("input", e => { clearTimeout(st); st = setTimeout(() => { state.search = e.target.value.trim(); render(); }, 200); });
+  window.addEventListener("resize", () => { clearTimeout(window.__rz); window.__rz = setTimeout(setStickyOffsets, 120); });
+
+  document.getElementById("sidebar").addEventListener("click", e => { const a = e.target.closest("a.navlink"); if (!a) return; state.view = a.getAttribute("data-view"); render(); window.scrollTo(0, 0); });
+  document.getElementById("content").addEventListener("click", e => {
+    /* v1.11.0 — a confirmed tile opens its order list. Checked first: the tile
+       is a div with role="button", so nothing below would match it. */
+    const confTile = e.target.closest("[data-conf-open]");
+    if (confTile) { openConfirmedModal(confTile.getAttribute("data-conf-open")); return; }
+    /* expand / collapse an order's full line-item list (the "N no cost" badge) */
+    const exp = e.target.closest("[data-expand]");
+    if (exp) { const id = exp.getAttribute("data-expand"); if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id); render(); return; }
+    const col = e.target.closest("[data-collapse]");
+    if (col) { state.expanded.delete(col.getAttribute("data-collapse")); render(); return; }
+    const thEl = e.target.closest("th[data-sort]"); if (thEl) { const key = thEl.getAttribute("data-sort"), view = thEl.getAttribute("data-view"); const cur = state.sort[view] || {}; state.sort[view] = { key, dir: (cur.key === key && cur.dir === "desc") ? "asc" : "desc" }; render(); }
+  });
+
+  if (IS_EXPORT) {
+    try {
+      const d = typeof window.__EMBEDDED_DATA__ === "string" ? JSON.parse(window.__EMBEDDED_DATA__) : window.__EMBEDDED_DATA__;
+      if (d && d.orders) {
+        RAW = d;
+        if (Array.isArray(d.siteSel) && d.siteSel.length) state.siteSel = new Set(d.siteSel);
+        if (d.targets) state.targets = Object.assign({}, DEFAULT_TARGETS, d.targets);
+        state.model = processData(filteredRawFrom(d));
+        renderSidebar(); renderStrip(); render();
+      }
+    } catch (e) { Diag.error("boot", "embedded data parse failed", { msg: e.message }); }
+  }
+}
+/* ---------- Filters collapse (2026-09-28) ----------
+   Dave asked for the ROR tab's Filters button on every module. The class lands
+   on <html> rather than on the elements: the headline metrics are rebuilt by
+   innerHTML on every render, so an element-level class would not survive a
+   reload — and a root class is the one thing neither export builder carries,
+   so a collapsed state can never ship inside an exported snapshot.
+   This lives inside #mll-app on purpose: that script IS carried into the
+   export, so the Filters button works there too. */
+(function () {
+  function wire() {
+    var btn = document.getElementById("btn-filters");
+    if (!btn) return;
+    var FK = (typeof KEY_NS !== "undefined" ? KEY_NS : "mll_usedsales_") + "filterbar_open";
+    function set(open) {
+      document.documentElement.classList.toggle("mll-fb-collapsed", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.title = open ? "Hide the filters and the headline metrics to give the table more room" : "Show the filters and the headline metrics";
+      try { localStorage.setItem(FK, open ? "1" : "0"); } catch (e) {}
+    }
+    var saved = "1"; try { saved = localStorage.getItem(FK) || "1"; } catch (e) {}
+    set(saved !== "0");
+    btn.addEventListener("click", function () {
+      set(document.documentElement.classList.contains("mll-fb-collapsed"));
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+</script>
+</body>
+</html>
+
+</body></html>

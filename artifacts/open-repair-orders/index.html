@@ -1,0 +1,1522 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Open Repair Orders",
+  "schemaVersion": 1,
+  "description": "Live open repair orders dashboard for Main Light — KPI summary strip with clickable Needs Attention and Open 21+ Days cards, filterable/sortable table (site, status, and a rental item category checkbox pop-up) with frozen Repair ID column and Barcode column (both hyperlinked to RA portal), color-coded rows (pink/orange/red), and a slide-in detail drawer per order. Pulled live from mlidb on every open. Export menu (ROR-report style): Full Report XLSX via inline styled OOXML writer, self-contained interactive HTML snapshot with data baked in, and a static Current View HTML.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<!-- migrated to RA DB web connector 2026-07-29 -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Open Repair Orders</title>
+<style id="mll-app-css">
+:root{ color-scheme: light; }
+*{ box-sizing: border-box; margin: 0; padding: 0; }
+body{ font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111; background: #f4f4f4; font-size: 14px; line-height: 1.45; }
+
+/* ── Topbar ── */
+.ml-topbar{ background: #000; color: #fff; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid #E30613; flex-wrap: wrap; }
+.ml-brand{ display: flex; align-items: center; gap: 12px; }
+.ml-brand .logo{ width: 28px; height: 28px; background: #E30613; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #fff; font-size: 18px; border-radius: 2px; }
+.ml-brand .wordmark{ font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.15em; }
+.ml-brand .subtitle{ font-size: 11px; color: #bbb; text-transform: uppercase; letter-spacing: 0.12em; margin-left: 6px; }
+.ml-status{ display: flex; align-items: center; gap: 12px; font-size: 11px; color: #ccc; text-transform: uppercase; letter-spacing: 0.1em; flex-wrap: wrap; }
+.ml-status .asof b{ color: #fff; font-weight: 700; margin-left: 6px; }
+.refresh-box{ display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; }
+.refresh-box .dot{ width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot{ background: #6B7280; animation: none; }
+@keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(16,185,129,0.6);} 70%{box-shadow:0 0 0 6px rgba(16,185,129,0);} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0);} }
+.refresh-box .stamp{ color: #ddd; }
+.refresh-box select{ font: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; background: #111; color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; padding: 2px 4px; cursor: pointer; }
+
+/* ── Export menu (matches ROR report) ── */
+.export-menu{ position: relative; }
+.export-btn{
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; background: #E30613; color: #fff;
+  border: none; border-radius: 3px;
+  font: inherit; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  cursor: pointer; transition: background 0.15s ease;
+}
+.export-btn:hover{ background: #c9050f; }
+.export-btn:disabled{ cursor: progress; opacity: 0.85; }
+.export-menu .menu{ display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: #fff; color: #111; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); min-width: 300px; padding: 6px 0; z-index: 200; text-transform: none; letter-spacing: normal; }
+.export-menu .menu.open{ display: block; }
+.export-menu .menu button{ display: block; width: 100%; background: transparent; color: #111; text-align: left; padding: 9px 14px; border: none; font: inherit; font-size: 12px; cursor: pointer; }
+.export-menu .menu button:hover{ background: #f2f2f2; }
+.export-menu .menu button small{ display: block; color: #777; font-size: 10px; margin-top: 2px; font-weight: 400; }
+body.dark .export-menu .menu{ background: #161c24; color: #e5e7eb; border-color: #2d3748; }
+body.dark .export-menu .menu button{ color: #e5e7eb; }
+body.dark .export-menu .menu button:hover{ background: #1f2937; }
+body.dark .export-menu .menu button small{ color: #9ca3af; }
+.snapshot-badge{ display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; color: #ddd; font-size: 11px; }
+.snapshot-badge b{ color: #fff; }
+
+/* ── Dark mode toggle ── */
+.theme-toggle{
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 12px;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+  color: #ddd; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;
+}
+.theme-toggle:hover{ background: rgba(255,255,255,0.15); }
+
+/* ── Module header ── */
+.module-header{ padding: 20px 22px 12px; border-bottom: 1px solid #ddd; background: #fff; }
+.module-header h2{ font-size: 11px; font-weight: 800; color: #E30613; text-transform: uppercase; letter-spacing: 0.18em; }
+.module-header h1{ font-size: 22px; font-weight: 800; color: #111; margin-top: 4px; }
+
+/* ── Section wrapper ── */
+.section{ padding: 18px 22px; }
+
+/* ── KPI cards ── */
+.kpi-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 4px; }
+.kpi{ padding: 14px 16px; background: #fff; border: 1px solid #e5e5e5; border-left: 4px solid #111; border-radius: 2px; }
+.kpi .label{ font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: #666; }
+.kpi .value{ font-size: 26px; font-weight: 800; color: #111; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.kpi .sub{ font-size: 11px; color: #777; margin-top: 2px; }
+.kpi.accent-red{ border-left-color: #E30613; } .kpi.accent-red .value{ color: #E30613; }
+.kpi.accent-blue{ border-left-color: #4b80b5; } .kpi.accent-blue .value{ color: #4b80b5; }
+.kpi.accent-green{ border-left-color: #1B7A2B; } .kpi.accent-green .value{ color: #1B7A2B; }
+.kpi.accent-amber{ border-left-color: #D98F00; } .kpi.accent-amber .value{ color: #D98F00; }
+.kpi.accent-danger{ border-left-color: #C11B1B; background: #FFF5F5; cursor: pointer; transition: box-shadow 0.15s; }
+.kpi.accent-danger .value{ color: #C11B1B; }
+.kpi.accent-danger:hover{ box-shadow: 0 2px 10px rgba(193,27,27,0.18); }
+.kpi.accent-danger.active{ background: #FCE4E4; box-shadow: 0 0 0 2px #C11B1B; }
+.kpi.accent-stale{ border-left-color: #C11B1B; cursor: pointer; transition: box-shadow 0.15s; }
+.kpi.accent-stale .value{ color: #C11B1B; font-style: italic; }
+.kpi.accent-stale:hover{ box-shadow: 0 2px 10px rgba(193,27,27,0.18); }
+.kpi.accent-stale.active{ background: #FCE4E4; box-shadow: 0 0 0 2px #C11B1B; }
+
+/* ── Card ── */
+.card{ border: 1px solid #e5e5e5; border-radius: 3px; background: #fff; margin-bottom: 18px; overflow: hidden; }
+.card-head{ padding: 12px 16px; background: #111; color: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #E30613; }
+.card-head h3{ font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.card-head .meta{ font-size: 11px; color: #bbb; }
+
+/* ── Controls ── */
+.controls{ padding: 10px 16px; background: #fafafa; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.controls input[type="search"]{ font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid #ddd; border-radius: 2px; background: #fff; min-width: 220px; }
+.controls select{ font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid #ddd; border-radius: 2px; background: #fff; }
+.controls label{ font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+.chip-group{ display: inline-flex; gap: 4px; }
+.chip{ font-size: 11px; padding: 3px 9px; border-radius: 10px; border: 1px solid #ddd; background: #fff; color: #555; cursor: pointer; font-weight: 600; transition: background 0.1s; }
+.chip.active{ background: #111; color: #fff; border-color: #111; }
+.filter-badge{ display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 10px; background: #C11B1B; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.filter-badge:hover{ background: #a01515; }
+.filter-badge .x{ font-size: 13px; line-height: 1; }
+
+/* ── Category filter pop-up (v2.3.0) ── */
+.cat-btn{ font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid #ddd; border-radius: 2px; background: #fff; color: #111; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.cat-btn:hover{ border-color: #111; }
+.cat-btn:focus-visible, .cat-row:focus-within, .cat-done:focus-visible, .cat-close:focus-visible{ outline: 2px solid #E30613; outline-offset: 1px; }
+.cat-btn.filtered{ background: #111; color: #fff; border-color: #111; font-weight: 700; }
+.cat-btn .arr{ font-size: 9px; opacity: 0.7; }
+.cat-overlay{ display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 300; align-items: center; justify-content: center; padding: 16px; }
+.cat-overlay.open{ display: flex; }
+.cat-modal{ background: #fff; color: #111; width: 380px; max-width: 100%; max-height: min(640px, 100%); display: flex; flex-direction: column; border-radius: 3px; box-shadow: 0 10px 40px rgba(0,0,0,0.35); overflow: hidden; }
+.cat-head{ background: #111; color: #fff; padding: 12px 16px; border-bottom: 2px solid #E30613; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.cat-head h3{ font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.cat-close{ background: none; border: none; color: #ccc; font-size: 18px; cursor: pointer; padding: 0 4px; line-height: 1; }
+.cat-close:hover{ color: #fff; }
+.cat-list{ overflow-y: auto; flex: 1; padding: 6px 0; }
+.cat-row{ display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 13px; cursor: pointer; user-select: none; }
+.cat-row:hover{ background: #f2f2f2; }
+.cat-row input{ width: 15px; height: 15px; accent-color: #E30613; cursor: pointer; flex-shrink: 0; }
+.cat-row .nm{ flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cat-row .ct{ font-size: 11px; color: #777; font-variant-numeric: tabular-nums; }
+.cat-row.zero .nm{ color: #777; }
+.cat-row.bulk{ font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; }
+.cat-sep{ border-top: 1px solid #e5e5e5; margin: 6px 0; }
+.cat-foot{ padding: 10px 16px; border-top: 1px solid #e5e5e5; background: #fafafa; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+.cat-foot .sel{ font-size: 11px; color: #666; }
+.cat-done{ padding: 7px 16px; background: #E30613; color: #fff; border: none; border-radius: 3px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; }
+.cat-done:hover{ background: #c9050f; }
+body.dark .cat-btn{ background: #161c24; border-color: #2d3748; color: #e5e7eb; }
+body.dark .cat-btn:hover{ border-color: #f3f4f6; }
+body.dark .cat-btn.filtered{ background: #f3f4f6; color: #0f1419; border-color: #f3f4f6; }
+body.dark .cat-modal{ background: #161c24; color: #e5e7eb; }
+body.dark .cat-head{ background: #0b0f14; }
+body.dark .cat-row:hover{ background: #1f2937; }
+body.dark .cat-row .ct, body.dark .cat-row.zero .nm{ color: #9ca3af; }
+body.dark .cat-sep{ border-top-color: #1f2937; }
+body.dark .cat-foot{ background: #0f1419; border-top-color: #1f2937; }
+body.dark .cat-foot .sel{ color: #9ca3af; }
+html.mll-mobile .cat-overlay{ padding: 0; }
+html.mll-mobile .cat-modal{ width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+
+/* ── Table ── */
+.table-wrap{ overflow-x: auto; position: relative; }
+table{ width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+thead th{
+  background: #fff; color: #111; font-weight: 800; text-align: left;
+  padding: 9px 10px; font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.09em; border-bottom: 2px solid #111;
+  cursor: pointer; user-select: none; white-space: nowrap;
+  position: sticky; top: 0; z-index: 2;
+}
+thead th .caret{ color: #E30613; margin-left: 2px; font-size: 9px; }
+thead th.sticky-col{ left: 0; z-index: 5; border-right: 2px solid #111; }
+tbody td{ padding: 7px 10px; border-bottom: 1px solid #f0f0f0; color: #222; vertical-align: top; }
+tbody tr{ cursor: pointer; transition: background 0.1s; }
+tbody tr:hover td{ background: #EEF4FF !important; }
+tbody tr:nth-child(odd) td{ background: #fafafa; }
+tbody tr:nth-child(even) td{ background: #ffffff; }
+td.sticky-col{ position: sticky; left: 0; z-index: 2; border-right: 2px solid #e5e5e5; }
+tbody tr:nth-child(odd) td.sticky-col{ background: #fafafa; }
+tbody tr:nth-child(even) td.sticky-col{ background: #ffffff; }
+td a.ro-link{ color: #2563EB; text-decoration: none; font-weight: 700; font-size: 12px; cursor: pointer; }
+td a.ro-link:hover{ text-decoration: underline; }
+a.bc-link{ color: #2563EB; text-decoration: none; font-weight: 600; cursor: pointer; }
+a.bc-link:hover{ text-decoration: underline; }
+td.days-stale{ font-weight: 800; font-style: italic; color: #C11B1B !important; }
+td.status-stale{ font-weight: 800; font-style: italic; color: #C11B1B !important; }
+td.lm-pink{ background: #FFD7D7 !important; }
+td.status-orange{ background: #FFE0B2 !important; }
+
+/* ── Spinner / states ── */
+.spinner{ display: inline-block; width: 14px; height: 14px; border: 2px solid #eee; border-top-color: #E30613; border-radius: 50%; animation: spin 0.9s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes spin{ to { transform: rotate(360deg); } }
+.loading, .error, .empty{ padding: 36px; text-align: center; color: #666; font-size: 13px; }
+.error{ color: #C11B1B; }
+
+/* ── Detail drawer ── */
+.drawer-overlay{ display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; }
+.drawer-overlay.open{ display: block; }
+.drawer{ position: fixed; top: 0; right: -520px; width: 520px; max-width: 95vw; height: 100vh; background: #fff; box-shadow: -4px 0 24px rgba(0,0,0,0.18); z-index: 101; display: flex; flex-direction: column; transition: right 0.25s ease; overflow: hidden; }
+.drawer.open{ right: 0; }
+.drawer-head{ background: #111; color: #fff; padding: 16px 18px; border-bottom: 2px solid #E30613; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.drawer-head h3{ font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.drawer-close{ background: none; border: none; color: #ccc; font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1; }
+.drawer-close:hover{ color: #fff; }
+.drawer-body{ overflow-y: auto; padding: 18px; flex: 1; background: #fff; }
+.drawer-portal-btn{ display: block; width: 100%; padding: 10px; background: #E30613; color: #fff; text-align: center; font: inherit; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; border: none; border-radius: 2px; margin-bottom: 16px; cursor: pointer; }
+.drawer-portal-btn:hover{ background: #c9050f; }
+.drawer-section{ margin-bottom: 16px; }
+.drawer-section h4{ font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: #E30613; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #eee; }
+.drawer-row{ display: flex; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.drawer-row .dk{ font-weight: 700; color: #555; min-width: 130px; flex-shrink: 0; }
+.drawer-row .dv{ color: #111; word-break: break-word; }
+.drawer-row .dv.red{ font-weight: 800; font-style: italic; color: #C11B1B; }
+.drawer-row .dv.pink{ background: #FFD7D7; padding: 1px 6px; border-radius: 2px; }
+.drawer-row .dv.orange{ background: #FFE0B2; padding: 1px 6px; border-radius: 2px; }
+.drawer-textarea{ background: #fafafa; border: 1px solid #eee; border-radius: 2px; padding: 8px; font-size: 11px; color: #333; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 2px; max-height: 120px; overflow-y: auto; }
+
+/* ── Legend ── */
+.legend-toggle{ display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: #fafafa; border-top: 1px solid #eee; cursor: pointer; font-size: 11px; font-weight: 800; color: #444; text-transform: uppercase; letter-spacing: 0.1em; user-select: none; }
+.legend-toggle .arr{ font-size: 10px; color: #999; transition: transform 0.2s; }
+.legend-toggle.open .arr{ transform: rotate(90deg); }
+.legend-body{ display: none; padding: 12px 16px; background: #fafafa; border-top: 1px solid #eee; }
+.legend-body.open{ display: flex; flex-wrap: wrap; gap: 12px; }
+.legend-item{ display: flex; align-items: flex-start; gap: 8px; font-size: 11px; color: #444; min-width: 260px; flex: 1; }
+.legend-swatch{ flex-shrink: 0; width: 80px; padding: 3px 6px; border: 1px solid #ddd; border-radius: 2px; font-size: 11px; text-align: center; white-space: nowrap; }
+.ls-pink{ background: #FFD7D7; }
+.ls-orange{ background: #FFE0B2; }
+.ls-days{ font-weight: 800; font-style: italic; color: #C11B1B; }
+.ls-status{ font-weight: 800; font-style: italic; color: #C11B1B; }
+.ls-link{ color: #2563EB; text-decoration: underline; font-weight: 700; cursor: pointer; }
+.legend-desc{ line-height: 1.5; }
+
+/* ── Footer ── */
+.footer-note{ padding: 12px 22px; font-size: 11px; color: #888; border-top: 1px solid #eee; background: #fafafa; }
+
+/* ═══════════════════════════════════════════════════
+   DARK MODE
+   ═══════════════════════════════════════════════════ */
+body.dark{ background: #0f1419; color: #e5e7eb; }
+body.dark .module-header{ background: #0b0f14; border-bottom-color: #1f2937; }
+body.dark .module-header h1{ color: #f3f4f6; }
+body.dark .kpi{ background: #161c24; border-color: #1f2937; }
+body.dark .kpi .label{ color: #9ca3af; }
+body.dark .kpi .value{ color: #f3f4f6; }
+body.dark .kpi .sub{ color: #6b7280; }
+body.dark .kpi.accent-red .value{ color: #f87171; }
+body.dark .kpi.accent-blue .value{ color: #60a5fa; }
+body.dark .kpi.accent-green .value{ color: #4ade80; }
+body.dark .kpi.accent-amber .value{ color: #fbbf24; }
+body.dark .kpi.accent-danger{ background: #2e1717; border-left-color: #f87171; }
+body.dark .kpi.accent-danger .value{ color: #f87171; }
+body.dark .kpi.accent-danger.active{ background: #3a1f1f; box-shadow: 0 0 0 2px #f87171; }
+body.dark .kpi.accent-stale{ border-left-color: #f87171; }
+body.dark .kpi.accent-stale .value{ color: #f87171; }
+body.dark .kpi.accent-stale.active{ background: #3a1f1f; box-shadow: 0 0 0 2px #f87171; }
+body.dark .card{ background: #161c24; border-color: #1f2937; }
+body.dark .card-head{ background: #0b0f14; }
+body.dark .card-head .meta{ color: #9ca3af; }
+body.dark .controls{ background: #0f1419; border-bottom-color: #1f2937; }
+body.dark .controls input[type="search"]{ background: #161c24; border-color: #2d3748; color: #e5e7eb; }
+body.dark .controls input[type="search"]::placeholder{ color: #6b7280; }
+body.dark .controls select{ background: #161c24; border-color: #2d3748; color: #e5e7eb; }
+body.dark .controls label{ color: #9ca3af; }
+body.dark .chip{ background: #1f2937; border-color: #2d3748; color: #cbd5e1; }
+body.dark .chip.active{ background: #f3f4f6; color: #0f1419; border-color: #f3f4f6; }
+body.dark thead th{ background: #0b0f14; color: #f3f4f6; border-bottom-color: #f3f4f6; }
+body.dark thead th.sticky-col{ border-right-color: #f3f4f6; }
+body.dark tbody td{ color: #d1d5db; border-bottom-color: #1f2937; }
+body.dark tbody tr:nth-child(odd) td{ background: #1a212a; }
+body.dark tbody tr:nth-child(even) td{ background: #161c24; }
+body.dark tbody tr:nth-child(odd) td.sticky-col{ background: #1a212a; }
+body.dark tbody tr:nth-child(even) td.sticky-col{ background: #161c24; }
+body.dark td.sticky-col{ border-right-color: #2d3748; }
+body.dark tbody tr:hover td{ background: #1e2d45 !important; }
+body.dark td a.ro-link{ color: #60a5fa; }
+body.dark td a.ro-link:hover{ color: #93c5fd; }
+body.dark a.bc-link{ color: #60a5fa; }
+body.dark a.bc-link:hover{ color: #93c5fd; }
+body.dark td.lm-pink{ background: #3a1f1f !important; color: #fca5a5 !important; }
+body.dark td.status-orange{ background: #2e2208 !important; color: #fde68a !important; }
+body.dark td.days-stale{ color: #f87171 !important; }
+body.dark td.status-stale{ color: #f87171 !important; }
+body.dark .legend-toggle{ background: #0f1419; border-top-color: #1f2937; color: #9ca3af; }
+body.dark .legend-toggle .arr{ color: #6b7280; }
+body.dark .legend-body{ background: #0f1419; border-top-color: #1f2937; }
+body.dark .legend-item{ color: #9ca3af; }
+body.dark .legend-swatch{ border-color: #2d3748; }
+body.dark .ls-pink{ background: #3a1f1f; color: #fca5a5; }
+body.dark .ls-orange{ background: #2e2208; color: #fde68a; }
+body.dark .legend-desc{ color: #9ca3af; }
+body.dark .footer-note{ background: #0b0f14; border-top-color: #1f2937; color: #6b7280; }
+body.dark .drawer{ background: #161c24; }
+body.dark .drawer-body{ background: #161c24; }
+body.dark .drawer-head{ background: #0b0f14; }
+body.dark .drawer-section h4{ border-bottom-color: #1f2937; }
+body.dark .drawer-row .dk{ color: #9ca3af; }
+body.dark .drawer-row .dv{ color: #e5e7eb; }
+body.dark .drawer-row .dv.pink{ background: #3a1f1f; color: #fca5a5; }
+body.dark .drawer-row .dv.orange{ background: #2e2208; color: #fde68a; }
+body.dark .drawer-textarea{ background: #0f1419; border-color: #1f2937; color: #d1d5db; }
+body.dark .empty, body.dark .loading{ color: #9ca3af; }
+
+@media (max-width: 720px){ thead th, tbody td{ padding: 6px 7px; } .kpi .value{ font-size: 20px; } }
+</style>
+</head>
+<body>
+
+<div class="ml-topbar">
+  <div class="ml-brand">
+    <span class="logo">M</span>
+    <span class="wordmark">Main Light</span>
+    <span class="subtitle">Repairs</span>
+  </div>
+  <div class="ml-status">
+    <button class="theme-toggle" id="theme-toggle" title="Toggle light/dark mode">
+      <span id="theme-icon">☀</span> <span id="theme-label">Light</span>
+    </button>
+    <div class="export-menu" id="export-wrap">
+      <button class="export-btn" id="btn-export" title="Export this report">Export ▾</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx"><strong>Full Report — XLSX</strong><small>Multi-tab workbook: Summary, All Open ROs, per-site tabs. Styled, filterable, RA links.</small></button>
+        <button data-export="html-full"><strong>Full Report — Static HTML</strong><small>Self-contained interactive snapshot with data baked in — filters/sort/search work offline, opens anywhere, emails cleanly.</small></button>
+        <button data-export="html-view"><strong>Current View — HTML</strong><small>Static snapshot of the table exactly as filtered and sorted right now.</small></button>
+      </div>
+    </div>
+    <div class="asof">As of <b id="asof-date">—</b></div>
+    <div class="refresh-box" id="refresh-box">
+      <span class="dot"></span>
+      <span class="stamp">Refreshed <b id="refresh-stamp">—</b></span>
+      <select id="refresh-interval" title="Auto-refresh interval">
+        <option value="0">Off</option>
+        <option value="5">Every 5m</option>
+        <option value="15" selected>Every 15m</option>
+        <option value="30">Every 30m</option>
+        <option value="60">Every 60m</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="module-header">
+  <h2>Operations &nbsp;·&nbsp; Repair Tracking</h2>
+  <h1>Open Repair Orders</h1>
+</div>
+
+<div class="section">
+  <div class="kpi-grid">
+    <div class="kpi accent-red" id="kpi-total">
+      <div class="label">Total Open</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">All sites</div>
+    </div>
+    <div class="kpi accent-blue" id="kpi-de">
+      <div class="label">Delaware</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">DE</div>
+    </div>
+    <div class="kpi accent-green" id="kpi-nj">
+      <div class="label">New Jersey</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">NJ</div>
+    </div>
+    <div class="kpi accent-amber" id="kpi-nv">
+      <div class="label">Nevada</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">NV</div>
+    </div>
+    <div class="kpi accent-stale" id="kpi-over21" title="Click to filter to orders open 21+ days">
+      <div class="label">Open 21+ Days</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">All statuses · red Days Old</div>
+    </div>
+    <div class="kpi accent-danger" id="kpi-attention" title="Click to filter to stale orders">
+      <div class="label">⚠ Needs Attention</div>
+      <div class="value"><span class="spinner"></span></div>
+      <div class="sub">20+ days, Newly Reported / Examined</div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="card">
+    <div class="card-head">
+      <h3>Open Repair Orders</h3>
+      <div class="meta" id="table-meta">Loading…</div>
+    </div>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Search by ID, make, model, barcode, description…">
+      <label>Site:</label>
+      <div class="chip-group" id="site-filter">
+        <button class="chip active" data-val="all">All</button>
+        <button class="chip" data-val="DE">DE</button>
+        <button class="chip" data-val="NJ">NJ</button>
+        <button class="chip" data-val="NV">NV</button>
+      </div>
+      <label>Status:</label>
+      <select id="status-filter"><option value="">All statuses</option></select>
+      <label>Category:</label>
+      <button type="button" class="cat-btn" id="cat-btn" aria-haspopup="dialog" title="Filter by rental item category"><span id="cat-btn-label">All</span> <span class="arr">▾</span></button>
+      <span id="filter-badge" style="display:none"></span>
+    </div>
+
+    <div class="table-wrap">
+      <div id="table-loading" class="loading"><span class="spinner"></span>Loading repair orders…</div>
+      <div id="table-error" class="error" style="display:none"></div>
+      <div id="table-empty" class="empty" style="display:none">No repair orders match the current filters.</div>
+      <table id="main-table" style="display:none">
+        <thead>
+          <tr>
+            <th class="sticky-col" data-col="repair_id">Repair ID <span class="caret"></span></th>
+            <th data-col="date_received">Date Received <span class="caret"></span></th>
+            <th data-col="days_old">Days Old <span class="caret"></span></th>
+            <th data-col="last_modified">Last Modified <span class="caret"></span></th>
+            <th data-col="status_description">Status <span class="caret"></span></th>
+            <th data-col="site_title">Site <span class="caret"></span></th>
+            <th data-col="make">Make <span class="caret"></span></th>
+            <th data-col="model">Model <span class="caret"></span></th>
+            <th data-col="barcode_id">Barcode <span class="caret"></span></th>
+            <th data-col="problem_description">Problem Description <span class="caret"></span></th>
+            <th data-col="creator_full_name">Created By <span class="caret"></span></th>
+            <th data-col="modifier_full_name">Last Modified By <span class="caret"></span></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="legend-toggle" id="legend-toggle">
+      <span class="arr">▶</span> Legend
+    </div>
+    <div class="legend-body" id="legend-body">
+      <div class="legend-item">
+        <div class="legend-swatch ls-pink">Last Modified</div>
+        <div class="legend-desc">Last Modified highlighted <strong>pink</strong> — repair order has not been updated in more than 30 days. Review and follow up.</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch"><span class="ls-days">99</span></div>
+        <div class="legend-desc">Days Old in <strong style="color:#C11B1B;font-style:italic">red bold italic</strong> — repair order has been open more than 20 days.</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch"><span class="ls-status">Newly Reported</span></div>
+        <div class="legend-desc">Status in <strong style="color:#C11B1B;font-style:italic">red bold italic</strong> — 20+ days old and still Newly Reported or Examined. Past acceptable timeframe.</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch ls-orange">Parts Received</div>
+        <div class="legend-desc">Status highlighted <strong>orange</strong> — parts have been received, repair order is ready to be worked on.</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch"><span class="ls-link">123456</span></div>
+        <div class="legend-desc">Repair ID is a clickable hyperlink — opens that repair order directly in the Rental Advantage portal.</div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch"><span class="ls-link">10585389</span></div>
+        <div class="legend-desc">Barcode is a clickable hyperlink — opens that barcode's page (history, status, location) in the Rental Advantage portal.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  Excludes Completed, Uneconomical to Repair, No Problem Found, and Prep for Sale. TN (former Nashville site) excluded from counts. Category filter lists active rental item categories only (Sales-department categories, Retired, Parts, Lamps, Gel Sheets, Gobos, Skids and Sub Rental Items are left out).
+  <br>Export ▾ → Full Report XLSX (multi-tab workbook) · Full Report Static HTML (interactive, data baked in) · Current View HTML (static, as filtered). Files download to your browser's Downloads folder.
+</div>
+
+<!-- Detail drawer -->
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h3 id="drawer-title">Repair Order</h3>
+    <button class="drawer-close" id="drawer-close">✕</button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</div>
+
+<!-- Category filter pop-up (v2.3.0) -->
+<div class="cat-overlay" id="cat-overlay">
+  <div class="cat-modal" role="dialog" aria-modal="true" aria-labelledby="cat-title">
+    <div class="cat-head">
+      <h3 id="cat-title">Rental Item Category</h3>
+      <button type="button" class="cat-close" id="cat-close" aria-label="Close">✕</button>
+    </div>
+    <div class="cat-list" id="cat-list"></div>
+    <div class="cat-foot">
+      <span class="sel" id="cat-sel">—</span>
+      <button type="button" class="cat-done" id="cat-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<script id="app-js">
+'use strict';
+
+const RO_BASE = 'https://portal.mainlight.com/advantage/repairs/view/id:';
+const BC_BASE = 'https://portal.mainlight.com/advantage/barcodes/view/';   // v2.2.0 — barcode → RA
+// Rental Advantage DB — shared web connector (migrated 2026-07-29); response shape {columns, rows, rowCount}
+/* v2.3.1 (2026-11-23) — Category pop-up no longer lists Retired, Parts, Lamps, Gel Sheets, Gobos,
+   Skids or Sub Rental Items (CAT_HIDDEN) — removed permanently at Dave's request.
+   v2.3.0 (2026-11-23) — Category filter: pop-up of checkboxes (All / None, then A-Z) over the active
+   rental item categories (mli_item_categories.is_active = 1, SALES department excluded). Each repair's
+   category comes from its item (repair item -> item -> category). Deselections remembered per browser.
+   v2.2.0 (2026-10-08) — Barcode links into RA (barcodes/view/<barcode>): table, drawer, XLSX, legend.
+   v2.1.0 (2026-09-16) — 'Open 21+ Days' KPI tile (days_old > 20, all statuses; clickable filter).
+   v2 PORT (2026-08-27) — claude.ai Code artifact runtime transport.
+   claude.use("mcp") -> callTool("Rental Advantage DB","mysql_query",{query},{cache:false}).
+   Connector addressed by DISPLAY NAME; fatal connector codes fail fast with a fixing hint.
+   Pattern: ARTIFACT_PORT_RUNBOOK / NAM Dashboard v2.0.1. */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const MCP_FATAL_CODES = ["needs_reauth","server_not_connected","selection_required","not_in_manifest","blocked_by_policy","approval_required","not_granted","capability_disabled","capability_removed"];
+let __mcpNs;
+async function getMcp() {
+  if (__mcpNs !== undefined) return __mcpNs;
+  try {
+    __mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null;
+  } catch (e) { __mcpNs = null; }
+  return __mcpNs;
+}
+function mcpErrorHint(code) {
+  if (code === "server_not_connected") return "Enable the Rental Advantage DB connector for your claude.ai account (Settings > Connectors), then reload.";
+  if (code === "needs_reauth") return "Re-authenticate the Rental Advantage DB connector in claude.ai Settings > Connectors, then reload.";
+  if (code === "not_granted" || code === "approval_required") return "Reload the page and approve the Rental Advantage DB connector prompt.";
+  if (code === "not_in_manifest") return "This page's connector manifest does not cover the call - the artifact needs a republish.";
+  if (code === "blocked_by_policy") return "Connector calls are blocked by organization policy for this artifact.";
+  return "";
+}
+function isFatalMcp(e) { return !!(e && (e.fatal || (e.code && MCP_FATAL_CODES.indexOf(String(e.code)) >= 0))); }
+function fatalMcpError(e) {
+  if (e && e.fatal) return e;
+  const hint = mcpErrorHint(String(e.code));
+  const err = new Error("Connector error (" + e.code + ")" + (hint ? " - " + hint : ""));
+  err.code = e.code; err.fatal = true;
+  return err;
+}
+async function callDb(q) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const err = new Error("This page is not running inside the claude.ai artifact viewer (or the mcp capability is unavailable) - live data cannot load.");
+    err.fatal = true;
+    throw err;
+  }
+  return mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, { cache: false });
+}
+/* v2 PORT — saving goes through the runtime downloads capability (viewer confirms
+   each save); the direct browser path stays as fallback for copies opened outside
+   the viewer (exported snapshots). */
+let __dlNs;
+async function getDownloads() {
+  if (__dlNs !== undefined) return __dlNs;
+  try { __dlNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { __dlNs = null; }
+  return __dlNs;
+}
+async function saveViaCapability(data, filename) {
+  const dl = await getDownloads();
+  if (!dl) return false;
+  try { await dl.save({ filename: filename, data: data }); return true; }
+  catch (e) {
+    const code = e && e.code ? String(e.code) : "";
+    if (code === "declined") return true;
+    if (code === "rate_limited") { alert("A save prompt is already open - answer it first, then try again."); return true; }
+    if (code === "extension_not_enabled" || code === "rejected_extension") { alert("This file type (" + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet."); return true; }
+    return false;
+  }
+}
+const DB_CALL_TIMEOUT_MS = 30000;
+const DB_MAX_ATTEMPTS = 3;
+const KNOWN_SITES = ['DE', 'NJ', 'NV'];
+const STALE_STATUSES = new Set(['newly reported', 'examined']);
+// Static-snapshot export mode: data baked in by the Full Report HTML export
+const IS_EXPORT = Array.isArray(window.__EMBEDDED_DATA__);
+/* v2 PORT export de-contamination (NAM v2.0.1 pattern): capture our own CSS text
+   synchronously at boot, before the artifact shell's theme machinery can rewrite it. */
+const MLL_OWN_IDS = { "mll-app-css": 1, "app-js": 1 };
+const STYLE_PRISTINE = (function () {
+  try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : null; }
+  catch (e) { return null; }
+})();
+const SNAPSHOT_TS = window.__SNAPSHOT_TS__ || null;
+
+let allRows = [];
+let sortCol = 'days_old';
+let sortDir = -1;
+let filterSite = 'all';
+let filterStatus = '';
+let filterAttention = false;
+let filterOver21 = false;   // v2.1.0 — Open 21+ Days tile (days_old > 20, all statuses)
+let filterSearch = '';
+let refreshTimer = null;
+/* v2.3.0 — category filter. allCats = [{code, name}] active non-sales categories, A-Z by name.
+   catOff holds the category codes the user has UNticked (so a newly added category defaults to on). */
+let allCats = [];
+let catOff = new Set();
+const CAT_HIDDEN = new Set(['RETIRED', 'PART', 'LAMPS', 'GEL', 'GOBO', 'SKIDS', 'SUBRENT']);   // v2.3.1 — never listed
+const CAT_STORE_KEY = 'mll-repair-cat-off-v1';
+try { const sv = JSON.parse(localStorage.getItem(CAT_STORE_KEY) || '[]'); if (Array.isArray(sv)) catOff = new Set(sv.map(String)); } catch (e) {}
+function saveCatOff() { try { localStorage.setItem(CAT_STORE_KEY, JSON.stringify([...catOff])); } catch (e) {} }
+function catFilterActive() { return allCats.some(c => catOff.has(c.code)); }
+function catSelectedCount() { return allCats.filter(c => !catOff.has(c.code)).length; }
+
+// ── Theme toggle ───────────────────────────────────────────────────────────
+
+function applyTheme(isDark) {
+  document.body.classList.toggle('dark', isDark);
+  const icon  = document.getElementById('theme-icon');
+  const label = document.getElementById('theme-label');
+  if (icon)  icon.textContent  = isDark ? '☾' : '☀';
+  if (label) label.textContent = isDark ? 'Dark' : 'Light';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EXPORTS — Export menu (ROR-report style): Full XLSX / Full static HTML /
+// Current View HTML. All client-side; no scheduled tasks, no CDN.
+// ═══════════════════════════════════════════════════════════════════════════
+
+function fileStamp() {
+  const d = new Date();
+  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + d.getFullYear();
+}
+
+function wireExportMenu() {
+  const btn  = document.getElementById('btn-export');
+  const menu = document.getElementById('export-menu');
+  if (!btn || !menu) return;
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('open'); });
+  document.addEventListener('click', e => { if (!e.target.closest('.export-menu')) menu.classList.remove('open'); });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button[data-export]');
+    if (!b) return;
+    menu.classList.remove('open');
+    if (!allRows.length) { alert('Data has not finished loading yet — try again in a moment.'); return; }
+    try {
+      if      (b.dataset.export === 'xlsx')      exportFullXlsx();
+      else if (b.dataset.export === 'html-full') exportFullHtml();
+      else if (b.dataset.export === 'html-view') exportCurrentViewHtml();
+    } catch(err) {
+      console.error('Export failed:', err);
+      alert('Export failed: ' + err.message);
+    }
+  });
+}
+
+/* ───────────────── Styled OOXML XLSX writer (STORE-method ZIP) ───────────────── */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {};
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({});
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) {
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+
+function sheetXml(sh) {
+  const links = [];
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) links.push({ ref, target: cell.link });
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => { rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`; });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+
+async function downloadBlob(data, filename, mime) {
+  if (await saveViaCapability(data, filename)) return;
+  const blob = new Blob([data], { type: mime || "application/octet-stream" });
+  const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ───────────────── Full Report XLSX ───────────────── */
+function exportFullXlsx() {
+  const rows = [...allRows].sort((a, b) => b.days_old - a.days_old);
+  const reg = StyleReg();
+  const stTitle   = reg.xf({ b: true, color: "FF1F4E79", sz: 15, h: "left", v: "center" });
+  const stSub     = reg.xf({ i: true, color: "FF666666", sz: 10, h: "left" });
+  const stHeader  = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+  const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+  const stSection = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "E30613", h: "left", v: "center", indent: 1, border: true });
+  const stKvLbl   = reg.xf({ b: true, color: "FF333333", sz: 11, fill: "D6E4F0", h: "left", v: "center", indent: 1, border: true });
+  const stKvVal   = reg.xf({ b: true, color: "FF1F4E79", sz: 11, h: "center", v: "center", border: true, fmt: "#,##0" });
+
+  function cellXf(o) { return reg.xf(Object.assign({ sz: 10, border: true, v: "top" }, o)); }
+  const styleCache = {};
+  function dXf(alt, opts) {
+    const key = JSON.stringify([alt, opts || null]);
+    if (styleCache[key] != null) return styleCache[key];
+    const spec = Object.assign({ color: "FF333333", fill: alt ? "F2F2F2" : null, h: "left" }, opts || {});
+    return (styleCache[key] = cellXf(spec));
+  }
+
+  const COLS = [
+    { label: "Repair ID",        w: 11, get: r => r.repair_id, link: r => RO_BASE + r.repair_id },
+    { label: "Date Received",    w: 13, get: r => r.date_received },
+    { label: "Days Old",         w: 9,  get: r => r.days_old, num: true },
+    { label: "Last Modified",    w: 13, get: r => r.last_modified },
+    { label: "Status",           w: 19, get: r => r.status_description },
+    { label: "Site",             w: 6,  get: r => r.site_title },
+    { label: "Make",             w: 15, get: r => r.make },
+    { label: "Model",            w: 24, get: r => r.model },
+    { label: "Barcode",          w: 11, get: r => r.barcode_id, link: r => r.barcode_id ? BC_BASE + encodeURIComponent(r.barcode_id) : null },
+    { label: "Category",         w: 22, get: r => r.category_name },
+    { label: "Problem Description", w: 48, get: r => r.problem_description, wrap: true },
+    { label: "Action Taken",     w: 38, get: r => r.action_taken_to_repair, wrap: true },
+    { label: "Comments",         w: 28, get: r => r.comments, wrap: true },
+    { label: "Rental Repair",    w: 11, get: r => r.rental_repair },
+    { label: "Contract #",       w: 11, get: r => r.rental_contract_number },
+    { label: "Created By",       w: 15, get: r => r.creator_full_name },
+    { label: "Last Modified By", w: 15, get: r => r.modifier_full_name },
+  ];
+
+  function dataSheet(name, tabColor, subset) {
+    const sh = Sheet(name, tabColor);
+    const nC = COLS.length;
+    sh.set(1, 1, `Main Light — Open Repair Orders — ${name}`, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 24);
+    sh.set(2, 1, `Generated ${new Date().toLocaleString()}  ·  ${subset.length} open repair order${subset.length !== 1 ? "s" : ""}  ·  Excludes Completed / Uneconomical / No Problem Found / Prep for Sale`, stSub); sh.merge(2, 1, 2, nC);
+    const hr = 4;
+    COLS.forEach((col, i) => sh.set(hr, i + 1, col.label, col.wrap || i >= 10 ? stHeaderL : stHeader));
+    sh.rowH(hr, 30);
+    COLS.forEach((col, i) => sh.setCol(i + 1, col.w));
+    let r = hr + 1;
+    subset.forEach((row, ri) => {
+      const alt = ri % 2 === 1;
+      const statusLow = (row.status_description || "").toLowerCase();
+      const isStale = row.days_old > 20 && STALE_STATUSES.has(statusLow);
+      const isParts = statusLow === "parts received";
+      const lmStale = dateDaysAgo(row.last_modified) > 30;
+      COLS.forEach((col, i) => {
+        const v = col.get(row);
+        let xf;
+        if (col.link && col.link(row)) xf = dXf(alt, { b: true, u: true, color: "FF0563C1" });
+        else if (col.label === "Days Old" && row.days_old > 20) xf = dXf(alt, { b: true, i: true, color: "FFC11B1B", h: "center" });
+        else if (col.label === "Days Old") xf = dXf(alt, { h: "center" });
+        else if (col.label === "Last Modified" && lmStale) xf = dXf(alt, { fill: "FFD7D7" });
+        else if (col.label === "Status" && isParts) xf = dXf(alt, { fill: "FFE0B2" });
+        else if (col.label === "Status" && isStale) xf = dXf(alt, { b: true, i: true, color: "FFC11B1B" });
+        else if (col.wrap) xf = dXf(alt, { wrap: true });
+        else xf = dXf(alt);
+        sh.set(r, i + 1, col.num ? Number(v) || 0 : (v || ""), xf, col.link ? col.link(row) : null);
+      });
+      r++;
+    });
+    sh.setFreeze(hr, 1);
+    sh.setFilter(hr, 1, Math.max(hr, r - 1), nC);
+    return sh;
+  }
+
+  // Summary sheet
+  const sum = Sheet("Summary", "1F4E79");
+  sum.set(1, 1, "Main Light — Open Repair Orders Report", stTitle); sum.merge(1, 1, 1, 4); sum.rowH(1, 26);
+  sum.set(2, 1, `Generated ${new Date().toLocaleString()}${IS_EXPORT && SNAPSHOT_TS ? "  ·  Data snapshot " + new Date(SNAPSHOT_TS).toLocaleString() : ""}`, stSub); sum.merge(2, 1, 2, 4);
+  let r = 4;
+  const attn = rows.filter(x => x.days_old > 20 && STALE_STATUSES.has((x.status_description || "").toLowerCase())).length;
+  sum.set(r, 1, "KEY METRICS", stSection); sum.merge(r, 1, r, 4); sum.rowH(r, 20); r++;
+  const kv = [
+    ["Total Open Repair Orders", rows.length],
+    ["Delaware (DE)", rows.filter(x => x.site_title === "DE").length],
+    ["New Jersey (NJ)", rows.filter(x => x.site_title === "NJ").length],
+    ["Nevada (NV)", rows.filter(x => x.site_title === "NV").length],
+    ["Needs Attention (20+ days, Newly Reported / Examined)", attn],
+    ["Open 20+ Days (all statuses)", rows.filter(x => x.days_old > 20).length],
+    ["Not Modified in 30+ Days", rows.filter(x => dateDaysAgo(x.last_modified) > 30).length],
+  ];
+  kv.forEach(([k, v]) => { sum.set(r, 1, k, stKvLbl); sum.merge(r, 1, r, 3); sum.set(r, 4, v, stKvVal); r++; });
+  r++;
+  sum.set(r, 1, "BY STATUS", stSection); sum.merge(r, 1, r, 4); sum.rowH(r, 20); r++;
+  sum.set(r, 1, "Status", stHeaderL); sum.merge(r, 1, r, 2); sum.set(r, 3, "Count", stHeader); sum.set(r, 4, "Avg Days Old", stHeader); r++;
+  const byStatus = {};
+  rows.forEach(x => { const k = x.status_description || "—"; (byStatus[k] = byStatus[k] || []).push(x); });
+  Object.keys(byStatus).sort((a, b) => byStatus[b].length - byStatus[a].length).forEach((k, i) => {
+    const alt = i % 2 === 1;
+    sum.set(r, 1, k, dXf(alt)); sum.merge(r, 1, r, 2);
+    sum.set(r, 3, byStatus[k].length, dXf(alt, { h: "center" }));
+    sum.set(r, 4, Math.round(byStatus[k].reduce((s, x) => s + x.days_old, 0) / byStatus[k].length), dXf(alt, { h: "center" }));
+    r++;
+  });
+  sum.setCol(1, 34); sum.setCol(2, 18); sum.setCol(3, 14); sum.setCol(4, 16);
+
+  const sheets = [
+    sum,
+    dataSheet("All Open ROs", "E30613", rows),
+    dataSheet("DE", "4B80B5", rows.filter(x => x.site_title === "DE")),
+    dataSheet("NJ", "1B7A2B", rows.filter(x => x.site_title === "NJ")),
+    dataSheet("NV", "D98F00", rows.filter(x => x.site_title === "NV")),
+  ];
+  const bytes = buildWorkbook(sheets, reg.xml());
+  downloadBlob(bytes, `Open Repair Orders ${fileStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
+/* ───────────────── Full Report — static encapsulated HTML ───────────────── */
+function exportFullHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  /* strip everything the artifact shell may have injected/mutated (v2 PORT) */
+  clone.removeAttribute("data-theme"); clone.removeAttribute("style"); clone.removeAttribute("class");
+  clone.querySelectorAll("style, link, base, script").forEach(n => { if (!MLL_OWN_IDS[n.id]) n.remove(); });
+  const cbody = clone.querySelector("body");
+  if (cbody) {
+    cbody.removeAttribute("style");
+    Array.from(cbody.attributes).forEach(at => { if (at.name.indexOf("data-") === 0) cbody.removeAttribute(at.name); });
+  }
+  clone.querySelectorAll("[data-id]").forEach(n => n.removeAttribute("data-id"));
+  if (STYLE_PRISTINE != null) { const ce = clone.querySelector("#mll-app-css"); if (ce) ce.textContent = STYLE_PRISTINE; }
+  const dr = clone.querySelector('#drawer'); if (dr) dr.classList.remove('open');
+  const ov = clone.querySelector('#drawer-overlay'); if (ov) ov.classList.remove('open');
+  const co = clone.querySelector('#cat-overlay'); if (co) co.classList.remove('open');
+  const dataJson = JSON.stringify(allRows).replace(/<\//g, '<\\/');
+  const ts = IS_EXPORT && SNAPSHOT_TS ? SNAPSHOT_TS : new Date().toISOString();
+  const inject = '<script id="embedded-data">window.__EMBEDDED_DATA__=' + dataJson + ';window.__SNAPSHOT_TS__=' + JSON.stringify(ts) + ';window.__EMBEDDED_CATS__=' + JSON.stringify(allCats).replace(/</g, '\\u003c') + ';<' + '/script>';
+  let html = '<!DOCTYPE html>\n' + clone.outerHTML;
+  html = html.replace('<script id="app-js">', inject + '\n<script id="app-js">');
+  downloadBlob(strBytes(html), `Open Repair Orders ${fileStamp()} (Full Snapshot).html`, 'text/html');
+}
+
+/* ───────────────── Current View — static HTML ───────────────── */
+function exportCurrentViewHtml() {
+  const now = new Date();
+  const styles = STYLE_PRISTINE != null ? STYLE_PRISTINE : (document.getElementById('mll-app-css') || document.querySelector('style')).textContent;
+  const isDark = document.body.classList.contains('dark');
+  const kpi = document.querySelector('.kpi-grid').cloneNode(true);
+  const attnEl = kpi.querySelector('#kpi-attention'); if (attnEl) { attnEl.removeAttribute('title'); attnEl.style.cursor = 'default'; }
+  const o21El = kpi.querySelector('#kpi-over21'); if (o21El) { o21El.removeAttribute('title'); o21El.style.cursor = 'default'; }
+  const table = document.getElementById('main-table').cloneNode(true);
+  table.style.display = '';
+  const legend = document.getElementById('legend-body').cloneNode(true);
+  legend.classList.add('open');
+  const filters = [];
+  if (filterSite !== 'all') filters.push('Site: ' + filterSite);
+  if (filterStatus) filters.push('Status: ' + filterStatus);
+  if (catFilterActive()) filters.push('Category: ' + (allCats.filter(c => !catOff.has(c.code)).map(c => escHtml(c.name)).join(', ') || 'none selected'));
+  if (filterAttention) filters.push('⚠ Needs Attention only');
+  if (filterOver21) filters.push('Open 21+ Days only');
+  if (filterSearch) filters.push('Search: “' + escHtml(filterSearch) + '”');
+  const count = applyFilters(allRows).length;
+  const meta = count + ' record' + (count !== 1 ? 's' : '') + (filters.length ? '  ·  Filters — ' + filters.join(' · ') : '  ·  No filters applied');
+  const html = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><title>Open Repair Orders — Current View ' + fileStamp() + '</title><style>' + styles + '\nbody{padding-bottom:24px;} tbody tr{cursor:default;} thead th{cursor:default;}</style></head>'
+    + '<body class="' + (isDark ? 'dark' : '') + '">'
+    + '<div class="ml-topbar"><div class="ml-brand"><span class="logo">M</span><span class="wordmark">Main Light</span><span class="subtitle">Repairs</span></div>'
+    + '<div class="ml-status"><div class="asof">Snapshot <b>' + now.toLocaleString() + '</b></div></div></div>'
+    + '<div class="module-header"><h2>Operations &nbsp;·&nbsp; Repair Tracking</h2><h1>Open Repair Orders — Current View</h1></div>'
+    + '<div class="section">' + kpi.outerHTML + '</div>'
+    + '<div class="section"><div class="card">'
+    + '<div class="card-head"><h3>Open Repair Orders</h3><div class="meta">' + meta + '</div></div>'
+    + '<div class="table-wrap">' + table.outerHTML + '</div>'
+    + '<div class="legend-toggle open" style="cursor:default"><span class="arr">▼</span> Legend</div>' + legend.outerHTML
+    + '</div></div>'
+    + '<div class="footer-note">Static snapshot of the Open Repair Orders artifact — table shown exactly as filtered and sorted at export time. Repair IDs link to the RA portal.</div>'
+    + '</body></html>';
+  downloadBlob(strBytes(html), `Open Repair Orders ${fileStamp()} (Current View).html`, 'text/html');
+}
+
+function escHtml(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+// ── Data fetching ──────────────────────────────────────────────────────────
+
+function extractRows(result) {
+  let rows = [];
+  let payload = null;
+  if (Array.isArray(result)) payload = result;
+  else if (result && result.payload !== undefined && result.payload !== null) payload = result.payload;
+  else if (result && result.structuredContent) payload = result.structuredContent;
+  else if (result && Array.isArray(result.content)) {
+    for (const c of result.content) {
+      if (c.type === 'text') { try { payload = JSON.parse(c.text); break; } catch(e) {} }
+    }
+  } else if (typeof result === 'string') {
+    try { payload = JSON.parse(result); } catch(e) {}
+  }
+  if (Array.isArray(payload)) rows = payload;
+  else if (payload && Array.isArray(payload.rows)) rows = payload.rows;
+  else if (payload && Array.isArray(payload.result)) rows = payload.result;
+  return rows;
+}
+
+function parseRawResult(result) {
+  return extractRows(result)
+    .filter(r => KNOWN_SITES.includes(r.site_title))
+    .map(r => ({
+      ...r,
+      repair_id:    String(r.repair_id || ''),
+      days_old:     Number(r.days_old || 0),
+      date_received: fmtDate(r.date_received),
+      last_modified: fmtDate(r.last_modified),
+      ra_ship_date:  fmtDate(r.ra_ship_date),
+      rental_repair: r.rental_repair ? 'Yes' : 'No',
+      problem_description:    r.problem_description || '',
+      action_taken_to_repair: r.action_taken_to_repair || '',
+      comments:               r.comments || '',
+      category_code:          r.category_code == null ? '' : String(r.category_code),
+      category_name:          r.category_name || r.category_code || '',
+    }));
+}
+
+async function fetchData() {
+  if (IS_EXPORT) return window.__EMBEDDED_DATA__.slice();
+  const sql = `
+    SELECT
+      r.id AS repair_id,
+      r.date_received,
+      DATEDIFF(NOW(), r.date_received) AS days_old,
+      rs.description AS status_description,
+      s.title AS site_title,
+      ri.make,
+      ri.model,
+      ri.barcode_id,
+      ic.title AS category_code,
+      ic.description AS category_name,
+      r.problem_description,
+      r.action_taken_to_repair,
+      r.comments,
+      r.rental_repair,
+      r.rental_contract_number,
+      r.ra_number,
+      r.ra_po_number,
+      r.ra_ship_date,
+      u.full_name AS creator_full_name,
+      r.modified AS last_modified,
+      mu.full_name AS modifier_full_name
+    FROM mli_repairs r
+    JOIN mli_repair_statuses rs ON r.repair_status_id = rs.id
+    LEFT JOIN mli_sites s ON r.site_id = s.id
+    LEFT JOIN mli_repair_items ri ON ri.repair_id = r.id
+    LEFT JOIN mli_barcodes bc ON bc.id = ri.barcode_id
+    LEFT JOIN mli_items it ON it.id = COALESCE(ri.item_id, bc.item_id)
+    LEFT JOIN mli_item_categories ic ON ic.id = it.item_category_id
+    LEFT JOIN mli_users u ON r.creator_id = u.id
+    LEFT JOIN mli_users mu ON r.modifier_id = mu.id
+    WHERE rs.title NOT IN ('COMPLETE', 'UNECONOMICAL', 'NOPROBLEM', 'PREP')
+      AND r.repair_completed = 0
+    ORDER BY DATEDIFF(NOW(), r.date_received) DESC
+  `;
+  return parseRawResult(await runQuery(sql));
+}
+
+/* v2.3.0 — the category list for the filter pop-up: active categories, SALES department excluded.
+   A failure here never blocks the page: the pop-up falls back to the categories on the loaded rows. */
+async function fetchCategories() {
+  if (IS_EXPORT) return Array.isArray(window.__EMBEDDED_CATS__) ? window.__EMBEDDED_CATS__.slice() : null;
+  const sql = `
+    SELECT ic.title AS category_code, ic.description AS category_name
+    FROM mli_item_categories ic
+    LEFT JOIN mli_departments d ON d.id = ic.department_id
+    WHERE ic.is_active = 1
+      AND (d.title IS NULL OR d.title <> 'SALES')
+    ORDER BY ic.description
+  `;
+  return extractRows(await runQuery(sql))
+    .filter(r => r.category_code != null && r.category_code !== '')
+    .map(r => ({ code: String(r.category_code), name: String(r.category_name || r.category_code).trim() }));
+}
+
+async function runQuery(sql) {
+  // Bridge-retry standard: 30s client-side timeout + up to 3 attempts with backoff.
+  // Retries append a SQL-comment nonce so the bridge payload-cache cannot replay a poisoned response.
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('DB call timed out after ' + ms + 'ms')), ms))]);
+  let lastError;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    try {
+      const q = attempt === 1 ? sql : sql + '\n-- retry:' + Date.now();
+      const result = await withTimeout(callDb(q), DB_CALL_TIMEOUT_MS);
+      if (result && result.isError) {
+        const errText = Array.isArray(result.content) ? (result.content[0] && result.content[0].text || 'DB error') : String(result);
+        throw new Error(errText);
+      }
+      return result;
+    } catch(e) {
+      lastError = e;
+      if (isFatalMcp(e)) throw fatalMcpError(e);
+      if (attempt < DB_MAX_ATTEMPTS) await new Promise(r => setTimeout(r, 500 * attempt));
+    }
+  }
+  throw lastError;
+}
+
+function fmtDate(val) {
+  if (!val) return '';
+  try { const d = new Date(val); if (isNaN(d)) return val; return d.toISOString().slice(0,10); }
+  catch(e) { return String(val); }
+}
+
+function dateDaysAgo(dateStr) {
+  if (!dateStr) return 9999;
+  try { return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000); }
+  catch(e) { return 9999; }
+}
+
+// ── KPI rendering ──────────────────────────────────────────────────────────
+
+function renderKPIs(rows) {
+  const total = rows.length;
+  const de   = rows.filter(r => r.site_title === 'DE').length;
+  const nj   = rows.filter(r => r.site_title === 'NJ').length;
+  const nv   = rows.filter(r => r.site_title === 'NV').length;
+  const attn = rows.filter(r => r.days_old > 20 && STALE_STATUSES.has((r.status_description||'').toLowerCase())).length;
+  const over21 = rows.filter(r => r.days_old > 20).length;
+  setKPI('kpi-total',     total, 'All sites');
+  setKPI('kpi-de',        de,    'Delaware');
+  setKPI('kpi-nj',        nj,    'New Jersey');
+  setKPI('kpi-nv',        nv,    'Nevada');
+  setKPI('kpi-over21',    over21, 'All statuses · red Days Old');
+  setKPI('kpi-attention', attn,  '20+ days, Newly Reported / Examined');
+}
+
+function setKPI(id, val, sub) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.querySelector('.value').textContent = val;
+  el.querySelector('.sub').textContent = sub;
+}
+
+function populateStatusFilter(rows) {
+  const statuses = [...new Set(rows.map(r => r.status_description).filter(Boolean))].sort();
+  const sel = document.getElementById('status-filter');
+  while (sel.options.length > 1) sel.remove(1);
+  for (const s of statuses) { const o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o); }
+}
+
+// ── Category filter pop-up (v2.3.0) ──────────────────────────────────────
+
+function setCategories(list) {
+  let cats = Array.isArray(list) && list.length ? list : null;
+  if (!cats) {   // fallback: whatever categories the loaded rows carry
+    const seen = {};
+    allRows.forEach(r => { if (r.category_code && !seen[r.category_code]) seen[r.category_code] = { code: r.category_code, name: r.category_name || r.category_code }; });
+    cats = Object.keys(seen).map(k => seen[k]);
+  }
+  allCats = cats.filter(c => !CAT_HIDDEN.has(String(c.code).toUpperCase())).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+function updateCatButton() {
+  const btn = document.getElementById('cat-btn'), lbl = document.getElementById('cat-btn-label');
+  if (!btn || !lbl) return;
+  const n = catSelectedCount(), total = allCats.length, active = catFilterActive();
+  lbl.textContent = !active ? 'All' : n === 0 ? 'None' : n === 1 ? allCats.find(c => !catOff.has(c.code)).name : n + ' of ' + total;
+  btn.classList.toggle('filtered', active);
+}
+
+function renderCatList() {
+  const host = document.getElementById('cat-list'); if (!host) return;
+  const keepScroll = host.scrollTop;
+  host.textContent = '';
+  const counts = {};
+  allRows.forEach(r => { counts[r.category_code] = (counts[r.category_code] || 0) + 1; });
+  const n = catSelectedCount(), total = allCats.length;
+  const mkRow = (id, label, checked, count, cls, onChange) => {
+    const row = document.createElement('label'); row.className = 'cat-row' + (cls ? ' ' + cls : '');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = checked;
+    cb.addEventListener('change', () => onChange(cb.checked));
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = label;
+    row.appendChild(cb); row.appendChild(nm);
+    if (count != null) { const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = count; row.appendChild(ct); }
+    host.appendChild(row);
+  };
+  const changed = () => { saveCatOff(); renderCatList(); renderTable(); };
+  mkRow('cat-all',  'All',  total > 0 && n === total, null, 'bulk', () => { catOff.clear(); changed(); });
+  mkRow('cat-none', 'None', n === 0,                  null, 'bulk', () => { allCats.forEach(c => catOff.add(c.code)); changed(); });
+  const sep = document.createElement('div'); sep.className = 'cat-sep'; host.appendChild(sep);
+  allCats.forEach((c, i) => {
+    const ct = counts[c.code] || 0;
+    mkRow('cat-opt-' + i, c.name, !catOff.has(c.code), ct, ct ? '' : 'zero', on => { if (on) catOff.delete(c.code); else catOff.add(c.code); changed(); });
+  });
+  if (!total) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Categories have not loaded yet.'; host.appendChild(e); }
+  host.scrollTop = keepScroll;
+  const sel = document.getElementById('cat-sel');
+  if (sel) sel.textContent = n + ' of ' + total + ' selected';
+}
+
+function openCatModal() { renderCatList(); document.getElementById('cat-overlay').classList.add('open'); const d = document.getElementById('cat-done'); if (d) d.focus(); }
+function closeCatModal() { const o = document.getElementById('cat-overlay'); if (!o.classList.contains('open')) return; o.classList.remove('open'); const b = document.getElementById('cat-btn'); if (b) b.focus(); }
+
+// ── Filtering + sorting ────────────────────────────────────────────────────
+
+function applyFilters(rows) {
+  let r = rows;
+  if (filterSite !== 'all') r = r.filter(x => x.site_title === filterSite);
+  if (filterStatus)         r = r.filter(x => x.status_description === filterStatus);
+  if (catFilterActive()) {
+    const on = new Set(allCats.filter(c => !catOff.has(c.code)).map(c => c.code));
+    r = r.filter(x => on.has(x.category_code));
+  }
+  if (filterAttention)      r = r.filter(x => x.days_old > 20 && STALE_STATUSES.has((x.status_description||'').toLowerCase()));
+  if (filterOver21)         r = r.filter(x => x.days_old > 20);
+  if (filterSearch) {
+    const q = filterSearch.toLowerCase();
+    r = r.filter(x => (x.repair_id||'').toLowerCase().includes(q) || (x.make||'').toLowerCase().includes(q) ||
+      (x.model||'').toLowerCase().includes(q) || (x.barcode_id||'').toLowerCase().includes(q) ||
+      (x.problem_description||'').toLowerCase().includes(q) || (x.status_description||'').toLowerCase().includes(q));
+  }
+  return r;
+}
+
+function sortRows(rows) {
+  return [...rows].sort((a, b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (sortCol === 'days_old') { av = Number(av)||0; bv = Number(bv)||0; }
+    if (av == null) av = ''; if (bv == null) bv = '';
+    return av < bv ? -1 * sortDir : av > bv ? 1 * sortDir : 0;
+  });
+}
+
+// ── Table rendering ────────────────────────────────────────────────────────
+
+function renderTable() {
+  const filtered = applyFilters(allRows);
+  const sorted   = sortRows(filtered);
+  const loading  = document.getElementById('table-loading');
+  const errEl    = document.getElementById('table-error');
+  const emptyEl  = document.getElementById('table-empty');
+  const table    = document.getElementById('main-table');
+  const tbody    = document.getElementById('table-body');
+  const meta     = document.getElementById('table-meta');
+
+  loading.style.display = 'none'; errEl.style.display = 'none';
+  updateCatButton();
+
+  if (sorted.length === 0) {
+    table.style.display = 'none'; emptyEl.style.display = 'block'; meta.textContent = '0 records'; return;
+  }
+  emptyEl.style.display = 'none'; table.style.display = '';
+  meta.textContent = `${sorted.length} record${sorted.length !== 1 ? 's' : ''}`;
+
+  document.querySelectorAll('thead th[data-col]').forEach(th => {
+    const caret = th.querySelector('.caret');
+    if (caret) caret.textContent = th.dataset.col === sortCol ? (sortDir === 1 ? '▲' : '▼') : '';
+  });
+
+  tbody.innerHTML = '';
+  sorted.forEach((row, idx) => {
+    const tr = document.createElement('tr');
+    const daysOld   = row.days_old;
+    const statusLow = (row.status_description||'').toLowerCase();
+    const isStale   = daysOld > 20 && STALE_STATUSES.has(statusLow);
+    const isParts   = statusLow === 'parts received';
+    const lmStale   = dateDaysAgo(row.last_modified) > 30;
+
+    // Sticky Repair ID
+    const tdID = document.createElement('td');
+    tdID.className = 'sticky-col';
+    const link = document.createElement('a');
+    link.className = 'ro-link'; link.href = RO_BASE + row.repair_id; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = row.repair_id;
+    link.addEventListener('click', e => { e.stopPropagation(); }); // prevent row drawer from opening
+    tdID.appendChild(link); tr.appendChild(tdID);
+
+    const mkTd = (val, cls) => { const td = document.createElement('td'); td.textContent = val || ''; if (cls) td.className = cls; return td; };
+    tr.appendChild(mkTd(row.date_received));
+    const tdDays = mkTd(daysOld); if (daysOld > 20) tdDays.className = 'days-stale'; tr.appendChild(tdDays);
+    const tdLM = mkTd(row.last_modified); if (lmStale) tdLM.className = 'lm-pink'; tr.appendChild(tdLM);
+    const tdSt = mkTd(row.status_description);
+    if (isParts) tdSt.className = 'status-orange'; else if (isStale) tdSt.className = 'status-stale';
+    tr.appendChild(tdSt);
+    tr.appendChild(mkTd(row.site_title)); tr.appendChild(mkTd(row.make)); tr.appendChild(mkTd(row.model));
+    const tdBc = document.createElement('td');
+    if (row.barcode_id) {
+      const bc = document.createElement('a');
+      bc.className = 'bc-link'; bc.href = BC_BASE + encodeURIComponent(row.barcode_id); bc.target = '_blank'; bc.rel = 'noopener noreferrer';
+      bc.textContent = row.barcode_id; bc.title = 'Open barcode ' + row.barcode_id + ' in Rental Advantage';
+      bc.addEventListener('click', e => { e.stopPropagation(); }); // don't open the drawer
+      tdBc.appendChild(bc);
+    }
+    tr.appendChild(tdBc);
+    const tdProb = document.createElement('td');
+    const prob = row.problem_description || '';
+    tdProb.textContent = prob.length > 80 ? prob.slice(0,80) + '…' : prob; tdProb.title = prob; tr.appendChild(tdProb);
+    tr.appendChild(mkTd(row.creator_full_name)); tr.appendChild(mkTd(row.modifier_full_name));
+    tr.addEventListener('click', () => openDrawer(row));
+    tbody.appendChild(tr);
+  });
+  updateFilterBadge();
+}
+
+function updateFilterBadge() {
+  const badge = document.getElementById('filter-badge');
+  if (filterAttention) { badge.style.display = 'inline-flex'; badge.innerHTML = '⚠ Needs Attention &nbsp;<span class="x">✕</span>'; }
+  else if (filterOver21) { badge.style.display = 'inline-flex'; badge.innerHTML = 'Open 21+ Days &nbsp;<span class="x">✕</span>'; }
+  else badge.style.display = 'none';
+}
+
+// ── Detail drawer ──────────────────────────────────────────────────────────
+
+function openDrawer(row) {
+  const daysOld   = row.days_old;
+  const statusLow = (row.status_description||'').toLowerCase();
+  const isStale   = daysOld > 20 && STALE_STATUSES.has(statusLow);
+  const isParts   = statusLow === 'parts received';
+  const lmStale   = dateDaysAgo(row.last_modified) > 30;
+  document.getElementById('drawer-title').textContent = `Repair #${row.repair_id}`;
+  const body = document.getElementById('drawer-body'); body.innerHTML = '';
+
+  const btn = document.createElement('a'); btn.className = 'drawer-portal-btn';
+  btn.textContent = 'Open in RA Portal ↗';
+  btn.href = RO_BASE + row.repair_id; btn.target = '_blank'; btn.rel = 'noopener noreferrer';
+  body.appendChild(btn);
+
+  const sec1 = makeDrawerSection('Repair Details');
+  addDrawerRow(sec1,'Repair ID',row.repair_id); addDrawerRow(sec1,'Date Received',row.date_received);
+  addDrawerRow(sec1,'Days Old',daysOld, daysOld>20?'red':''); addDrawerRow(sec1,'Last Modified',row.last_modified, lmStale?'pink':'');
+  addDrawerRow(sec1,'Status',row.status_description, isParts?'orange':isStale?'red':'');
+  addDrawerRow(sec1,'Site',row.site_title); addDrawerRow(sec1,'Rental Repair',row.rental_repair);
+  body.appendChild(sec1);
+
+  const sec2 = makeDrawerSection('Equipment');
+  addDrawerRow(sec2,'Make',row.make); addDrawerRow(sec2,'Model',row.model); addDrawerRow(sec2,'Category',row.category_name); addDrawerLink(sec2,'Barcode ID',row.barcode_id, row.barcode_id ? BC_BASE + encodeURIComponent(row.barcode_id) : '');
+  body.appendChild(sec2);
+
+  const sec3 = makeDrawerSection('Notes');
+  addDrawerTextarea(sec3,'Problem Description',row.problem_description);
+  addDrawerTextarea(sec3,'Action Taken',row.action_taken_to_repair);
+  addDrawerTextarea(sec3,'Comments',row.comments);
+  body.appendChild(sec3);
+
+  if (row.ra_number || row.ra_po_number || row.rental_contract_number || row.ra_ship_date) {
+    const sec4 = makeDrawerSection('RA / Contract Info');
+    addDrawerRow(sec4,'Contract #',row.rental_contract_number); addDrawerRow(sec4,'RA Number',row.ra_number);
+    addDrawerRow(sec4,'RA PO Number',row.ra_po_number); addDrawerRow(sec4,'RA Ship Date',row.ra_ship_date);
+    body.appendChild(sec4);
+  }
+
+  const sec5 = makeDrawerSection('Audit');
+  addDrawerRow(sec5,'Created By',row.creator_full_name); addDrawerRow(sec5,'Last Modified By',row.modifier_full_name);
+  body.appendChild(sec5);
+
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+}
+
+function makeDrawerSection(title) {
+  const sec = document.createElement('div'); sec.className = 'drawer-section';
+  const h = document.createElement('h4'); h.textContent = title; sec.appendChild(h); return sec;
+}
+function addDrawerRow(sec, key, val, cls) {
+  if (!val && val !== 0) return;
+  const row = document.createElement('div'); row.className = 'drawer-row';
+  const dk = document.createElement('span'); dk.className = 'dk'; dk.textContent = key;
+  const dv = document.createElement('span'); dv.className = 'dv' + (cls ? ' '+cls : ''); dv.textContent = String(val);
+  row.appendChild(dk); row.appendChild(dv); sec.appendChild(row);
+}
+function addDrawerLink(sec, key, val, href) {
+  if (!val && val !== 0) return;
+  if (!href) { addDrawerRow(sec, key, val); return; }
+  const row = document.createElement('div'); row.className = 'drawer-row';
+  const dk = document.createElement('span'); dk.className = 'dk'; dk.textContent = key;
+  const dv = document.createElement('span'); dv.className = 'dv';
+  const a = document.createElement('a'); a.className = 'bc-link'; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = String(val) + ' ↗';
+  dv.appendChild(a); row.appendChild(dk); row.appendChild(dv); sec.appendChild(row);
+}
+function addDrawerTextarea(sec, key, val) {
+  if (!val) return;
+  const row = document.createElement('div'); row.className = 'drawer-row'; row.style.flexDirection = 'column';
+  const dk = document.createElement('span'); dk.className = 'dk'; dk.style.marginBottom = '4px'; dk.textContent = key;
+  const dv = document.createElement('div'); dv.className = 'drawer-textarea'; dv.textContent = val;
+  row.appendChild(dk); row.appendChild(dv); sec.appendChild(row);
+}
+function closeDrawer() {
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+}
+
+// ── Auto-refresh ───────────────────────────────────────────────────────────
+
+function scheduleRefresh(minutes) {
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  const box = document.getElementById('refresh-box');
+  if (!minutes) { box.classList.add('off'); return; }
+  box.classList.remove('off');
+  refreshTimer = setInterval(load, minutes * 60 * 1000);
+}
+
+// ── Main load ──────────────────────────────────────────────────────────────
+
+async function load() {
+  const hadData = allRows.length > 0;
+  const errEl   = document.getElementById('table-error');
+  try {
+    document.getElementById('table-loading').style.display = '';
+    errEl.style.display = 'none';
+    // Only hide the table on initial load — during refreshes keep stale data showing
+    if (!hadData) {
+      document.getElementById('main-table').style.display = 'none';
+      document.getElementById('table-empty').style.display = 'none';
+    }
+    const catsP = fetchCategories().catch(e => { console.warn('category list failed, using categories on the loaded rows:', e); return null; });
+    allRows = await fetchData();
+    setCategories(await catsP);
+    if (document.getElementById('cat-overlay').classList.contains('open')) renderCatList();
+    const now = IS_EXPORT && SNAPSHOT_TS ? new Date(SNAPSHOT_TS) : new Date();
+    document.getElementById('asof-date').textContent = now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    const stampEl = document.getElementById('refresh-stamp');
+    if (stampEl) stampEl.textContent = now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    document.getElementById('table-loading').style.display = 'none';
+    renderKPIs(allRows); populateStatusFilter(allRows); renderTable();
+  } catch(err) {
+    document.getElementById('table-loading').style.display = 'none';
+    console.error('fetchData error:', err);
+    if (hadData) {
+      // Refresh failed — keep stale data visible, show a dismissible warning banner
+      errEl.style.cssText = 'display:block;background:#FFF3CD;color:#7B5800;border:1px solid #FFD54F;padding:6px 16px;font-size:11px;font-weight:700;';
+      errEl.innerHTML = '⚠ Refresh failed (connection reset) — showing last loaded data. Will retry on next refresh interval. &nbsp;<span style="cursor:pointer;text-decoration:underline;" onclick="this.parentElement.style.display=\'none\'">Dismiss</span>';
+      renderTable(); // keep displaying stale rows
+    } else {
+      errEl.style.cssText = '';
+      errEl.style.display = '';
+      errEl.textContent = '⚠ Error loading data: ' + err.message;
+    }
+  }
+}
+
+// ── Event wiring ───────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Theme
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(prefersDark);
+  document.getElementById('theme-toggle').addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
+
+  // Export menu
+  wireExportMenu();
+
+  // Sort
+  document.querySelectorAll('thead th[data-col]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (sortCol === col) sortDir *= -1; else { sortCol = col; sortDir = col === 'days_old' ? -1 : 1; }
+      renderTable();
+    });
+  });
+
+  // Site chips
+  document.getElementById('site-filter').addEventListener('click', e => {
+    const chip = e.target.closest('.chip'); if (!chip) return;
+    document.querySelectorAll('#site-filter .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active'); filterSite = chip.dataset.val; renderTable();
+  });
+
+  // Status
+  document.getElementById('status-filter').addEventListener('change', e => { filterStatus = e.target.value; renderTable(); });
+
+  // Search
+  document.getElementById('search').addEventListener('input', e => { filterSearch = e.target.value.trim(); renderTable(); });
+
+  // Needs Attention
+  document.getElementById('kpi-attention').addEventListener('click', () => {
+    filterAttention = !filterAttention;
+    filterOver21 = false; document.getElementById('kpi-over21').classList.remove('active');
+    document.getElementById('kpi-attention').classList.toggle('active', filterAttention);
+    if (filterAttention) {
+      filterSite = 'all'; filterStatus = ''; filterSearch = ''; catOff.clear(); saveCatOff();
+      document.querySelectorAll('#site-filter .chip').forEach(c => c.classList.toggle('active', c.dataset.val === 'all'));
+      document.getElementById('status-filter').value = '';
+      document.getElementById('search').value = '';
+    }
+    renderTable();
+  });
+
+  // Open 21+ Days (v2.1.0)
+  document.getElementById('kpi-over21').addEventListener('click', () => {
+    filterOver21 = !filterOver21;
+    filterAttention = false; document.getElementById('kpi-attention').classList.remove('active');
+    document.getElementById('kpi-over21').classList.toggle('active', filterOver21);
+    if (filterOver21) {
+      filterSite = 'all'; filterStatus = ''; filterSearch = ''; catOff.clear(); saveCatOff();
+      document.querySelectorAll('#site-filter .chip').forEach(c => c.classList.toggle('active', c.dataset.val === 'all'));
+      document.getElementById('status-filter').value = '';
+      document.getElementById('search').value = '';
+    }
+    renderTable();
+  });
+
+  // Filter badge clear
+  document.getElementById('filter-badge').addEventListener('click', () => {
+    filterAttention = false; document.getElementById('kpi-attention').classList.remove('active');
+    filterOver21 = false; document.getElementById('kpi-over21').classList.remove('active');
+    renderTable();
+  });
+
+  // Category pop-up (v2.3.0)
+  document.getElementById('cat-btn').addEventListener('click', openCatModal);
+  document.getElementById('cat-close').addEventListener('click', closeCatModal);
+  document.getElementById('cat-done').addEventListener('click', closeCatModal);
+  document.getElementById('cat-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeCatModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCatModal(); });
+
+  // Drawer close
+  document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+  document.getElementById('drawer-overlay').addEventListener('click', closeDrawer);
+
+  // Legend
+  const legendToggle = document.getElementById('legend-toggle');
+  const legendBody   = document.getElementById('legend-body');
+  legendToggle.addEventListener('click', () => {
+    const open = legendBody.classList.toggle('open'); legendToggle.classList.toggle('open', open);
+  });
+
+  // Auto-refresh (live artifact only) — static snapshots show a badge instead
+  if (IS_EXPORT) {
+    const box = document.getElementById('refresh-box');
+    if (box) {
+      const badge = document.createElement('div');
+      badge.className = 'snapshot-badge';
+      badge.innerHTML = 'Static snapshot · data as of <b>' + (SNAPSHOT_TS ? new Date(SNAPSHOT_TS).toLocaleString() : '—') + '</b>';
+      box.replaceWith(badge);
+    }
+  } else {
+    const ri = document.getElementById('refresh-interval');
+    if (ri) ri.addEventListener('change', e => scheduleRefresh(parseInt(e.target.value, 10)));
+    scheduleRefresh(15);
+  }
+
+  load();
+});
+</script>
+</body>
+</html>
+
+
+</body></html>

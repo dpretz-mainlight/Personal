@@ -1,0 +1,1725 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL Internal Sub-Rentals",
+  "schemaVersion": 1,
+  "description": "MLL Internal Sub-Rentals — every internal sub-rental between Main Light sites (RA SUBRENT orders) that shipped in the window, in UNITS: sub-rental / route / equipment / site / ItemCode summaries, per-lending-site lists, ItemCode and route drill-downs, full XLSX + interactive HTML exports. Same interface as External Sub-Rentals. Data through the artifact runtime's mcp capability on the shared \"Rental Advantage DB\" connector; exports via the downloads capability."Rental Advantage DB\" connector; exports via the downloads capability.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Internal Sub-Rentals</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="mll-app-css">
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --surface-item: #FAFAF8; --surface-item-hover: #F2EFE8; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-text: #FFFFFF; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --orange-fill: #FCE3C8; --orange-text: #9A4E00; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --total-bg: #1B1B1A; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; --navy: #1F4E79; --teal: #2C7873; --slate: #5C4D8C; }
+[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --surface-item: #232321; --surface-item-hover: #2D2C28; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-text: #FFFFFF; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; --navy: #3A6CA0; --teal: #3E9A93; --slate: #8273B8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot { background: #6B7280; animation: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.18); }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.chip-row { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 30px; }
+.chip { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 5px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.chip:hover { background: var(--surface-hover); }
+.chip.off { opacity: 0.45; text-decoration: line-through; font-weight: 500; }
+.chip.action { border-style: dashed; font-weight: 500; text-transform: uppercase; font-size: 10px; color: var(--muted); margin-left: 4px; }
+.add-item-row { display: inline-flex; gap: 6px; align-items: center; margin-left: 14px; }
+.add-item-row input { height: 26px; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--input-bg); color: var(--text); width: 220px; }
+.add-item-row button, .mini-remove { height: 26px; font-size: 11px; padding: 2px 10px; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 600; }
+.add-item-row button:hover { background: var(--surface-hover); }
+.mini-remove { color: var(--red-text); border-color: var(--red-text); background: transparent; margin-left: 12px; }
+.mini-remove:hover { background: var(--red-fill); }
+.restore-link { font-size: 11px; color: var(--muted); text-decoration: underline; cursor: pointer; margin-left: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"], .field input[type="date"], .field select { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; }
+.field input[type="text"]#search { min-width: 230px; }
+.window-note { font-size: 11px; color: var(--muted); }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+/* Filters collapse (2026-09-28): the controls and the headline KPI row fold
+   away; the summary strip deliberately does not — it is the scope readout.
+   On <html> because .kpis is rebuilt by innerHTML on every render. */
+html.mll-fb-collapsed .filterbar, html.mll-fb-collapsed .kpis { display: none !important; }
+#btn-filters[aria-expanded="false"] { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.4); }
+#btn-filters .fb-caret { display: inline-block; font-size: 9px; margin-left: 5px; opacity: 0.8; transition: transform 0.15s; }
+#btn-filters[aria-expanded="false"] .fb-caret { transform: rotate(-90deg); }
+.layout { display: flex; flex: 1; min-height: 0; }
+nav.sidebar { width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 14px 0; overflow-y: auto; }
+nav.sidebar .nav-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; padding: 12px 18px 5px; }
+nav.sidebar a { display: flex; align-items: center; gap: 8px; padding: 7px 18px; color: var(--text); text-decoration: none; font-size: 13px; cursor: pointer; border-left: 3px solid transparent; }
+nav.sidebar a:hover { background: var(--surface-hover); }
+nav.sidebar a.active { background: var(--surface-expanded); border-left-color: var(--ml-red); font-weight: 600; }
+nav.sidebar a .dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+nav.sidebar a .dot.navy { background: var(--navy); } nav.sidebar a .dot.teal { background: var(--teal); } nav.sidebar a .dot.slate { background: var(--slate); }
+nav.sidebar a .count { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+main.content { flex: 1; padding: 0 22px 60px; max-width: 100%; overflow: auto; min-width: 0; }
+/* Per-view summary block (title + sub + KPI cards) — pinned to the top of the
+   scrolling content pane so it stays visible; the table header pins just below
+   it (top offset = --vhh, set after each render). */
+.view-head { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 16px 0 10px; }
+.view-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; flex-wrap: wrap; }
+.view-title h1 { font-size: 19px; font-weight: 650; margin: 0; }
+.view-title .pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+.view-title .pill.navy { background: var(--navy); } .view-title .pill.teal { background: var(--teal); } .view-title .pill.slate { background: var(--slate); }
+.view-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 16px; box-shadow: var(--shadow); min-width: 130px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--ml-red)); }
+.kpi .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.kpi .k-value { font-size: 22px; font-weight: 600; margin-top: 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: visible; box-shadow: var(--shadow); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { position: sticky; top: var(--vhh, 0px); z-index: 6; background: var(--header-row-bg); border-bottom: 1px solid var(--border); box-shadow: inset 0 -1px 0 var(--border); padding: 9px 11px; text-align: right; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; user-select: none; white-space: nowrap; }
+table.grid thead th.text-left { text-align: left; }
+table.grid thead th:hover { color: var(--ml-red); }
+table.grid thead th .sort-ind { display: inline-block; width: 0; height: 0; margin-left: 4px; vertical-align: middle; opacity: 0.4; }
+table.grid thead th.sort-asc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid var(--ml-red); opacity: 1; }
+table.grid thead th.sort-desc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ml-red); opacity: 1; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody tr:hover { background: var(--surface-hover); }
+table.grid tbody td { padding: 8px 11px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid tbody td.text-left { text-align: left; white-space: normal; }
+table.grid tbody td.strong { font-weight: 600; }
+a.link { color: var(--ml-red); text-decoration: none; font-weight: 600; cursor: pointer; }
+a.link:hover { text-decoration: underline; }
+a.link.muted { color: var(--navy); }
+.neg { color: var(--red-text); }
+.pos { color: var(--green-text); }
+.zero { color: var(--muted); opacity: 0.5; }
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important; font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 9px 11px; }
+.subtle-row { background: var(--surface-2); }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+.badge.canceled { background: var(--red-fill); color: var(--red-text); }
+.badge.auto { background: var(--yellow-fill); color: var(--yellow-text); }
+.detail-banner { background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600; margin-bottom: 14px; }
+.po-band { background: var(--navy); color: #fff; padding: 8px 12px; border-radius: 6px 6px 0 0; font-size: 12px; margin-top: 16px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.po-band.canceled { background: #6b2230; }
+.po-band a { color: #fff; text-decoration: underline; }
+.po-band .disc { color: #FFD27A; font-weight: 600; }
+.po-desc { background: var(--yellow-fill); color: var(--yellow-text); padding: 5px 12px; font-size: 11.5px; font-style: italic; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; flex-wrap: wrap; gap: 8px; }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--ml-red); cursor: pointer; text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 720px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+.export-menu { position: relative; }
+.export-menu .menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 280px; padding: 6px 0; z-index: 30; }
+.export-menu .menu.open { display: block; }
+.export-menu .menu button { display: block; width: 100%; background: transparent; color: var(--text); text-align: left; padding: 8px 14px; border: none; border-radius: 0; font-size: 13px; }
+.export-menu .menu button:hover { background: var(--surface-hover); }
+.feat-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12.5px; }
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.97; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 100; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay .progress { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+/* Pin the whole header stack (appbar + filterbar + summary strip) so it never
+   scrolls away — only the sidebar/tables scroll beneath it. Applies in the live
+   artifact AND the HTML snapshot export. */
+/* Location palette — house standard, claude/LOCATION_PALETTE.md (same hexes and
+   .site-pill shape as CapEx / PO Receiving). */
+.site-pill { display: inline-block; min-width: 34px; text-align: center; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; background: #eef2f7; color: #33475e; border: 1px solid #d6dfea; }
+.site-pill.site-de { background: #e2f7e2; color: #1F6B2A; border-color: #c3e3c4; }
+.site-pill.site-nj { background: #dcf4ff; color: #00588d; border-color: #b9dffa; }
+.site-pill.site-nv { background: #f5ebff; color: #7c08c3; border-color: #e1d1f7; }
+.site-pill.site-mc { background: #ffe7e7; color: #8f1d2b; border-color: #fccbcb; }
+.site-pill.site-fl, .site-pill.site-tn { background: #f3f4f6; color: #6b7280; border-color: #e3e5e8; }
+[data-theme="dark"] .site-pill { background: #1f2937; color: #cbd5e1; border-color: #334155; }
+[data-theme="dark"] .site-pill.site-de { background: #132915; color: #8bd08f; border-color: #264729; }
+[data-theme="dark"] .site-pill.site-nj { background: #0b2536; color: #4b9bcf; border-color: #19435d; }
+[data-theme="dark"] .site-pill.site-nv { background: #281d34; color: #cba1fa; border-color: #46355a; }
+[data-theme="dark"] .site-pill.site-mc { background: #36191a; color: #f0737f; border-color: #5c2f31; }
+[data-theme="dark"] .site-pill.site-fl, [data-theme="dark"] .site-pill.site-tn { background: #1f2226; color: #8b9199; border-color: #303439; }
+.route { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.routes-cell .nw { white-space: nowrap; display: inline-block; margin-right: 8px; }
+.route .arrow { color: var(--muted); font-weight: 700; }
+.po-band .site-pill { vertical-align: middle; }
+.sticky-header { position: sticky; top: 0; z-index: 50; background: var(--bg); box-shadow: 0 2px 6px rgba(0,0,0,0.10); }
+@media (max-width: 860px) { .layout { flex-direction: column; } nav.sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; padding: 8px; } nav.sidebar .nav-group-label { width: 100%; } }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">Internal Sub-Rentals</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box off" id="refresh-box" title="Last data pull from Rental Advantage"><span class="dot"></span><span id="refresh-label">Loading…</span></div>
+    <button id="reload-btn" title="Reload data">↻ Reload</button>
+    <div class="export-menu">
+      <button id="export-btn">Export ▾</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx-full">Full Report — XLSX (all tabs)</button>
+        <button data-export="xlsx-view">This View — XLSX (current sheet)</button>
+        <button data-export="html">Interactive HTML — full report (offline)</button>
+      </div>
+    </div>
+    <button id="theme-btn" class="icon-only" title="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    <button id="btn-filters" type="button" aria-expanded="true" aria-controls="filterbar" title="Hide the filters and the headline metrics to give the table more room">Filters<span class="fb-caret">▼</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+    <button id="features-btn" class="beta-only" style="display:none;" title="Feature flags">Features</button>
+    <button id="stress-btn" class="beta-only" style="display:none;" title="Stress test loader">Stress</button>
+    <button id="promote-btn" class="primary beta-only" style="display:none;">Promote</button>
+    <button id="sync-btn" class="beta-only" style="display:none;">Sync</button>
+  </div>
+</header>
+
+<div class="filterbar" id="filterbar">
+  <div class="field datectl">
+    <label class="lbl" for="preset">Date Range</label>
+    <select id="preset">
+      <option value="this-week">This Week</option>
+      <option value="last-7">Last 7 Days</option>
+      <option value="this-month">This Month</option>
+      <option value="last-month">Last Month</option>
+      <option value="this-quarter">This Quarter</option>
+      <option value="last-quarter">Last Quarter</option>
+      <option value="last-6-full">Last 6 Full Months</option>
+      <option value="last-12-full">Last 12 Full Months</option>
+      <option value="ytd" selected>Year to Date</option>
+      <option value="last-12">Last 12 Months</option>
+      <option value="t30">Trailing 30 Days</option>
+      <option value="t60">Trailing 60 Days</option>
+      <option value="t90">Trailing 90 Days</option>
+      <option value="custom">Custom Range…</option>
+    </select>
+  </div>
+  <div class="field datectl"><label class="lbl" for="start-date">Start</label><input type="date" id="start-date" /></div>
+  <div class="field datectl"><label class="lbl" for="end-date">End</label><input type="date" id="end-date" /></div>
+  <div class="field datectl"><label class="lbl">&nbsp;</label><button id="apply-btn" class="primary" style="height:30px;">Apply</button></div>
+  <div class="field">
+    <label class="lbl">Sites</label>
+    <div class="chip-row" id="site-chips"></div>
+  </div>
+  <div class="field">
+    <label class="lbl" for="search">Search</label>
+    <input type="text" id="search" placeholder="site, ItemCode, order #, job, description…" />
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip"></div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="content" id="content"><div class="empty-state">Loading…</div></main>
+</div>
+</div>
+
+<!-- Diagnostics modal -->
+<div class="modal" id="diag-modal">
+  <div class="modal-card" style="max-width:820px;">
+    <header><h2>Diagnostics <small id="diag-ver"></small></h2><button class="x" data-close="diag-modal">×</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button id="diag-copy" style="background:var(--ml-red); border-color:var(--ml-red);">Copy log</button>
+        <button id="diag-clear" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear log</button>
+        <button id="diag-test" style="background:transparent; color:var(--text); border:1px solid var(--border);">Test DB query</button>
+        <button id="diag-clearcache" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear month cache</button>
+      </div>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Features modal -->
+<div class="modal" id="features-modal">
+  <div class="modal-card" style="max-width:560px;">
+    <header><h2>Feature Flags</h2><button class="x" data-close="features-modal">×</button></header>
+    <div class="body" id="features-body"></div>
+  </div>
+</div>
+
+<!-- Stress modal -->
+<div class="modal" id="stress-modal">
+  <div class="modal-card" style="max-width:640px;">
+    <header><h2>Loader Stress Test</h2><button class="x" data-close="stress-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 10px; color:var(--muted); font-size:12px;">Runs N cold loads (cache cleared each pass) of the current window and reports timing.</p>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
+        <label style="font-size:12px;">Passes <input type="number" id="stress-n" value="20" min="1" max="50" style="width:64px; height:28px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:2px 6px;"></label>
+        <button id="stress-run" class="primary">Run</button>
+      </div>
+      <div class="diag-pre" id="stress-out" style="max-height:300px;">Idle.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal" id="promote-modal">
+  <div class="modal-card" style="max-width:600px;">
+    <header><h2>Promote Beta → Production</h2><button class="x" data-close="promote-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Production baseline: <strong id="promote-prod-ver"></strong>. Review pending changes, then approve. Claude archives the current Production file (rollback-safe) and copies Beta → Production.</p>
+      <div id="promote-changes" style="font-size:12.5px; margin-bottom:14px;"></div>
+      <div id="promote-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="promote-approve" class="primary">Approve Promotion</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal" id="sync-modal">
+  <div class="modal-card" style="max-width:520px;">
+    <header><h2>Sync Beta from Production</h2><button class="x" data-close="sync-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Reset this Beta to match Production <strong id="sync-prod-ver"></strong>, discarding un-promoted Beta changes.</p>
+      <div id="sync-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="sync-approve" class="primary">Approve Sync</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading…</div></div>
+
+<script id="mll-app">
+/* Capture clean static markup + stylesheet + app source SYNCHRONOUSLY at boot,
+   BEFORE render() mutates the DOM and BEFORE the claude.ai artifact shell's
+   theme/transform modules load (they stamp data-theme / inject styles / rewrite
+   stylesheets later — NAM v2.0.1 lesson: an export that reads the live DOM at
+   export time ships every one of those mutations). The HTML export is built
+   from these pristine copies only; own assets are identified by id
+   (mll-app-css / mll-app). */
+const IS_EXPORT = !!window.__EMBEDDED_DATA__;
+const STYLE_PRISTINE = (function () { try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const APP_JS_PRISTINE = (function () { try { const el = document.getElementById("mll-app"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const INITIAL_BODY = (function () {
+  const c = document.body.cloneNode(true);
+  c.querySelectorAll("script").forEach(s => s.remove());
+  c.querySelectorAll("style, link, base").forEach(el => { if (el.id !== "mll-app-css") el.remove(); });
+  c.querySelectorAll("[data-id]").forEach(el => el.removeAttribute("data-id"));
+  c.removeAttribute("style");
+  Array.from(c.attributes).forEach(a => { if (a.name.indexOf("data-") === 0) c.removeAttribute(a.name); });
+  return c.innerHTML;
+})();
+
+/* ===================== ENV / VERSION ===================== */
+const APP_VERSION = "1.0.0";
+const APP_BUILD = "2026-10-15";
+/* The ONLY difference between the two deployed files is MLL_ENV. On promote,
+   Claude copies this file across with MLL_ENV flipped to "production" and
+   PROD_BASELINE_VERSION bumped to the promoted version. */
+const MLL_ENV = "production";                 // "beta" | "production"
+const IS_BETA = MLL_ENV === "beta";
+const PROD_BASELINE_VERSION = "1.0.0";        // version currently live in Production
+const KEY_NS = IS_BETA ? "mll_isubrental_beta_" : "mll_isubrental_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const DIAG_KEY = KEY_NS + "diag_v1";
+const FLAGS_KEY = KEY_NS + "flags_v1";
+const CACHE_PREFIX = KEY_NS + "m1_";
+const DIAG_MAX = 400;
+
+/* Beta changelog: entries newer than PROD_BASELINE_VERSION are "pending" in the
+   Promote dialog. Add an entry each time you bump APP_VERSION in Beta. */
+const CHANGELOG = [
+  { v: "1.0.0", date: "2026-10-15", desc: "First release \u2014 Dave, 2026-10-15: \u201cbuild a Sub-Rental Report for internal sub-rentals between Main Light locations, structured the same way as the current Sub-Rental report \u2014 same filtering, date ranges, visual interface.\u201d Built from External Sub-Rentals v2.2.0: the header, filter bar, period presets, site chips, Filters collapse, summary strip, sidebar, KPI cards, sort, search, theme, diagnostics, styled XLSX writer and offline HTML snapshot are that report\u2019s code. What it counts: RA SUBRENT orders (type 11) that actually moved gear \u2014 SHIPPED, PART-SHIP, SHIP-RET, PART-RET, RETURNED, CLOSED \u2014 placed in the window by their SHIP date, in UNITS (internal loans bill nothing, so there are no dollars, by Dave\u2019s call). Views: Sub-Rental Summary (landing) and one per lending site, Route Summary (lending \u2192 borrowing site, the External report\u2019s vendors), Equipment, Site (lent, borrowed and net for every site), ItemCode Summary with featured fixtures and user-added ItemCodes, and route + ItemCode drill-downs. Same category rule and the same standing site rule (FL never, TN off by default); a site chip keeps a sub-rental when EITHER end is selected." },
+];
+
+/* ===================== FEATURE FLAGS ===================== */
+const FLAG_DEFS = [
+  { key: "parallel_load", label: "Parallel month loads", def: false, desc: "Fetch uncached months concurrently. OFF by default — the web DB connector saturates under parallel load; sequential is reliable. Auto-downgrades to sequential under strain when on." },
+];
+function loadFlags() {
+  const o = {}; FLAG_DEFS.forEach(f => o[f.key] = f.def);
+  try { const raw = JSON.parse(localStorage.getItem(FLAGS_KEY) || "{}"); Object.assign(o, raw); } catch (e) {}
+  return o;
+}
+function saveFlags(f) { try { localStorage.setItem(FLAGS_KEY, JSON.stringify(f)); } catch (e) {} }
+
+/* ===================== SITES ===================== */
+const SITE_NAMES = { 1: "Delaware", 2: "Florida", 3: "Nevada", 4: "Tennessee", 5: "New Jersey", 7: "Corporate" };
+
+/* ===================== DIAGNOSTICS ===================== */
+const Diag = (function () {
+  let buf = [];
+  try { const raw = localStorage.getItem(DIAG_KEY); if (raw) buf = JSON.parse(raw) || []; } catch (e) { buf = []; }
+  function persist() { try { localStorage.setItem(DIAG_KEY, JSON.stringify(buf.slice(-DIAG_MAX))); } catch (e) {} }
+  function add(level, tag, msg, extra) {
+    const e = { t: new Date().toISOString(), level, tag, msg };
+    if (extra !== undefined) e.extra = extra;
+    buf.push(e); if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX); persist();
+    if (level === "error") console.error(`[${tag}] ${msg}`, extra || "");
+    else if (level === "warn") console.warn(`[${tag}] ${msg}`, extra || "");
+  }
+  return {
+    info: (t, m, e) => add("info", t, m, e),
+    warn: (t, m, e) => add("warn", t, m, e),
+    error: (t, m, e) => add("error", t, m, e),
+    dump() {
+      const L = [];
+      L.push(`Version: ${APP_VERSION} (${APP_BUILD})  Env: ${MLL_ENV}`);
+      buf.slice(-DIAG_MAX).forEach(e => L.push(`${e.t} [${e.level}] (${e.tag}) ${e.msg}` + (e.extra !== undefined ? "  " + JSON.stringify(e.extra) : "")));
+      return L.join("\n");
+    },
+    clear() { buf = []; persist(); },
+  };
+})();
+Diag.info("boot", `MLL Internal Sub-Rentals v${APP_VERSION} (${MLL_ENV}) starting`);
+
+/* ===================== THEME ===================== */
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || "light"; } catch (e) { return "light"; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); const i = document.getElementById("theme-icon"); if (i) i.textContent = t === "dark" ? "☾" : "☀"; }
+
+/* ===================== DATA TRANSPORT (claude.ai artifact runtime) ===================== */
+/* v2.0.0 — the retired Cowork bridge (window.cowork.callMcpTool, tool-id
+   allowlists) is gone. Data comes through the artifact runtime's mcp
+   capability: claude.use("mcp") resolves the namespace (or null when this
+   view cannot run it), and callTool addresses the connector by DISPLAY NAME.
+   Each viewer approves the Rental Advantage DB connector on first load. */
+function parseMcpJson(res) {
+  if (!res) return [];
+  let payload = res.payload !== undefined ? res.payload : res.structuredContent;
+  if (payload === undefined || payload === null) {
+    const txt = res.content && res.content[0] && res.content[0].text;
+    if (!txt) return [];
+    try { payload = JSON.parse(txt); } catch (e) {
+      const m = txt.match(/\[[\s\S]*\]/);
+      if (m) payload = JSON.parse(m[0]); else throw e;
+    }
+  }
+  if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) {} }
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const DB_CALL_TIMEOUT_MS = 60000, DB_MAX_ATTEMPTS = 3;
+/* Connector states no amount of unattended retrying can fix — bail immediately
+   and put the one fixing action in front of the viewer (diagnoseLoadError). */
+const MCP_FATAL_CODES = new Set(["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed"]);
+let mcpNs; // undefined = not resolved yet · null = unavailable · object = ready
+async function getMcp() {
+  if (mcpNs !== undefined) return mcpNs;
+  try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; }
+  catch (e) { mcpNs = null; }
+  return mcpNs;
+}
+function bridgeStatus() {
+  if (!(window.claude && typeof window.claude.use === "function")) return "missing";
+  if (mcpNs === null) return "mcp-unavailable";
+  return "ok";
+}
+async function sqlQuery(sql) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const msg = (window.claude && typeof window.claude.use === "function")
+      ? "The mcp capability is unavailable on this view — the page cannot reach the Rental Advantage DB connector."
+      : "window.claude is not present — this page is not running inside the claude.ai artifact viewer.";
+    Diag.error("db", "aborted — " + msg, { runtime: bridgeStatus() });
+    const err = new Error(msg); err.bridge = bridgeStatus(); throw err;
+  }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    const q = attempt === 1 ? sql : sql + "\n-- r:" + Date.now() + ":" + Math.floor(Math.random() * 1e6);
+    const t0 = Date.now();
+    try {
+      const opts = { cache: false }; // the month store does its own caching; sig probes + current month must be fresh
+      try { if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") opts.signal = AbortSignal.timeout(DB_CALL_TIMEOUT_MS); } catch (e) {}
+      const r = await mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, opts);
+      return parseMcpJson(r);
+    } catch (e) {
+      lastErr = e;
+      const code = e && e.code ? String(e.code) : "";
+      Diag.warn("db", "sqlQuery attempt " + attempt + "/" + DB_MAX_ATTEMPTS + " failed after " + (Date.now() - t0) + "ms", { code: code, msg: (e && e.message) || String(e) });
+      if (MCP_FATAL_CODES.has(code)) { e.fatalCode = code; Diag.error("db", "fatal connector state (" + code + ") — retrying cannot help; see the load message for the fix."); break; }
+      if (attempt < DB_MAX_ATTEMPTS) { const backoff = Math.max((e && e.retryAfterMs) || 0, 500 * attempt); await new Promise(res => setTimeout(res, backoff)); }
+    }
+  }
+  throw lastErr;
+}
+function diagnoseLoadError(err) {
+  const code = (err && (err.fatalCode || err.code)) ? String(err.fatalCode || err.code) : "";
+  const msg = (err && err.message) || String(err);
+  const bs = err && err.bridge ? err.bridge : bridgeStatus();
+  if (code === "needs_reauth")
+    return "<b>The Rental Advantage DB connector needs to be reconnected for your account.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 reconnect <b>Rental Advantage DB</b>, then hit <b>Reload</b>.";
+  if (code === "server_not_connected")
+    return "<b>Your claude.ai account doesn't have the Rental Advantage DB connector.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 add <b>Rental Advantage DB</b> (org connector), then hit <b>Reload</b>.";
+  if (code === "selection_required")
+    return "You have more than one connector named <b>Rental Advantage DB</b> and haven't chosen which one this page may use — pick one in the prompt (reload the page if it's gone), then hit <b>Reload</b>.";
+  if (code === "not_in_manifest")
+    return "<b>This is a publish problem, not a data problem.</b> The artifact's published capabilities manifest doesn't cover <b>Rental Advantage DB :: mysql_query</b> — the artifact needs to be re-published with the connector declared.";
+  if (code === "blocked_by_policy" || code === "approval_required")
+    return "Org policy is blocking this page from calling the <b>Rental Advantage DB</b> connector for your account — an admin needs to allow it (claude.ai Admin settings \u2192 Capabilities / connector policy).";
+  if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed" || bs === "mcp-unavailable")
+    return "The artifact runtime didn't grant this page connector access (mcp capability unavailable on this view). Reload the page; if it persists, the org's <b>Enable artifact connectors</b> setting is off or the artifact was published without the connector declared.";
+  if (bs === "missing")
+    return "This page isn't running inside the claude.ai artifact viewer, so it has no connector runtime. Open the report from its claude.ai artifact link.";
+  if (code === "cancelled" || /timeout/i.test(msg))
+    return "The query timed out. The connector usually drops its first idle connection — hit <b>Reload</b> once; if it keeps timing out the database or the connector is down.";
+  if (code === "server_unavailable" || code === "upstream_error" || code === "tool_error" || code === "server_not_found")
+    return "The connector was reachable but the call failed upstream (<code>" + esc(code) + "</code>). Hit <b>Reload</b>; if it persists, open Diagnostics and copy the log.";
+  return "Unexpected failure — open Diagnostics and copy the log so it can be traced.";
+}
+
+/* ===================== HELPERS / MATH ===================== */
+function sf(x) { const n = parseFloat(x); return isFinite(n) ? n : 0; }
+function si(x) { const n = parseInt(x, 10); return isFinite(n) ? n : 0; }
+function dstr(s) { return s ? String(s).slice(0, 10) : ""; }
+const money = (v) => (v == null || v === "") ? "" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intf = (v) => (v == null || v === "") ? "" : Number(v).toLocaleString("en-US");
+const pctf = (v) => (v == null) ? "" : (v * 100).toFixed(1) + "%";
+function marginPct(billed, cost) { if (billed <= 0) return null; return (billed - cost) / billed; }
+function dateStamp() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+/* RA URL template — every internal sub-rental is an RA order (type 11 SUBRENT),
+   addressed by its rental contract number like any other order. */
+const RA_ORDER_URL = (num) => num ? `https://portal.mainlight.com/advantage/orders/contract/Order.rental_contract_number:${num}` : null;
+
+/* ===================== STANDING RULES / CONSTANTS ===================== */
+const HISTORY_FLOOR = "2021-03-01"; // never aggregate before acquisition
+/* WHAT COUNTS AS AN INTERNAL SUB-RENTAL (Dave, 2026-10-15):
+   - RA order type 11 (SUBRENT), booked at the LENDING site with the BORROWING
+     site as its customer ("Main Light East" etc.).
+   - Only loans that actually moved gear: SHIPPED, PART-SHIP, SHIP-RET,
+     PART-RET, RETURNED (+ CLOSED). Canceled, quotes, pencils, confirmed and
+     staged orders are not counted — about half of all SUBRENT orders are
+     CANCELED, so this is the difference between a real figure and a wish list.
+   - The order's SHIP date places it in the window.
+   - UNITS ONLY — no dollars. Internal loans bill $0; the full-rate value on
+     the order is a book figure, not money that changed hands (Dave's call). */
+const SUBRENT_TYPE_ID = 11;
+const COUNTED_STATUS_IDS = [2, 5, 6, 8, 9, 11]; // CLOSED, PART-RET, PART-SHIP, RETURNED, SHIPPED, SHIP-RET
+/* Same category rule as External Sub-Rentals (rule #2): accessories, cases,
+   hardware etc. ride along inside packages and would swamp the unit counts. */
+const EXCLUDED_CATEGORIES = new Set(["ACCESSORIES", "CASE", "FLUID", "HARDWARE", "MARKETING", "SALEITEMS"]);
+/* The borrower is the order's customer — always one of Main Light's own
+   companies. Mapped to the site code it stands for. */
+const COMPANY_SITE = { "MAIN LIGHT EAST": "DE", "MAIN LIGHT TRI-STATE": "NJ", "MAIN LIGHT WEST": "NV", "MAIN LIGHT SOUTH": "TN", "MAIN LIGHT FLORIDA": "FL", "MAIN LIGHT": "MC" };
+function borrowerSite(company) { const c = String(company || "").trim().toUpperCase(); return COMPANY_SITE[c] || (c ? "?" : ""); }
+const SITE_LABELS = { DE: "Delaware", NJ: "New Jersey", NV: "Nevada", MC: "Corporate", TN: "Tennessee", FL: "Florida" };
+const FEATURED_FIXTURES = [
+  ["AYRTONDIABLO-S", "Diablo"],
+  ["AYRTONRIVALEIP65", "Rivale"],
+  ["CHAVCOLORSTRIKEM", "Strike M"],
+  ["ROBEFOOTSIE1TW", "Footsie 1"],
+  ["MACAURAPXL", "Mac Aura PXL"],
+  ["MACAURAXIP", "Mac Aura XIP"],
+  ["ACMEPIXELLINE1000", "Acme Pixel Line"],
+  ["ACMETORNADO", "Acme Tornado"],
+];
+/* User-managed ItemCode detail tabs — same behaviour as External Sub-Rentals,
+   its own storage key so the two reports keep separate lists. */
+const USER_ITEMS_KEY = "mll_isubrental_shared_useritems_v1";
+function normUserCfg(c) { c = c || {}; return { added: Array.isArray(c.added) ? c.added : [], removed: Array.isArray(c.removed) ? c.removed : [] }; }
+function loadUserItems() {
+  if (IS_EXPORT && window.__EMBEDDED_UI__ && window.__EMBEDDED_UI__.userItems) return normUserCfg(window.__EMBEDDED_UI__.userItems);
+  try { const raw = localStorage.getItem(USER_ITEMS_KEY); return normUserCfg(raw ? JSON.parse(raw) : null); } catch (e) { return normUserCfg(null); }
+}
+function saveUserItems(cfg) { try { localStorage.setItem(USER_ITEMS_KEY, JSON.stringify(cfg)); } catch (e) { Diag.warn("useritems", "save failed", { msg: e.message }); } }
+function effectiveFeatured(cfg) {
+  const removed = new Set(cfg.removed.map(c => String(c).toUpperCase()));
+  const out = FEATURED_FIXTURES.filter(f => !removed.has(f[0].toUpperCase())).map(f => [f[0], f[1], "featured"]);
+  const have = new Set(out.map(f => f[0].toUpperCase()));
+  cfg.added.forEach(c => { const u = String(c).toUpperCase(); if (!have.has(u) && !removed.has(u)) { out.push([u, u, "user"]); have.add(u); } });
+  return out;
+}
+function addItemCode(code) {
+  const u = String(code || "").trim().toUpperCase(); if (!u) { toast("Type an ItemCode first", "error"); return; }
+  const cfg = loadUserItems();
+  cfg.removed = cfg.removed.filter(c => String(c).toUpperCase() !== u);
+  if (!cfg.added.some(c => String(c).toUpperCase() === u) && !FEATURED_FIXTURES.some(f => f[0].toUpperCase() === u)) cfg.added.push(u);
+  saveUserItems(cfg); reprocess();
+  const has = state.model && state.model.itemcodeEntries.some(e => e.item_code === u);
+  toast(has ? `${u} added to ItemCode Detail` : `${u} saved — no internal sub-rentals of it in this window`, "success");
+}
+function removeItemCode(code) {
+  const u = String(code || "").trim().toUpperCase(); if (!u) return;
+  const cfg = loadUserItems();
+  cfg.added = cfg.added.filter(c => String(c).toUpperCase() !== u);
+  if (!cfg.removed.some(c => String(c).toUpperCase() === u)) cfg.removed.push(u);
+  saveUserItems(cfg); state.view = "itemcodes"; reprocess();
+  toast(`${u} removed from the report (restore it from ItemCode Summary)`, "success");
+}
+/* Site chips. A sub-rental is IN SCOPE when EITHER END is a selected site —
+   picking DE shows everything DE lent out and everything it borrowed. The one
+   exception is the standing TN rule: with TN off, anything touching TN is out
+   even if the other end is selected. FL is never offered. */
+const SITES_KEY = KEY_NS + "sites_v1";
+function loadSiteSel(avail) {
+  if (IS_EXPORT && window.__EMBEDDED_UI__ && Array.isArray(window.__EMBEDDED_UI__.sites)) return new Set(window.__EMBEDDED_UI__.sites.filter(x => x !== "FL"));
+  let stored = null; try { const raw = localStorage.getItem(SITES_KEY); stored = raw ? JSON.parse(raw) : null; } catch (e) {}
+  if (Array.isArray(stored)) return new Set(stored.filter(x => x !== "FL"));
+  return new Set(avail.filter(x => x !== "FL" && x !== "TN")); // standing rule: TN opt-in, FL never
+}
+function saveSiteSel() { try { localStorage.setItem(SITES_KEY, JSON.stringify([...state.sites])); } catch (e) {} }
+function inScope(lend, borrow, sel) {
+  if (lend === "FL" || borrow === "FL") return false;
+  if (!sel.has("TN") && (lend === "TN" || borrow === "TN")) return false;
+  return sel.has(lend) || sel.has(borrow);
+}
+function isCategoryExcluded(cat) { return cat ? EXCLUDED_CATEGORIES.has(cat.trim().toUpperCase()) : false; }
+/* The SUBRENT order's name carries the borrowing site's customer order number
+   first, then the job: "179991 Bravocon Adds". Split it so the customer order
+   can be linked; a name that does not start with a number is all job. */
+function splitOrderName(name) {
+  const s = String(name || "").trim(); const m = s.match(/^(\d{5,7})\b\s*[-–:]?\s*(.*)$/);
+  return m ? { cust: m[1], job: m[2] || "" } : { cust: "", job: s };
+}
+function daysBetween(a, b) { if (!a || !b) return null; const d = (new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000; return isFinite(d) ? Math.round(d) : null; }
+/* Location palette — house standard (claude/LOCATION_PALETTE.md). */
+function sitePill(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!c) return '<span class="zero">—</span>';
+  const known = ["DE", "NJ", "NV", "MC", "FL", "TN"].includes(c);
+  return `<span class="site-pill${known ? " site-" + c.toLowerCase() : ""}" title="${esc(SITE_LABELS[c] || c)}">${esc(c)}</span>`;
+}
+function routeHtml(from, to) { return `<span class="route">${sitePill(from)}<span class="arrow">→</span>${sitePill(to)}</span>`; }
+function routeKey(from, to) { return (from || "?") + " → " + (to || "?"); }
+
+/* ===================== DATE PRESETS ===================== */
+function isoLocal(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function computePreset(p) {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const mk = (yy, mm, dd) => new Date(yy, mm, dd);
+  let s, e = mk(y, m, d);
+  switch (p) {
+    case "this-week": { const dow = now.getDay(); s = mk(y, m, d - dow); break; }
+    case "last-7": s = mk(y, m, d - 6); break;
+    case "this-month": s = mk(y, m, 1); break;
+    case "last-month": s = mk(y, m - 1, 1); e = mk(y, m, 0); break;
+    case "this-quarter": { const q = Math.floor(m / 3); s = mk(y, q * 3, 1); break; }
+    case "last-quarter": { const q = Math.floor(m / 3) - 1; const yy = q < 0 ? y - 1 : y; const qq = (q + 4) % 4; s = mk(yy, qq * 3, 1); e = mk(yy, qq * 3 + 3, 0); break; }
+    /* WHOLE calendar months — the current partial month is excluded, so the
+       window ends on the last day of last month. "last-12" below is the
+       TRAILING twelve months and always carries a partial month; these two do
+       not. Both shapes are offered because they answer different questions. */
+    case "last-6-full": s = mk(y, m - 6, 1); e = mk(y, m, 0); break;
+    case "last-12-full": s = mk(y, m - 12, 1); e = mk(y, m, 0); break;
+    case "ytd": s = mk(y, 0, 1); break;
+    case "last-12": s = mk(y - 1, m, d); break;
+    case "t30": s = mk(y, m, d - 29); break;
+    case "t60": s = mk(y, m, d - 59); break;
+    case "t90": s = mk(y, m, d - 89); break;
+    default: return null;
+  }
+  let si = isoLocal(s); if (si < HISTORY_FLOOR) si = HISTORY_FLOOR;
+  return { start: si, end: isoLocal(e) };
+}
+
+/* ===================== SHARDED MONTH-STORE LOADER ===================== */
+function monthsInWindow(start, end) {
+  const out = []; const [sy, sm] = start.split("-").map(Number); const [ey, em] = end.split("-").map(Number);
+  let y = sy, m = sm;
+  while (y < ey || (y === ey && m <= em)) {
+    const ym = y + "-" + String(m).padStart(2, "0");
+    const monFirst = `${ym}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    const monLast = `${ym}-${String(lastDay).padStart(2, "0")}`;
+    const cs = monFirst < start ? start : monFirst;
+    const ce = monLast > end ? end : monLast;
+    out.push({ ym, cs, ce, monLast });
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+function currentMonthStart() { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-01"; }
+/* SQL — one WHERE clause shared by the probe, the header and the line query,
+   so the three can never disagree about which sub-rentals are in a month. */
+function scopeWhere(cs, ce) {
+  return `o.order_type_id = ${SUBRENT_TYPE_ID} AND o.order_status_id IN (${COUNTED_STATUS_IDS.join(",")}) AND o.site_id <> 2 AND o.date_ship >= '${cs} 00:00:00' AND o.date_ship <= '${ce} 23:59:59'`;
+}
+function headerSql(cs, ce, nonce) {
+  return `SELECT o.id AS order_id, o.rental_contract_number AS order_num, o.name AS order_name, o.site_id, s.title AS lend_code, c.company AS borrower_company, o.order_status_id, st.title AS status_title, o.date_ship, o.date_receive
+FROM mli_orders o
+JOIN mli_sites s ON s.id = o.site_id
+LEFT JOIN mli_customers cu ON cu.id = o.customer_id
+LEFT JOIN mli_contacts c ON c.id = cu.contact_id
+LEFT JOIN mli_order_statuses st ON st.id = o.order_status_id
+WHERE ${scopeWhere(cs, ce)}${nonce ? " -- n:" + nonce : ""}`;
+}
+/* Top-level lines only: a package's included pieces (parent_id set) travel
+   with their parent and would double-count the units. */
+function lineSql(cs, ce, nonce) {
+  return `SELECT oi.id AS line_id, oi.order_id, oi.sort_order, oi.item_id, i.title AS item_code, i.description AS item_desc, ic.title AS item_category, im.title AS item_make, oi.quantity
+FROM mli_order_items oi
+JOIN mli_orders o ON o.id = oi.order_id
+LEFT JOIN mli_items i ON i.id = oi.item_id
+LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+LEFT JOIN mli_item_makes im ON im.id = i.item_make_id
+WHERE ${scopeWhere(cs, ce)} AND oi.is_active = 1 AND oi.parent_id IS NULL AND oi.quantity > 0${nonce ? " -- n:" + nonce : ""}`;
+}
+async function probeMonth(cs, ce, nonce) {
+  const sql = `SELECT COUNT(DISTINCT o.id) AS oc, COUNT(oi.id) AS lc, COALESCE(SUM(oi.quantity),0) AS uq, COALESCE(MAX(o.modified),'') AS mm FROM mli_orders o LEFT JOIN mli_order_items oi ON oi.order_id = o.id AND oi.is_active = 1 AND oi.parent_id IS NULL AND oi.quantity > 0 WHERE ${scopeWhere(cs, ce)}${nonce ? " -- n:" + nonce : ""}`;
+  const r = await sqlQuery(sql); const row = r[0] || {};
+  return `${si(row.oc)}|${si(row.lc)}|${si(row.uq)}|${row.mm || ""}`;
+}
+function cacheGet(key) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+function cacheSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { Diag.warn("cache", "set failed (quota?)", { key, msg: e.message }); return false; } }
+function clearMonthCache() { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(CACHE_PREFIX)) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); return ks.length; }
+
+let STRAIN = false;
+async function fetchMonth(mon, nonce) {
+  const h = await sqlQuery(headerSql(mon.cs, mon.ce, nonce));
+  const l = await sqlQuery(lineSql(mon.cs, mon.ce, nonce));
+  return { h, l };
+}
+async function loadWindow(start, end, opts) {
+  opts = opts || {};
+  const t0 = performance.now();
+  const mons = monthsInWindow(start, end);
+  const curStart = currentMonthStart();
+  const flags = loadFlags();
+  let cacheHits = 0, fetched = 0, bridgeCalls = 0;
+  const results = new Array(mons.length);
+  async function handleMonth(idx) {
+    const mon = mons[idx];
+    const key = `${CACHE_PREFIX}${mon.ym}_${mon.cs}_${mon.ce}`;
+    const immutable = mon.monLast < curStart && !opts.forceFresh;
+    if (immutable) {
+      const sig = await probeMonth(mon.cs, mon.ce); bridgeCalls++;
+      const cached = cacheGet(key);
+      if (cached && cached.sig === sig) { results[idx] = cached; cacheHits++; return; }
+      const data = await fetchMonth(mon, null); bridgeCalls += 2;
+      const rec = { sig, ym: mon.ym, h: data.h, l: data.l };
+      cacheSet(key, rec); results[idx] = rec; fetched++;
+    } else {
+      const nonce = opts.forceFresh ? (Date.now() + "-" + idx) : null;
+      const data = await fetchMonth(mon, nonce); bridgeCalls += 2;
+      results[idx] = { sig: "live", ym: mon.ym, h: data.h, l: data.l };
+      fetched++;
+    }
+    if (opts.progress) opts.progress(`Loaded ${mon.ym} (${idx + 1}/${mons.length})`);
+  }
+  if (flags.parallel_load && !STRAIN && mons.length > 1) {
+    try { await Promise.all(mons.map((_, i) => handleMonth(i))); }
+    catch (e) { Diag.warn("loader", "parallel failed, downgrading to sequential", { msg: e.message }); STRAIN = true; for (let i = 0; i < mons.length; i++) if (!results[i]) await handleMonth(i); }
+  } else {
+    for (let i = 0; i < mons.length; i++) await handleMonth(i);
+  }
+  const headers = [], lines = [];
+  results.forEach(r => { if (r) { headers.push(...r.h); lines.push(...r.l); } });
+  const ms = Math.round(performance.now() - t0);
+  Diag.info("loader", `window ${start}..${end} loaded`, { months: mons.length, headers: headers.length, lines: lines.length, cacheHits, fetched, bridgeCalls, ms });
+  return { headers, lines, meta: { months: mons.length, cacheHits, fetched, bridgeCalls, ms } };
+}
+
+/* sanitize tab name (31 chars, dedupe) — for XLSX */
+function sanitizeTab(name, used) {
+  let s = String(name).replace(/[\\/*?:\[\]]/g, "-").trim() || "Tab"; s = s.slice(0, 31);
+  const base = s; let i = 2;
+  while (used.has(s)) { const suf = ` (${i})`; s = base.slice(0, 31 - suf.length) + suf; i++; }
+  used.add(s); return s;
+}
+
+/* ===================== PIPELINE ===================== */
+function processData(raw, start, end) {
+  const headers = JSON.parse(JSON.stringify(raw.headers));
+  const lines = JSON.parse(JSON.stringify(raw.lines));
+  // one record per sub-rental order
+  const subs = headers.map(h => {
+    const from = String(h.lend_code || "").trim().toUpperCase();
+    const to = borrowerSite(h.borrower_company);
+    const nm = splitOrderName(h.order_name);
+    const ship = dstr(h.date_ship), ret = dstr(h.date_receive);
+    return { order_id: h.order_id, order_num: String(h.order_num || ""), order_name: h.order_name || "", cust_order: nm.cust, job: nm.job,
+      from, to, route: routeKey(from, to), borrower_company: h.borrower_company || "", status_title: h.status_title || "",
+      ship, ret, days_out: daysBetween(ship, ret), lines: [], line_count: 0, units: 0 };
+  }).filter(s => s.from !== "FL" && s.to !== "FL");
+  const availSites = [...new Set(subs.flatMap(s => [s.from, s.to]).filter(c => c && c !== "?" && c !== "FL"))].sort();
+  if (!state.sites) state.sites = loadSiteSel(availSites);
+  state.sites.delete("FL");
+  const filterSites = availSites.filter(x => state.sites.has(x));
+  const scoped = subs.filter(s => inScope(s.from, s.to, state.sites));
+  const byId = {}; scoped.forEach(s => byId[s.order_id] = s);
+  // lines → keep the External report's category rule
+  const filtered = []; let excludedUnits = 0, excludedLines = 0;
+  lines.forEach(ln => {
+    const s = byId[ln.order_id]; if (!s) return;
+    const qty = si(ln.quantity); if (qty <= 0) return;
+    if (isCategoryExcluded(ln.item_category)) { excludedUnits += qty; excludedLines++; return; }
+    const code = String(ln.item_code || "").trim();
+    const rec = { order_id: s.order_id, order_num: s.order_num, ship: s.ship, ret: s.ret, from: s.from, to: s.to, route: s.route,
+      status_title: s.status_title, cust_order: s.cust_order, job: s.job, sort_order: ln.sort_order,
+      item_code: code, item_code_upper: code.toUpperCase(), item_desc: ln.item_desc || "", item_category: ln.item_category || "", item_make: ln.item_make || "", qty };
+    s.lines.push(rec); s.line_count++; s.units += qty; filtered.push(rec);
+  });
+  // route aggregates (the External report's vendors)
+  const routeAggs = {};
+  scoped.forEach(s => {
+    const r = routeAggs[s.route] || (routeAggs[s.route] = { route: s.route, from: s.from, to: s.to, subs: [], count: 0, line_count: 0, units: 0, first: null, last: null, items: {} });
+    r.subs.push(s); r.count++; r.line_count += s.line_count; r.units += s.units;
+    if (s.ship) { if (!r.first || s.ship < r.first) r.first = s.ship; if (!r.last || s.ship > r.last) r.last = s.ship; }
+    s.lines.forEach(l => { const k = l.item_code_upper || l.item_desc; r.items[k] = (r.items[k] || 0) + l.qty; });
+  });
+  // equipment aggregates
+  const equipAggs = {};
+  filtered.forEach(l => {
+    const k = l.item_code_upper || ("(no code) " + l.item_desc);
+    const e = equipAggs[k] || (equipAggs[k] = { item_code: l.item_code || "(no code)", display: l.item_desc ? `${l.item_desc} (${l.item_code})` : l.item_code, category: l.item_category, subs: new Set(), units: 0, from_qty: {}, routes: {} });
+    e.subs.add(l.order_id); e.units += l.qty; e.from_qty[l.from] = (e.from_qty[l.from] || 0) + l.qty; e.routes[l.route] = (e.routes[l.route] || 0) + l.qty;
+  });
+  // site aggregates — every site appears on both sides of the ledger
+  const siteAggs = {};
+  function sAgg(c) { return siteAggs[c] || (siteAggs[c] = { site: c, lent_count: 0, lent_units: 0, borrowed_count: 0, borrowed_units: 0, partners: {} }); }
+  scoped.forEach(s => {
+    if (s.from) { const a = sAgg(s.from); a.lent_count++; a.lent_units += s.units; a.partners[s.to] = (a.partners[s.to] || 0) + s.units; }
+    if (s.to) { const b = sAgg(s.to); b.borrowed_count++; b.borrowed_units += s.units; b.partners[s.from] = (b.partners[s.from] || 0) + s.units; }
+  });
+  // ItemCode detail entries
+  const userCfg = loadUserItems();
+  const FEAT = effectiveFeatured(userCfg);
+  const removedCodes = new Set(userCfg.removed.map(c => String(c).toUpperCase()));
+  const usedTabs = new Set(["Sub-Rental Summary", "Route Summary", "Equipment Summary", "Site Summary", "ItemCode Summary"]);
+  const lendSites = [...new Set(scoped.map(s => s.from).filter(Boolean))].sort();
+  lendSites.forEach(sc => usedTabs.add(`Sub-Rentals - from ${sc}`));
+  const itemcodeEntries = [];
+  FEAT.forEach(([code, label, kind]) => {
+    const cu = code.toUpperCase();
+    const lns = filtered.filter(l => l.item_code_upper === cu);
+    if (!lns.length) return;
+    const tabName = sanitizeTab(label, usedTabs);
+    itemcodeEntries.push({ tab_label: label, tab_name: tabName, item_code: cu, master_desc: (lns.find(l => l.item_desc) || {}).item_desc || null, lines: lns, kind });
+  });
+  const routeNames = Object.keys(routeAggs).sort((a, b) => routeAggs[b].units - routeAggs[a].units || (a < b ? -1 : 1));
+  const routeTabMap = {}; routeNames.forEach(rn => routeTabMap[rn] = sanitizeTab(rn.replace(" → ", " to "), usedTabs));
+  scoped.sort((a, b) => (b.ship || "").localeCompare(a.ship || "") || b.units - a.units);
+  return {
+    start, end, subs: scoped, filtered, routeAggs, routeNames, routeTabMap, equipAggs, siteAggs,
+    itemcodeEntries, lendSites, availSites, filterSites, removedItemCount: removedCodes.size,
+    allCodes: [...new Set(filtered.map(l => l.item_code_upper))].filter(Boolean).sort(),
+    excludedUnits, excludedLines, unmappedBorrowers: subs.filter(s => s.to === "?").length,
+    fetchedAt: Date.now(), meta: raw.meta,
+  };
+}
+
+/* ===================== STATE + UI ===================== */
+const state = { model: null, view: "subs", sort: {}, search: "", start: null, end: null, preset: "ytd", sites: null };
+function setProgress(msg) { const m = document.getElementById("progress-msg"); if (m) m.textContent = msg; }
+function showLoading(on) { const o = document.getElementById("loading-overlay"); if (o) o.classList.toggle("show", on); }
+function toast(msg, kind) { const t = document.createElement("div"); t.className = "toast" + (kind ? " " + kind : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function showModal(id) { const m = document.getElementById(id); if (m) m.classList.add("open"); }
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove("open"); }
+
+function matchSearch(obj, q) {
+  if (!q) return true; q = q.toLowerCase();
+  return Object.values(obj).some(v => v != null && typeof v !== "object" && String(v).toLowerCase().includes(q));
+}
+function sortRows(rows, view, defaultKey, defaultDir) {
+  const sc = state.sort[view] || { key: defaultKey, dir: defaultDir || "desc" };
+  const { key, dir } = sc;
+  const out = rows.slice().sort((a, b) => {
+    let x = a[key], y = b[key];
+    const xn = typeof x === "number", yn = typeof y === "number";
+    if (xn && yn) return x - y;
+    x = (x == null ? "" : String(x)).toLowerCase(); y = (y == null ? "" : String(y)).toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  if (dir === "desc") out.reverse();
+  return out;
+}
+function th(label, key, align, view) {
+  const sc = state.sort[view] || {};
+  const cls = (align === "left" ? "text-left " : "") + (sc.key === key ? (sc.dir === "asc" ? "sort-asc" : "sort-desc") : "");
+  return `<th class="${cls}" data-sort="${key}" data-view="${view}">${esc(label)}<span class="sort-ind"></span></th>`;
+}
+function cellNum(v, fmt, cls) { const txt = fmt(v); const z = (v === 0 || v == null) ? " zero" : ""; const neg = (typeof v === "number" && v < 0 && cls === "money") ? " neg" : ""; return `<td class="${z}${neg}">${txt}</td>`; }
+
+const VIEW_TITLES = {}; // populated per render for export naming
+function currentViewLabel() { return VIEW_TITLES[state.view] || "View"; }
+
+/* ---------- Sidebar ---------- */
+function renderSidebar() {
+  const m = state.model; const sb = document.getElementById("sidebar"); if (!sb) return;
+  const items = [];
+  items.push(`<div class="nav-group-label">Summaries</div>`);
+  const sums = [["subs", "Sub-Rental Summary", m.subs.length], ["routes", "Route Summary", m.routeNames.length], ["equipment", "Equipment Summary", Object.keys(m.equipAggs).length], ["sites", "Site Summary", Object.keys(m.siteAggs).length], ["itemcodes", "ItemCode Summary", m.itemcodeEntries.length]];
+  sums.forEach(([v, lbl, ct]) => items.push(navLink(v, lbl, "navy", ct)));
+  m.lendSites.forEach(sc => { const n = m.subs.filter(s => s.from === sc).length; items.push(navLink("from-" + sc, "Sub-Rentals · from " + sc, "navy", n)); });
+  if (m.itemcodeEntries.length) {
+    items.push(`<div class="nav-group-label">ItemCode Detail</div>`);
+    m.itemcodeEntries.forEach(e => items.push(navLink("item:" + e.tab_name, e.tab_label, "teal", e.lines.length)));
+  }
+  if (m.routeNames.length) {
+    items.push(`<div class="nav-group-label">Route Detail (${m.routeNames.length})</div>`);
+    m.routeNames.forEach(rn => items.push(navLink("route:" + rn, rn, "slate", m.routeAggs[rn].count)));
+  }
+  sb.innerHTML = items.join("");
+}
+function navLink(view, label, color, count) {
+  const active = state.view === view ? " active" : "";
+  return `<a class="navlink${active}" data-view="${esc(view)}"><span class="dot ${color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(label)}</span><span class="count">${count != null ? intf(count) : ""}</span></a>`;
+}
+
+/* ---------- Summary strip — the scope readout; stays visible when Filters folds ---------- */
+function renderStrip() {
+  const m = state.model; const el = document.getElementById("summary-strip"); if (!el) return;
+  const units = m.subs.reduce((a, s) => a + s.units, 0), lines = m.subs.reduce((a, s) => a + s.line_count, 0);
+  const f = m.fetchedAt ? new Date(m.fetchedAt).toLocaleString() : "n/a";
+  const sitesTxt = (m.filterSites && m.availSites && m.filterSites.length < m.availSites.length) ? (m.filterSites.join(" · ") || "None") + " (either end)" : "All";
+  el.innerHTML = `<span>Sites: <strong>${esc(sitesTxt)}</strong></span><span>Window: <strong>${m.start}</strong> → <strong>${m.end}</strong> <span style="opacity:.75">(ship date)</span></span><span>Sub-Rentals: <strong>${intf(m.subs.length)}</strong></span><span>Routes: <strong>${intf(m.routeNames.length)}</strong></span><span>Lines: <strong>${intf(lines)}</strong></span><span>Units: <strong>${intf(units)}</strong></span><span style="opacity:.75">Shipped + returned only · units, no dollars</span><span style="margin-left:auto;">Data as of ${f}</span>`;
+  const rb = document.getElementById("refresh-box"), rl = document.getElementById("refresh-label");
+  if (rb) rb.classList.remove("off"); if (rl) rl.textContent = m.meta ? `${m.meta.ms}ms · ${m.meta.cacheHits}/${m.meta.months} cached` : "Loaded";
+  renderSiteChips();
+}
+function renderSiteChips() {
+  const el = document.getElementById("site-chips"); if (!el) return;
+  const m = state.model; if (!m || !state.sites) { el.innerHTML = ""; return; }
+  const avail = m.availSites || [];
+  const chips = avail.map(sc => { const on = state.sites.has(sc); return `<button class="chip${on ? "" : " off"}" data-site="${esc(sc)}" title="${on ? "Click to exclude " + esc(sc) : "Click to include " + esc(sc)}">${esc(sc)}</button>`; }).join("");
+  el.innerHTML = chips + `<button class="chip action" data-site="__ALL__">All</button><button class="chip action" data-site="__NONE__">None</button>`;
+}
+
+/* ---------- KPI helper ---------- */
+function kpi(label, value, sub, accent) { return `<div class="kpi" style="--accent:${accent || "var(--ml-red)"}"><div class="k-label">${esc(label)}</div><div class="k-value">${value}</div>${sub ? `<div class="k-sub">${esc(sub)}</div>` : ""}</div>`; }
+
+/* ---------- Render dispatch ---------- */
+function render() {
+  const m = state.model; const c = document.getElementById("content"); if (!c || !m) return;
+  document.querySelectorAll("nav.sidebar a.navlink").forEach(a => a.classList.toggle("active", a.getAttribute("data-view") === state.view));
+  const v = state.view;
+  if (v === "subs") renderSubSummary(c, null);
+  else if (v.startsWith("from-")) renderSubSummary(c, v.slice(5));
+  else if (v === "routes") renderRouteSummary(c);
+  else if (v === "equipment") renderEquipmentSummary(c);
+  else if (v === "sites") renderSiteSummary(c);
+  else if (v === "itemcodes") renderItemcodeSummary(c);
+  else if (v.startsWith("item:")) renderItemDetail(c, v.slice(5));
+  else if (v.startsWith("route:")) renderRouteDetail(c, v.slice(6));
+  else c.innerHTML = `<div class="empty-state">Unknown view.</div>`;
+  setStickyOffsets();
+}
+function tableShell(titleHtml, subHtml, headHtml, bodyHtml, kpisHtml) {
+  return `<div class="view-head"><div class="view-title">${titleHtml}</div>${subHtml ? `<p class="view-sub">${subHtml}</p>` : ""}${kpisHtml || ""}</div><div class="table-wrap"><table class="grid"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+function setStickyOffsets() {
+  const c = document.getElementById("content"); if (!c) return;
+  const vh = c.querySelector(".view-head");
+  const h = vh ? Math.round(vh.getBoundingClientRect().height) : 0;
+  c.style.setProperty("--vhh", h + "px");
+}
+function orderLink(num) { return num ? `<a class="link" href="${RA_ORDER_URL(num)}" target="_blank" rel="noopener">${esc(num)}</a>` : ""; }
+function topOf(obj) { return Object.keys(obj).sort((a, b) => obj[b] - obj[a])[0] || ""; }
+
+/* ---------- Sub-Rental Summary (landing + per lending site) ---------- */
+function subRows(m, site) {
+  let rows = m.subs.map(s => ({ order_num: s.order_num, ship: s.ship, ret: s.ret, from: s.from, to: s.to, route: s.route, status_title: s.status_title, cust_order: s.cust_order, job: s.job, line_count: s.line_count, units: s.units, days_out: s.days_out == null ? "" : s.days_out }));
+  if (site) rows = rows.filter(r => r.from === site);
+  return rows;
+}
+function renderSubSummary(c, site) {
+  const m = state.model; const view = site ? "from-" + site : "subs"; VIEW_TITLES[view] = site ? "Sub-Rentals - from " + site : "Sub-Rental Summary";
+  let rows = subRows(m, site).filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "ship", "desc");
+  let tLine = 0, tUnits = 0;
+  const body = rows.map(r => {
+    tLine += r.line_count; tUnits += r.units;
+    return `<tr><td class="strong">${orderLink(r.order_num)}</td><td>${esc(r.ship)}</td><td>${esc(r.ret)}</td><td class="text-left">${routeHtml(r.from, r.to)}</td><td>${esc(r.status_title)}</td><td>${orderLink(r.cust_order)}</td><td class="text-left">${esc(r.job)}</td>${cellNum(r.line_count, intf)}${cellNum(r.units, intf)}<td>${r.days_out === "" ? "" : intf(r.days_out)}</td></tr>`;
+  }).join("");
+  const totalRow = `<tr class="total-row"><td>TOTAL</td><td></td><td></td><td></td><td></td><td></td><td></td><td>${intf(tLine)}</td><td>${intf(tUnits)}</td><td></td></tr>`;
+  const head = th("Order #", "order_num", null, view) + th("Ship", "ship", null, view) + th("Return", "ret", null, view) + th("From → To", "route", "left", view) + th("Status", "status_title", null, view) + th("Customer Order", "cust_order", null, view) + th("Job", "job", "left", view) + th("Lines", "line_count", null, view) + th("Units", "units", null, view) + th("Days Out", "days_out", null, view);
+  const routes = new Set(rows.map(r => r.route)).size;
+  const kpis = `<div class="kpis">${kpi("Sub-Rentals", intf(rows.length))}${kpi("Units", intf(tUnits), null, "var(--navy)")}${kpi("Lines", intf(tLine), null, "var(--teal)")}${kpi("Routes", intf(routes), null, "var(--slate)")}</div>`;
+  const titleExtra = site ? `<span class="pill navy">from ${esc(site)}</span>` : `<span class="pill navy">landing</span>`;
+  c.innerHTML = tableShell(`<h1>${site ? "Sub-Rentals — from " + esc(site) : "Sub-Rental Summary"}</h1>${titleExtra}`, "Every internal sub-rental that shipped in the window — gear one Main Light site lent another. Order # opens the internal order in Rental Advantage; Customer Order is the borrowing site's job it went to.", head, body + totalRow, kpis);
+}
+
+/* ---------- Route Summary (the External report's Vendor Summary) ---------- */
+function routeRows(m) {
+  return m.routeNames.map(rn => { const a = m.routeAggs[rn]; return { route: rn, from: a.from, to: a.to, count: a.count, line_count: a.line_count, units: a.units, avg: a.count ? a.units / a.count : 0, top_item: topOf(a.items), first: a.first || "", last: a.last || "" }; });
+}
+function renderRouteSummary(c) {
+  const m = state.model; const view = "routes"; VIEW_TITLES[view] = "Route Summary";
+  let rows = routeRows(m).filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "units", "desc");
+  let tCount = 0, tLine = 0, tUnits = 0;
+  const body = rows.map(r => {
+    tCount += r.count; tLine += r.line_count; tUnits += r.units;
+    return `<tr><td class="text-left strong"><a class="link muted" data-goto="route:${esc(r.route)}">${routeHtml(r.from, r.to)}</a></td>${cellNum(r.count, intf)}${cellNum(r.line_count, intf)}${cellNum(r.units, intf)}<td>${r.avg ? r.avg.toFixed(1) : ""}</td><td class="text-left">${esc(r.top_item)}</td><td>${esc(r.first)}</td><td>${esc(r.last)}</td></tr>`;
+  }).join("");
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td>${intf(tCount)}</td><td>${intf(tLine)}</td><td>${intf(tUnits)}</td><td>${tCount ? (tUnits / tCount).toFixed(1) : ""}</td><td></td><td></td><td></td></tr>`;
+  const head = th("Route", "route", "left", view) + th("# Sub-Rentals", "count", null, view) + th("Lines", "line_count", null, view) + th("Units", "units", null, view) + th("Avg Units", "avg", null, view) + th("Top ItemCode", "top_item", "left", view) + th("First Ship", "first", null, view) + th("Last Ship", "last", null, view);
+  const kpis = `<div class="kpis">${kpi("Routes", intf(rows.length), null, "var(--slate)")}${kpi("Sub-Rentals", intf(tCount))}${kpi("Units", intf(tUnits), null, "var(--navy)")}</div>`;
+  c.innerHTML = tableShell(`<h1>Route Summary</h1><span class="pill slate">route</span>`, "Each lending → borrowing site pair. Click a route to open every sub-rental on it with its lines.", head, body + totalRow, kpis);
+}
+
+/* ---------- Equipment Summary ---------- */
+function equipRows(m) {
+  return Object.keys(m.equipAggs).map(k => { const a = m.equipAggs[k]; return { display: a.display, item_code: a.item_code, category: a.category || "", count: a.subs.size, units: a.units, de: a.from_qty.DE || 0, nj: a.from_qty.NJ || 0, nv: a.from_qty.NV || 0, mc: a.from_qty.MC || 0, routes: Object.keys(a.routes).sort((x, y) => a.routes[y] - a.routes[x]).map(r => `${r} ${a.routes[r]}`).join(", ") }; });
+}
+function renderEquipmentSummary(c) {
+  const m = state.model; const view = "equipment"; VIEW_TITLES[view] = "Equipment Summary";
+  let rows = equipRows(m).filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "units", "desc");
+  let tUnits = 0, tde = 0, tnj = 0, tnv = 0, tmc = 0;
+  const body = rows.map(r => {
+    tUnits += r.units; tde += r.de; tnj += r.nj; tnv += r.nv; tmc += r.mc;
+    return `<tr><td class="text-left strong">${esc(r.display)}</td><td class="text-left">${esc(r.item_code)}</td><td class="text-left">${esc(r.category)}</td>${cellNum(r.count, intf)}${cellNum(r.units, intf)}${cellNum(r.de, intf)}${cellNum(r.nj, intf)}${cellNum(r.nv, intf)}${cellNum(r.mc, intf)}<td class="text-left routes-cell">${r.routes.split(", ").filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join(" ")}</td></tr>`;
+  }).join("");
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td></td><td>${intf(tUnits)}</td><td>${intf(tde)}</td><td>${intf(tnj)}</td><td>${intf(tnv)}</td><td>${intf(tmc)}</td><td></td></tr>`;
+  const head = th("Equipment", "display", "left", view) + th("ItemCode", "item_code", "left", view) + th("Category", "category", "left", view) + th("# Sub-Rentals", "count", null, view) + th("Units", "units", null, view) + th("From DE", "de", null, view) + th("From NJ", "nj", null, view) + th("From NV", "nv", null, view) + th("From MC", "mc", null, view) + th("Routes", "routes", "left", view);
+  const excl = m.excludedUnits ? ` ${intf(m.excludedUnits)} units on ${intf(m.excludedLines)} lines left out by that rule in this window.` : "";
+  c.innerHTML = tableShell(`<h1>Equipment Summary</h1><span class="pill navy">summary</span>`, "Units lent, by item and by the site that lent them. Same category rule as External Sub-Rentals: Accessories / Case / Fluid / Hardware / Marketing / SaleItems are excluded, and a package's included pieces ride with their parent line." + excl, head, body + totalRow, "");
+}
+
+/* ---------- Site Summary — both sides of the ledger ---------- */
+function siteRows(m) {
+  return Object.keys(m.siteAggs).map(s => { const a = m.siteAggs[s]; return { site: s, lent_count: a.lent_count, lent_units: a.lent_units, borrowed_count: a.borrowed_count, borrowed_units: a.borrowed_units, net: a.lent_units - a.borrowed_units, partner: topOf(a.partners) }; });
+}
+function renderSiteSummary(c) {
+  const m = state.model; const view = "sites"; VIEW_TITLES[view] = "Site Summary";
+  let rows = siteRows(m).filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "lent_units", "desc");
+  const body = rows.map(r => `<tr><td class="text-left strong">${sitePill(r.site)} <span style="margin-left:6px;">${esc(SITE_LABELS[r.site] || "")}</span></td>${cellNum(r.lent_count, intf)}${cellNum(r.lent_units, intf)}${cellNum(r.borrowed_count, intf)}${cellNum(r.borrowed_units, intf)}<td class="${r.net > 0 ? "pos" : r.net < 0 ? "neg" : "zero"}">${r.net > 0 ? "+" : ""}${intf(r.net)}</td><td class="text-left">${sitePill(r.partner)}</td></tr>`).join("");
+  const head = th("Site", "site", "left", view) + th("Sub-Rentals Out", "lent_count", null, view) + th("Units Lent", "lent_units", null, view) + th("Sub-Rentals In", "borrowed_count", null, view) + th("Units Borrowed", "borrowed_units", null, view) + th("Net Units", "net", null, view) + th("Main Partner", "partner", "left", view);
+  c.innerHTML = tableShell(`<h1>Site Summary</h1><span class="pill navy">summary</span>`, "Every sub-rental counts twice here — once for the site that lent the gear, once for the site that borrowed it. Net Units = lent − borrowed: positive means the site supplied more than it took.", head, body, "");
+}
+
+/* ---------- ItemCode Summary ---------- */
+function itemcodeRows(m) {
+  return m.itemcodeEntries.map(e => { const lns = e.lines; return { tab_label: e.tab_label, tab_name: e.tab_name, item_code: e.item_code, master_desc: e.master_desc || "", count: new Set(lns.map(l => l.order_id)).size, routes: new Set(lns.map(l => l.route)).size, units: lns.reduce((a, l) => a + l.qty, 0) }; });
+}
+function renderItemcodeSummary(c) {
+  const m = state.model; const view = "itemcodes"; VIEW_TITLES[view] = "ItemCode Summary";
+  let rows = itemcodeRows(m).filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "units", "desc");
+  let tUnits = 0;
+  const body = rows.map(r => { tUnits += r.units; return `<tr><td class="text-left strong"><a class="link muted" data-goto="item:${esc(r.tab_name)}">${esc(r.tab_label)}</a></td><td class="text-left">${esc(r.item_code)}</td><td class="text-left">${esc(r.master_desc)}</td>${cellNum(r.count, intf)}${cellNum(r.routes, intf)}${cellNum(r.units, intf)}</tr>`; }).join("");
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td></td><td></td><td>${intf(tUnits)}</td></tr>`;
+  const head = th("Tab Label", "tab_label", "left", view) + th("ItemCode", "item_code", "left", view) + th("Master Desc", "master_desc", "left", view) + th("# Sub-Rentals", "count", null, view) + th("# Routes", "routes", null, view) + th("Units", "units", null, view);
+  const dl = `<datalist id="add-item-dl">${(m.allCodes || []).filter(cd => !m.itemcodeEntries.some(e => e.item_code.toUpperCase() === cd)).map(cd => `<option value="${esc(cd)}"></option>`).join("")}</datalist>`;
+  const restore = m.removedItemCount ? `<a class="restore-link" data-restore-items>Restore ${m.removedItemCount} removed ItemCode${m.removedItemCount > 1 ? "s" : ""}</a>` : "";
+  const addCtl = IS_EXPORT ? "" : `<span class="add-item-row"><input id="add-item-input" list="add-item-dl" placeholder="ItemCode…" /><button id="add-item-btn">+ Add to Detail</button>${dl}${restore}</span>`;
+  c.innerHTML = tableShell(`<h1>ItemCode Summary</h1><span class="pill navy">summary</span>${addCtl}`, "Featured fixtures plus the ItemCodes you add. Click a label for every line it went out on. Added/removed ItemCodes persist across every future run.", head, body + totalRow, "");
+}
+
+/* ---------- ItemCode detail ---------- */
+function renderItemDetail(c, tabName) {
+  const m = state.model; const view = "item:" + tabName; VIEW_TITLES[view] = tabName;
+  const entry = m.itemcodeEntries.find(e => e.tab_name === tabName);
+  if (!entry) { c.innerHTML = `<div class="empty-state">ItemCode tab not found.</div>`; return; }
+  let lns = entry.lines.slice().sort((a, b) => (a.ship || "").localeCompare(b.ship || "") || (a.order_num || "").localeCompare(b.order_num || ""));
+  if (state.search) lns = lns.filter(l => matchSearch(l, state.search));
+  const units = lns.reduce((a, l) => a + l.qty, 0), count = new Set(lns.map(l => l.order_id)).size, routes = new Set(lns.map(l => l.route)).size;
+  const body = lns.map(l => `<tr><td class="strong">${orderLink(l.order_num)}</td><td>${esc(l.ship)}</td><td>${esc(l.ret)}</td><td class="text-left">${routeHtml(l.from, l.to)}</td><td>${esc(l.status_title)}</td><td class="text-left">${esc(l.item_desc)}</td>${cellNum(l.qty, intf)}<td>${orderLink(l.cust_order)}</td><td class="text-left">${esc(l.job)}</td></tr>`).join("");
+  const totalRow = `<tr class="total-row"><td></td><td></td><td></td><td></td><td></td><td class="text-left">TOTAL</td><td>${intf(units)}</td><td></td><td></td></tr>`;
+  const head = `<th>Order #</th><th>Ship</th><th>Return</th><th class="text-left">From → To</th><th>Status</th><th class="text-left">Description</th><th>Qty</th><th>Customer Order</th><th class="text-left">Job</th>`;
+  const removeBtn = IS_EXPORT ? "" : `<button class="mini-remove" data-remove-item="${esc(entry.item_code)}" title="Remove this ItemCode from the detail listing on all future runs">− Remove from report</button>`;
+  const crumb = `<div class="crumb"><a data-goto="itemcodes">ItemCode Summary</a> › ${esc(entry.tab_label)}${removeBtn}</div>`;
+  const kpis = `<div class="kpis">${kpi("# Sub-Rentals", intf(count))}${kpi("# Routes", intf(routes), null, "var(--slate)")}${kpi("Units", intf(units), null, "var(--navy)")}</div>`;
+  c.innerHTML = crumb + tableShell(`<h1>${esc(entry.tab_label)}</h1><span class="pill teal">itemcode</span>`, `${entry.master_desc ? esc(entry.master_desc) + " · " : ""}${esc(entry.item_code)}`, head, body + totalRow, kpis);
+}
+
+/* ---------- Route detail (the External report's vendor detail) ---------- */
+function renderRouteDetail(c, routeName) {
+  const m = state.model; const view = "route:" + routeName; VIEW_TITLES[view] = routeName;
+  const agg = m.routeAggs[routeName];
+  if (!agg) { c.innerHTML = `<div class="empty-state">Route not found in the current window.</div>`; return; }
+  const banner = `<div class="detail-banner">ROUTE TOTAL — ${agg.count} sub-rental(s), ${agg.line_count} line item(s), ${intf(agg.units)} units · ${esc(SITE_LABELS[agg.from] || agg.from)} lent to ${esc(SITE_LABELS[agg.to] || agg.to)}</div>`;
+  const subs = agg.subs.slice().sort((a, b) => (a.ship || "").localeCompare(b.ship || "") || (a.order_num || "").localeCompare(b.order_num || ""));
+  let blocks = "";
+  subs.forEach(s => {
+    const url = RA_ORDER_URL(s.order_num);
+    const band = `<div class="po-band">${url ? `<a href="${url}" target="_blank" rel="noopener">Order #${esc(s.order_num)}</a>` : `Order #${esc(s.order_num)}`}<span>Ship: ${esc(s.ship)}</span><span>Return: ${esc(s.ret)}</span><span>Status: ${esc(s.status_title)}</span>${s.cust_order ? `<span>Customer Order: <a href="${RA_ORDER_URL(s.cust_order)}" target="_blank" rel="noopener">${esc(s.cust_order)}</a></span>` : ""}<span>${esc(s.job)}</span><span>${intf(s.units)} units</span></div>`;
+    if (!s.lines.length) { blocks += band + `<div class="po-desc">No counted lines — everything on this order falls under the excluded categories.</div>`; return; }
+    const rows = s.lines.map(l => `<tr><td>${esc(l.sort_order || "")}</td><td class="text-left">${esc(l.item_code)}</td><td class="text-left">${esc(l.item_desc)}</td><td class="text-left">${esc(l.item_category)}</td><td class="text-left">${esc(l.item_make)}</td>${cellNum(l.qty, intf)}</tr>`).join("");
+    const tot = `<tr class="total-row"><td></td><td></td><td></td><td></td><td class="text-left">ORDER TOTAL</td><td>${intf(s.units)}</td></tr>`;
+    blocks += `${band}<div class="table-wrap" style="border-radius:0 0 8px 8px; margin-bottom:4px;"><table class="grid"><thead><tr><th>Sort</th><th class="text-left">ItemCode</th><th class="text-left">Description</th><th class="text-left">Category</th><th class="text-left">Make</th><th>Qty</th></tr></thead><tbody>${rows}${tot}</tbody></table></div>`;
+  });
+  const crumb = `<div class="crumb"><a data-goto="routes">Route Summary</a> › ${esc(routeName)}</div>`;
+  c.innerHTML = crumb + `<div class="view-head"><div class="view-title"><h1>${routeHtml(agg.from, agg.to)}</h1><span class="pill slate">route</span></div><p class="view-sub">Every sub-rental on this route in the window, with its lines.</p>${banner}</div>${blocks || '<div class="empty-state">No sub-rentals.</div>'}`;
+}
+
+/* ===================== STYLED OOXML XLSX WRITER ===================== */
+/* Supports: multi-tab + tab colors, fonts/fills/number-formats/borders/
+   alignment, merged cells, column widths, freeze panes, autofilter, and
+   external + internal hyperlinks. STORE-method ZIP. */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+/* Style registry — builds styles.xml. Each style spec is deduped. */
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {}; // index 0 default
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    // spec: {b,color,sz,name,fill,fmt,h,v,wrap,border,indent}
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({}); // index 0 = default
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+
+/* A Sheet object the builders write into. */
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) { // r,c 1-based
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+function sheetXml(sh) {
+  const links = []; // {ref, target} external
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) {
+        if (cell.link.type === "int") links.push({ ref, location: cell.link.target, display: cell.link.display || String(v) });
+        else links.push({ ref, target: cell.link.target });
+      }
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  // cols
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  // sheetviews / freeze
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  // hyperlinks: external get r:id (rels), internal get location
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => {
+      if (l.location) return `<hyperlink ref="${l.ref}" location="${xmlEsc(l.location)}" display="${xmlEsc(l.display)}"/>`;
+      rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`;
+    });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+/* v2.0.0 — the artifact viewer's sandbox blocks page-initiated downloads, so
+   saving goes through the runtime's `downloads` capability (the viewer
+   confirms every save). The direct <a download> path stays as the fallback
+   for copies of this page opened OUTSIDE the viewer (exported snapshots). */
+let downloadsNs;
+async function getDownloads() {
+  if (downloadsNs !== undefined) return downloadsNs;
+  try { downloadsNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { downloadsNs = null; }
+  return downloadsNs;
+}
+async function downloadBlob(data, filename, mime) {
+  try {
+    const dl = await getDownloads();
+    if (dl) {
+      try {
+        await dl.save({ filename: filename, data: data });
+        Diag.info("export", "Saved via the downloads capability: " + filename);
+        return;
+      } catch (e) {
+        const code = e && e.code ? String(e.code) : "";
+        if (code === "declined") { Diag.info("export", "Save declined by the viewer: " + filename); return; }
+        if (code === "rate_limited") { alert("A save prompt is already open — answer it first, then try again."); return; }
+        if (code === "extension_not_enabled" || code === "rejected_extension") {
+          alert("This file type (." + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet.");
+          Diag.warn("export", "downloads.save refused " + filename + " (" + code + ")");
+          return;
+        }
+        Diag.warn("export", "downloads.save failed (" + (code || (e && e.message) || e) + ") — trying the direct browser path");
+      }
+    }
+    const blob = new Blob([data], { type: mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (err) {
+    Diag.error("export", "downloadBlob failed: " + ((err && err.message) || err));
+  }
+}
+
+/* ===================== FULL XLSX — same layout conventions as External Sub-Rentals ===================== */
+const TAB_SUMMARY = "1F4E79", TAB_ITEMCODE = "2C7873", TAB_ROUTE = "5C4D8C";
+const fmtCode = { int: "#,##0", dec: "0.0" };
+/* Excel site fills — LOCATION_PALETTE.md "Excel variant". */
+const XL_SITE_FILL = { DE: "D8FEB0", NJ: "DCE6F4", NV: "E5DDED", MC: "F5D6D3", FL: "D9D9D9", TN: "D9D9D9" };
+function buildFullWorkbook(m) {
+  const reg = StyleReg();
+  const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left", v: "center" });
+  const stWindow = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "7030A0", h: "left", v: "center", indent: 1 });
+  const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+  const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+  function dataXf(fmt, align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, fmt, border: true }); }
+  function siteXf(code) { return reg.xf({ b: true, color: "FF333333", sz: 11, fill: XL_SITE_FILL[code] || null, h: "center", border: true }); }
+  function linkXf(align, alt, sz) { return reg.xf({ b: true, u: true, color: "FF0563C1", sz: sz || 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+  function totalXf(fmt, align) { return reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "4D4D4D", h: align, fmt, border: true }); }
+  const stBandNavy = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "left", v: "center", indent: 1, border: true });
+  const stBandNavyC = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "center", v: "center", border: true });
+  const stReturn = reg.xf({ b: true, u: true, color: "FF0563C1", sz: 11, fill: "FFF2CC", h: "left", v: "center", indent: 1, border: true });
+  const stNote = reg.xf({ i: true, color: "FF333333", sz: 10, fill: "FFF2CC", h: "left", v: "center", wrap: true, indent: 1, border: true });
+  const stKvLbl = reg.xf({ b: true, color: "FF333333", sz: 11, fill: "D6E4F0", h: "right", v: "center", indent: 1, border: true });
+  const kvVal = reg.xf({ b: true, color: "FF1F4E79", sz: 11, h: "left", v: "center", indent: 1, border: true, fmt: fmtCode.int });
+  const windowTxt = `Ship dates:  ${m.start}  through  ${m.end}   ·   shipped + returned internal sub-rentals   ·   units only`;
+  const sheets = [];
+  function genTable(sh, title, columns, rows, totals) {
+    const nC = columns.length;
+    sh.set(1, 1, title, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, windowTxt, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    const hr = 4;
+    columns.forEach((col, i) => sh.set(hr, i + 1, col.label, col.align === "left" ? stHeaderL : stHeader));
+    sh.rowH(hr, 34);
+    let r = hr + 1; const startR = r;
+    rows.forEach((row, ri) => {
+      const alt = ri % 2 === 1;
+      columns.forEach((col, i) => {
+        const val = col.get(row); const link = col.link ? col.link(row) : null;
+        let xf;
+        if (link) xf = linkXf(col.align === "left" ? "left" : (col.align || "center"), alt, col.linkSz);
+        else if (col.site) xf = siteXf(val);
+        else xf = dataXf(col.fmt ? fmtCode[col.fmt] : null, col.align === "left" ? "left" : (col.fmt ? "right" : (col.align || "left")), alt);
+        sh.set(r, i + 1, val === "" ? null : val, xf, link);
+      });
+      r++;
+    });
+    columns.forEach((col, i) => { const tv = i === 0 ? "TOTAL" : (totals && col.label in totals ? totals[col.label] : null); sh.set(r, i + 1, tv, totalXf(col.fmt ? fmtCode[col.fmt] : null, i === 0 ? "left" : (col.fmt ? "right" : "left"))); });
+    columns.forEach((col, i) => { if (col.width) sh.setCol(i + 1, col.width); });
+    sh.setFreeze(4, 0);
+    if (startR <= r - 1) sh.setFilter(4, 1, r - 1, nC);
+    sheets.push(sh); return sh;
+  }
+  /* Route detail tabs first, so the summaries can link straight to an order's band. */
+  const bandRow = {}; const routeSheets = {};
+  m.routeNames.forEach(rn => {
+    const tab = m.routeTabMap[rn]; const agg = m.routeAggs[rn];
+    const sh = Sheet(tab, TAB_ROUTE);
+    const cols = ["Order #", "Sort", "ItemCode", "Description", "Category", "Make", "Qty"]; const nC = cols.length;
+    sh.set(1, 1, `${rn} — Internal Sub-Rentals`, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, windowTxt, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    sh.set(3, 1, "↩ Return to Route Summary", stReturn, { type: "int", target: "'Route Summary'!A1", display: "Return to Route Summary" }); sh.merge(3, 1, 3, nC); sh.rowH(3, 20);
+    sh.set(4, 1, `ROUTE TOTAL — ${agg.count} sub-rental(s), ${agg.line_count} line item(s), ${agg.units.toLocaleString()} units`, stBandNavyC); sh.merge(4, 1, 4, nC); sh.rowH(4, 26);
+    let r = 6;
+    agg.subs.slice().sort((a, b) => (a.ship || "").localeCompare(b.ship || "") || (a.order_num || "").localeCompare(b.order_num || "")).forEach(s => {
+      bandRow[s.order_id] = { tab, row: r };
+      const label = `Order #${s.order_num}    Ship: ${s.ship}    Return: ${s.ret}    Status: ${s.status_title}    Customer Order: ${s.cust_order || "—"}    ${s.job}    ${s.units} units`;
+      sh.set(r, 1, label, stBandNavy, RA_ORDER_URL(s.order_num) ? { type: "ext", target: RA_ORDER_URL(s.order_num) } : null); sh.merge(r, 1, r, nC); sh.rowH(r, 22); r++;
+      if (!s.lines.length) { sh.set(r, 1, "No counted lines — everything on this order falls under the excluded categories.", stNote); sh.merge(r, 1, r, nC); r += 2; return; }
+      cols.forEach((h, i) => sh.set(r, i + 1, h, i >= 2 && i <= 5 ? stHeaderL : stHeader)); sh.rowH(r, 30); r++;
+      s.lines.forEach((l, li) => {
+        const alt = li % 2 === 1; const url = RA_ORDER_URL(s.order_num);
+        sh.set(r, 1, s.order_num, url ? linkXf("center", alt, 10) : dataXf(null, "center", alt), url ? { type: "ext", target: url } : null);
+        sh.set(r, 2, l.sort_order || "", dataXf(null, "center", alt));
+        sh.set(r, 3, l.item_code, dataXf(null, "left", alt));
+        sh.set(r, 4, l.item_desc, reg.xf({ color: "FF333333", sz: 10, fill: alt ? "D6E4F0" : null, h: "left", v: "center", wrap: true, border: true }));
+        sh.set(r, 5, l.item_category, dataXf(null, "left", alt));
+        sh.set(r, 6, l.item_make, dataXf(null, "left", alt));
+        sh.set(r, 7, l.qty, dataXf(fmtCode.int, "right", alt)); r++;
+      });
+      sh.set(r, 6, "ORDER TOTAL", totalXf(null, "right")); sh.set(r, 7, s.units, totalXf(fmtCode.int, "right"));
+      for (let cc = 1; cc <= 5; cc++) sh.set(r, cc, null, totalXf(null, "left"));
+      r += 2;
+    });
+    [10, 6, 22, 50, 18, 18, 9].forEach((w, i) => sh.setCol(i + 1, w));
+    sh.setFreeze(5, 0);
+    routeSheets[rn] = sh;
+  });
+  /* ItemCode detail tabs */
+  const itemSheets = {};
+  m.itemcodeEntries.forEach(e => {
+    const sh = Sheet(e.tab_name, TAB_ITEMCODE);
+    const cols = ["Order #", "Ship", "Return", "From", "To", "Status", "Description", "Qty", "Customer Order", "Job"]; const nC = cols.length;
+    sh.set(1, 1, e.item_code + (e.master_desc ? "  —  " + e.master_desc : ""), stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, windowTxt, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    sh.set(3, 1, "↩ Return to ItemCode Summary", stReturn, { type: "int", target: "'ItemCode Summary'!A1", display: "Return to ItemCode Summary" }); sh.merge(3, 1, 3, nC); sh.rowH(3, 20);
+    const lns = e.lines.slice().sort((a, b) => (a.ship || "").localeCompare(b.ship || "") || (a.order_num || "").localeCompare(b.order_num || ""));
+    const kv = [["# of Sub-Rentals", new Set(lns.map(l => l.order_id)).size], ["# of Routes", new Set(lns.map(l => l.route)).size], ["Total Units", lns.reduce((a, l) => a + l.qty, 0)]];
+    let r = 5;
+    kv.forEach(([k, v]) => { sh.set(r, 1, k, stKvLbl); sh.merge(r, 1, r, 2); sh.set(r, 3, v, kvVal); r++; });
+    const thr = r + 1; cols.forEach((h, i) => sh.set(thr, i + 1, h, i === 6 || i === 9 ? stHeaderL : stHeader)); sh.rowH(thr, 30); r = thr + 1;
+    lns.forEach((l, li) => {
+      const alt = li % 2 === 1; const url = RA_ORDER_URL(l.order_num), cu = RA_ORDER_URL(l.cust_order);
+      sh.set(r, 1, l.order_num, url ? linkXf("center", alt, 10) : dataXf(null, "center", alt), url ? { type: "ext", target: url } : null);
+      sh.set(r, 2, l.ship, dataXf(null, "center", alt)); sh.set(r, 3, l.ret, dataXf(null, "center", alt));
+      sh.set(r, 4, l.from, siteXf(l.from)); sh.set(r, 5, l.to, siteXf(l.to));
+      sh.set(r, 6, l.status_title, dataXf(null, "center", alt));
+      sh.set(r, 7, l.item_desc, reg.xf({ color: "FF333333", sz: 10, fill: alt ? "D6E4F0" : null, h: "left", v: "center", wrap: true, border: true }));
+      sh.set(r, 8, l.qty, dataXf(fmtCode.int, "right", alt));
+      sh.set(r, 9, l.cust_order || "", cu ? linkXf("center", alt, 10) : dataXf(null, "center", alt), cu ? { type: "ext", target: cu } : null);
+      sh.set(r, 10, l.job, dataXf(null, "left", alt)); r++;
+    });
+    sh.set(r, 7, "TOTAL", totalXf(null, "right")); sh.set(r, 8, lns.reduce((a, l) => a + l.qty, 0), totalXf(fmtCode.int, "right"));
+    [10, 11, 11, 6, 6, 11, 40, 8, 14, 34].forEach((w, i) => sh.setCol(i + 1, w));
+    sh.setFreeze(thr, 0);
+    itemSheets[e.tab_name] = sh;
+  });
+  /* Summary tabs (navy) */
+  function subCols() {
+    return [
+      { label: "Order #", width: 10, align: "center", linkSz: 10, get: r => r.order_num, link: r => bandRow[r.order_id] ? { type: "int", target: `'${bandRow[r.order_id].tab}'!A${bandRow[r.order_id].row}`, display: r.order_num } : (RA_ORDER_URL(r.order_num) ? { type: "ext", target: RA_ORDER_URL(r.order_num) } : null) },
+      { label: "Ship", width: 11, align: "center", get: r => r.ship }, { label: "Return", width: 11, align: "center", get: r => r.ret },
+      { label: "From", width: 7, site: true, get: r => r.from }, { label: "To", width: 7, site: true, get: r => r.to },
+      { label: "Status", width: 11, align: "center", get: r => r.status_title },
+      { label: "Customer Order", width: 14, align: "center", linkSz: 10, get: r => r.cust_order, link: r => r.cust_order ? { type: "ext", target: RA_ORDER_URL(r.cust_order) } : null },
+      { label: "Job", width: 34, align: "left", get: r => r.job },
+      { label: "Lines", width: 8, fmt: "int", get: r => r.line_count }, { label: "Units", width: 9, fmt: "int", get: r => r.units }, { label: "Days Out", width: 9, fmt: "int", get: r => r.days_out == null ? "" : r.days_out },
+    ];
+  }
+  function subTotals(rows) { return { "Lines": rows.reduce((a, r) => a + r.line_count, 0), "Units": rows.reduce((a, r) => a + r.units, 0) }; }
+  const subsSorted = m.subs.slice().sort((a, b) => (b.ship || "").localeCompare(a.ship || ""));
+  genTable(Sheet("Sub-Rental Summary", TAB_SUMMARY), "Internal Sub-Rental Summary — every sub-rental that shipped", subCols(), subsSorted, subTotals(subsSorted));
+  {
+    const rows = routeRows(m).sort((a, b) => b.units - a.units);
+    const cols = [
+      { label: "Route", width: 14, align: "left", get: r => r.route, link: r => m.routeTabMap[r.route] ? { type: "int", target: `'${m.routeTabMap[r.route]}'!A1`, display: r.route } : null },
+      { label: "From", width: 7, site: true, get: r => r.from }, { label: "To", width: 7, site: true, get: r => r.to },
+      { label: "# Sub-Rentals", width: 13, fmt: "int", get: r => r.count }, { label: "Lines", width: 9, fmt: "int", get: r => r.line_count }, { label: "Units", width: 10, fmt: "int", get: r => r.units },
+      { label: "Avg Units", width: 10, fmt: "dec", get: r => r.avg }, { label: "Top ItemCode", width: 24, align: "left", get: r => r.top_item },
+      { label: "First Ship", width: 11, align: "center", get: r => r.first }, { label: "Last Ship", width: 11, align: "center", get: r => r.last },
+    ];
+    genTable(Sheet("Route Summary", TAB_SUMMARY), "Internal Sub-Rental Route Summary", cols, rows, { "# Sub-Rentals": rows.reduce((a, r) => a + r.count, 0), "Lines": rows.reduce((a, r) => a + r.line_count, 0), "Units": rows.reduce((a, r) => a + r.units, 0) });
+  }
+  {
+    const rows = equipRows(m).sort((a, b) => b.units - a.units);
+    const cols = [
+      { label: "Equipment", width: 42, align: "left", get: r => r.display }, { label: "ItemCode", width: 22, align: "left", get: r => r.item_code }, { label: "Category", width: 18, align: "left", get: r => r.category },
+      { label: "# Sub-Rentals", width: 12, fmt: "int", get: r => r.count }, { label: "Units", width: 10, fmt: "int", get: r => r.units },
+      { label: "From DE", width: 9, fmt: "int", get: r => r.de }, { label: "From NJ", width: 9, fmt: "int", get: r => r.nj }, { label: "From NV", width: 9, fmt: "int", get: r => r.nv }, { label: "From MC", width: 9, fmt: "int", get: r => r.mc },
+      { label: "Routes", width: 30, align: "left", get: r => r.routes },
+    ];
+    const T = k => rows.reduce((a, r) => a + r[k], 0);
+    genTable(Sheet("Equipment Summary", TAB_SUMMARY), "Internal Sub-Rental Equipment Summary", cols, rows, { "Units": T("units"), "From DE": T("de"), "From NJ": T("nj"), "From NV": T("nv"), "From MC": T("mc") });
+  }
+  {
+    const rows = siteRows(m).sort((a, b) => b.lent_units - a.lent_units);
+    const cols = [
+      { label: "Site", width: 8, site: true, get: r => r.site }, { label: "Sub-Rentals Out", width: 15, fmt: "int", get: r => r.lent_count }, { label: "Units Lent", width: 12, fmt: "int", get: r => r.lent_units },
+      { label: "Sub-Rentals In", width: 14, fmt: "int", get: r => r.borrowed_count }, { label: "Units Borrowed", width: 14, fmt: "int", get: r => r.borrowed_units }, { label: "Net Units", width: 11, fmt: "int", get: r => r.net },
+      { label: "Main Partner", width: 13, site: true, get: r => r.partner },
+    ];
+    genTable(Sheet("Site Summary", TAB_SUMMARY), "Internal Sub-Rental Site Summary — each sub-rental counts for both ends", cols, rows, null);
+  }
+  {
+    const rows = itemcodeRows(m).sort((a, b) => b.units - a.units);
+    const cols = [
+      { label: "Tab Label", width: 22, align: "left", get: r => r.tab_label, link: r => ({ type: "int", target: `'${r.tab_name}'!A1`, display: r.tab_label }) },
+      { label: "ItemCode", width: 22, align: "left", get: r => r.item_code }, { label: "Master Description", width: 38, align: "left", get: r => r.master_desc },
+      { label: "# Sub-Rentals", width: 12, fmt: "int", get: r => r.count }, { label: "# Routes", width: 10, fmt: "int", get: r => r.routes }, { label: "Units", width: 10, fmt: "int", get: r => r.units },
+    ];
+    genTable(Sheet("ItemCode Summary", TAB_SUMMARY), "ItemCode Summary — featured fixtures + your added ItemCodes", cols, rows, { "Units": rows.reduce((a, r) => a + r.units, 0) });
+  }
+  m.lendSites.forEach(sc => {
+    const rows = subsSorted.filter(s => s.from === sc);
+    genTable(Sheet(`Sub-Rentals - from ${sc}`, TAB_SUMMARY), `Internal Sub-Rentals lent by ${sc}`, subCols(), rows, subTotals(rows));
+  });
+  m.itemcodeEntries.forEach(e => { if (itemSheets[e.tab_name]) sheets.push(itemSheets[e.tab_name]); });
+  m.routeNames.forEach(rn => { if (routeSheets[rn]) sheets.push(routeSheets[rn]); });
+  return buildWorkbook(sheets, reg.xml());
+}
+
+/* ===================== EXPORTS ===================== */
+let RAW = null; // last loaded raw window {headers,lines,start,end,fetchedAt,meta}
+function reprocess() {
+  if (!RAW || !state.model) return;
+  const keepFetched = state.model.fetchedAt, keepMeta = state.model.meta;
+  const model = processData(RAW, state.start, state.end);
+  model.fetchedAt = keepFetched; model.meta = keepMeta;
+  state.model = model; renderSidebar(); renderStrip(); render();
+}
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, "-"); }
+function exportFullXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const bytes = buildFullWorkbook(state.model);
+    downloadBlob(bytes, `Internal Sub-Rentals ${state.model.start} to ${state.model.end}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    const nSheets = 5 + state.model.lendSites.length + state.model.itemcodeEntries.length + state.model.routeNames.length;
+    Diag.info("export", "full XLSX built", { bytes: bytes.length, sheets: nSheets });
+    toast(`Full XLSX downloaded (${nSheets} tabs)`, "success");
+  } catch (e) { Diag.error("export", "full XLSX failed", { message: e.message, stack: e.stack }); toast("XLSX export failed: " + e.message, "error"); }
+}
+function parseNum(txt) { if (txt == null) return null; const t = String(txt).trim(); if (t === "") return null; if (/%$/.test(t)) { const n = parseFloat(t.replace(/[%,]/g, "")); return isFinite(n) ? n / 100 : t; } const cleaned = t.replace(/[$,]/g, ""); if (/^-?\d+(\.\d+)?$/.test(cleaned)) { const n = parseFloat(cleaned); return isFinite(n) ? n : t; } return t; }
+function exportViewXlsx() {
+  try {
+    const reg = StyleReg();
+    const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left" });
+    const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+    function dataXf(align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+    const tables = document.querySelectorAll("#content table.grid");
+    if (!tables.length) { toast("No table in this view to export", "error"); return; }
+    const sh = Sheet(currentViewLabel().slice(0, 31) || "View", TAB_SUMMARY);
+    sh.set(1, 1, currentViewLabel() + "  —  " + state.model.start + " to " + state.model.end, stTitle);
+    let r = 3;
+    tables.forEach((tbl, ti) => {
+      if (ti > 0) r++;
+      const heads = [...tbl.querySelectorAll("thead th")].map(th => th.textContent.replace(/[▲▼]/g, "").trim());
+      heads.forEach((h, i) => sh.set(r, i + 1, h, stHeader)); r++;
+      const bodyRows = tbl.querySelectorAll("tbody tr");
+      bodyRows.forEach((tr, ri) => {
+        const tds = [...tr.children]; const alt = ri % 2 === 1;
+        tds.forEach((td, i) => { const raw = td.textContent.trim(); const v = parseNum(raw); sh.set(r, i + 1, v == null ? "" : v, dataXf(typeof v === "number" ? "right" : "left", alt)); });
+        r++;
+      });
+    });
+    const ncol = Math.max(...[...tables[0].querySelectorAll("thead th")].map((_, i) => i)) + 1;
+    for (let c = 1; c <= ncol; c++) sh.setCol(c, 16);
+    const bytes = buildWorkbook([sh], reg.xml());
+    downloadBlob(bytes, `Internal Sub-Rentals ${safeName(currentViewLabel())} ${dateStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    toast("View XLSX downloaded", "success");
+  } catch (e) { Diag.error("export", "view XLSX failed", { message: e.message }); toast("View export failed: " + e.message, "error"); }
+}
+function buildStandaloneHtml() {
+  const data = RAW ? { headers: RAW.headers, lines: RAW.lines, start: state.model.start, end: state.model.end, fetchedAt: state.model.fetchedAt, userItems: loadUserItems(), sites: state.sites ? [...state.sites] : null } : {};
+  const dataJson = JSON.stringify(data);
+  /* Built ONLY from pristine boot-captured copies (STYLE_PRISTINE / INITIAL_BODY /
+     APP_JS_PRISTINE) — never from the live DOM, which the claude.ai artifact
+     shell mutates (theme stamps, injected styles, rewritten stylesheet text).
+     The embedded JSON escapes "<" so a closing script tag can never terminate the block. */
+  return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>MLL Internal Sub-Rentals — " + state.model.start + " to " + state.model.end +
+    "</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style id=\"mll-app-css\">" + STYLE_PRISTINE + "</style></head><body>" + INITIAL_BODY +
+    "<script id=\"mll-snapshot-data\">window.__EMBEDDED_DATA__=" + JSON.stringify(dataJson).replace(/</g, "\\u003c") + ";window.__EXPORT_TS__=" + (state.model.fetchedAt || Date.now()) + ";<\/script>" +
+    "<script id=\"mll-app\">" + APP_JS_PRISTINE + "<\/script></body></html>";
+}
+function exportHtml() {
+  if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+  downloadBlob(strBytes(buildStandaloneHtml()), `MLL Internal Sub-Rentals ${state.model.start} to ${state.model.end}.html`, "text/html");
+  toast("Interactive HTML downloaded", "success");
+}
+
+/* ===================== PROMOTE / SYNC ===================== */
+function verGt(a, b) { if (String(a).toLowerCase().startsWith("beta")) return true; const pa = String(a).split("."), pb = String(b).split("."); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = parseInt(pa[i]) || 0, y = parseInt(pb[i]) || 0; if (x !== y) return x > y; } return false; }
+function pendingChanges() { return CHANGELOG.filter(e => verGt(e.v, PROD_BASELINE_VERSION)); }
+function openPromote() {
+  document.getElementById("promote-prod-ver").textContent = "v" + PROD_BASELINE_VERSION;
+  document.getElementById("promote-confirm-note").style.display = "none";
+  const pend = pendingChanges(); const box = document.getElementById("promote-changes"); const ap = document.getElementById("promote-approve");
+  if (!pend.length) { box.innerHTML = `<div style="color:var(--muted);">✓ Beta is in sync with Production (v${PROD_BASELINE_VERSION}). Nothing to promote.</div>`; ap.disabled = true; ap.style.opacity = .5; }
+  else { box.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">${pend.length} pending change(s):</div>` + pend.map(e => `<div style="margin-bottom:6px;"><strong>v${e.v}</strong> <span style="color:var(--muted);">(${e.date})</span><br>${esc(e.desc)}</div>`).join(""); ap.disabled = false; ap.style.opacity = 1; ap.textContent = "Approve Promotion"; }
+  showModal("promote-modal");
+}
+function approvePromote() {
+  const pend = pendingChanges();
+  try { localStorage.setItem(KEY_NS + "promote_request_v1", JSON.stringify({ type: "promote", fromVersion: APP_VERSION, prodBaseline: PROD_BASELINE_VERSION, changes: pend, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("promote-confirm-note"); n.innerHTML = `✓ <strong>Promotion approved</strong> — ${pend.length} change(s).<br>To execute, tell Claude: <strong>"promote internal subrental beta to production"</strong>.`; n.style.display = "block";
+  const ap = document.getElementById("promote-approve"); ap.disabled = true; ap.style.opacity = .5; ap.textContent = "Approved ✓";
+}
+function openSync() { document.getElementById("sync-prod-ver").textContent = "v" + PROD_BASELINE_VERSION; document.getElementById("sync-confirm-note").style.display = "none"; const a = document.getElementById("sync-approve"); a.disabled = false; a.style.opacity = 1; a.textContent = "Approve Sync"; showModal("sync-modal"); }
+function approveSync() {
+  try { localStorage.setItem(KEY_NS + "sync_request_v1", JSON.stringify({ type: "sync", prodBaseline: PROD_BASELINE_VERSION, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("sync-confirm-note"); n.innerHTML = `✓ <strong>Sync approved.</strong> Tell Claude: <strong>"sync internal subrental beta from production"</strong>.`; n.style.display = "block";
+  const a = document.getElementById("sync-approve"); a.disabled = true; a.style.opacity = .5; a.textContent = "Approved ✓";
+}
+
+/* ===================== FEATURES + DIAGNOSTICS + STRESS ===================== */
+function openFeatures() {
+  const f = loadFlags(); const body = document.getElementById("features-body");
+  body.innerHTML = FLAG_DEFS.map(d => `<div class="feat-toggle"><label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-flag="${d.key}" ${f[d.key] ? "checked" : ""} style="margin-top:2px;"><span><strong>${esc(d.label)}</strong><br><span style="color:var(--muted); font-size:11.5px;">${esc(d.desc)}</span></span></label></div>`).join("") + `<p style="color:var(--muted); font-size:11.5px; margin-top:10px;">Changes apply on next Reload.</p>`;
+  body.querySelectorAll("input[data-flag]").forEach(cb => cb.onchange = () => { const fl = loadFlags(); fl[cb.getAttribute("data-flag")] = cb.checked; saveFlags(fl); toast("Flag saved — reload to apply", "success"); });
+  showModal("features-modal");
+}
+function openDiag() {
+  document.getElementById("diag-ver").textContent = `v${APP_VERSION} (${APP_BUILD}) · ${MLL_ENV}`;
+  const m = state.model; const kv = document.getElementById("diag-kvs");
+  const rows = [["Version", `${APP_VERSION} (${MLL_ENV})`], ["Runtime", (window.claude && typeof window.claude.use === "function") ? `claude.use present \u00b7 mcp ${bridgeStatus()}` : "no claude runtime (outside the artifact viewer)"], ["Window", m ? `${m.start} → ${m.end}` : "n/a"], ["Sub-Rentals", m ? m.subs.length : 0], ["Routes", m ? m.routeNames.length : 0], ["Units", m ? intf(m.subs.reduce((a, s) => a + s.units, 0)) : 0], ["Excluded by category", m ? `${intf(m.excludedUnits)} units / ${intf(m.excludedLines)} lines` : "n/a"], ["Unmapped borrowers", m ? m.unmappedBorrowers : 0], ["ItemCode tabs", m ? m.itemcodeEntries.length : 0], ["Last load", m && m.meta ? `${m.meta.ms}ms (${m.meta.cacheHits}/${m.meta.months} cached, ${m.meta.bridgeCalls} bridge calls)` : "n/a"], ["Data as of", m && m.fetchedAt ? new Date(m.fetchedAt).toLocaleString() : "n/a"]];
+  kv.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${esc(v)}</div>`).join("");
+  document.getElementById("diag-log").textContent = Diag.dump();
+  showModal("diag-modal");
+}
+async function runStress() {
+  const n = Math.max(1, Math.min(50, si(document.getElementById("stress-n").value) || 20));
+  const out = document.getElementById("stress-out"); const times = [];
+  out.textContent = `Running ${n} cold passes…\n`;
+  for (let i = 0; i < n; i++) {
+    clearMonthCache();
+    const t0 = performance.now();
+    try { const raw = await loadWindow(state.start, state.end, { forceFresh: true }); processData(raw, state.start, state.end); }
+    catch (e) { out.textContent += `pass ${i + 1}: ERROR ${e.message}\n`; continue; }
+    const dt = Math.round(performance.now() - t0); times.push(dt);
+    out.textContent += `pass ${i + 1}: ${dt}ms\n`; out.scrollTop = out.scrollHeight;
+  }
+  if (times.length) { const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length); const mn = Math.min(...times), mx = Math.max(...times); out.textContent += `\n${times.length}/${n} OK · avg ${avg}ms · min ${mn}ms · max ${mx}ms`; Diag.info("stress", "complete", { passes: times.length, avg, mn, mx }); }
+}
+
+/* ===================== LOAD + RENDER ORCHESTRATION ===================== */
+async function doLoad(opts) {
+  opts = opts || {};
+  showLoading(true); setProgress("Querying Rental Advantage…");
+  try {
+    let raw;
+    if (IS_EXPORT) {
+      const d = typeof window.__EMBEDDED_DATA__ === "string" ? JSON.parse(window.__EMBEDDED_DATA__) : window.__EMBEDDED_DATA__;
+      raw = { headers: d.headers || [], lines: d.lines || [], meta: { months: 0, cacheHits: 0, fetched: 0, bridgeCalls: 0, ms: 0 } };
+      window.__EMBEDDED_UI__ = { userItems: d.userItems || null, sites: Array.isArray(d.sites) ? d.sites : null };
+      if (window.__EMBEDDED_UI__.sites) state.sites = new Set(window.__EMBEDDED_UI__.sites.filter(x => x !== "FL"));
+      state.start = d.start; state.end = d.end; RAW = raw;
+      const model = processData(raw, d.start, d.end); model.fetchedAt = d.fetchedAt || Date.now();
+      state.model = model; renderSidebar(); renderStrip(); render();
+      showLoading(false); return;
+    }
+    raw = await loadWindow(state.start, state.end, { progress: setProgress, forceFresh: opts.forceFresh });
+    RAW = raw;
+    setProgress("Processing…");
+    const model = processData(raw, state.start, state.end);
+    state.model = model;
+    renderSidebar(); renderStrip(); render();
+  } catch (e) {
+    Diag.error("load", "failed", { message: e.message, stack: e.stack });
+    document.getElementById("content").innerHTML = `<div class="empty-state">Load failed: ${esc(e.message)}<br><br><span style="display:inline-block; max-width:680px; text-align:left; font-size:12.5px; line-height:1.5;">${diagnoseLoadError(e)}</span><br><br>Open Diagnostics for details, or try Reload.</div>`;
+    toast("Load failed: " + e.message, "error");
+  } finally { showLoading(false); }
+}
+
+function syncDateInputs() {
+  const p = state.preset;
+  if (p !== "custom") { const r = computePreset(p); if (r) { state.start = r.start; state.end = r.end; } }
+  document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end;
+}
+
+/* Wrap appbar + filterbar + summary-strip in one sticky block so the header
+   info stays pinned to the top while the sidebar/tables scroll beneath it.
+   Runs in the live artifact and the offline HTML snapshot. */
+function lockHeader() {
+  try {
+    if (document.querySelector(".sticky-header")) return;
+    const app = document.querySelector(".app");
+    const bar = document.querySelector("header.appbar");
+    const fb = document.querySelector(".filterbar");
+    const strip = document.querySelector(".summary-strip");
+    if (app && bar) {
+      const wrap = document.createElement("div"); wrap.className = "sticky-header";
+      app.insertBefore(wrap, bar);
+      [bar, fb, strip].forEach(el => { if (el) wrap.appendChild(el); });
+    }
+  } catch (e) { Diag.warn("ui", "sticky header wrap failed", { msg: e.message }); }
+}
+
+/* ===================== BOOT ===================== */
+function boot() {
+  applyTheme(getStoredTheme());
+  document.getElementById("ver-label").textContent = `v${APP_VERSION}`;
+  if (IS_BETA && !IS_EXPORT) { document.getElementById("beta-badge").style.display = "inline-block"; document.querySelectorAll(".beta-only").forEach(b => b.style.display = "inline-block"); }
+  if (IS_EXPORT) {
+    // offline snapshot: hide all live/non-functional controls. The date-range
+    // picker + presets can't refetch in an offline snapshot, so remove them
+    // entirely (dead interface). Search still works (filters in memory); the
+    // covered window is shown in the summary strip.
+    ["reload-btn", "export-btn", "diag-btn", "features-btn", "stress-btn", "promote-btn", "sync-btn"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    document.querySelectorAll(".datectl").forEach(el => { el.style.display = "none"; });
+    const sub = document.querySelector(".ml-brand .subtitle"); if (sub) sub.textContent = "Internal Sub-Rentals (Snapshot)";
+  }
+  lockHeader();
+
+  // default window
+  state.preset = "ytd"; const r0 = computePreset("ytd"); state.start = r0.start; state.end = r0.end;
+  if (!IS_EXPORT) { document.getElementById("start-date").value = state.start; document.getElementById("end-date").value = state.end; }
+
+  // events
+  if (!IS_EXPORT) {
+    document.getElementById("preset").addEventListener("change", e => { state.preset = e.target.value; if (state.preset !== "custom") { syncDateInputs(); } });
+    document.getElementById("apply-btn").addEventListener("click", () => {
+      if (state.preset === "custom") { state.start = document.getElementById("start-date").value; state.end = document.getElementById("end-date").value; }
+      else syncDateInputs();
+      if (!state.start || !state.end || state.start > state.end) { toast("Invalid date range", "error"); return; }
+      if (state.start < HISTORY_FLOOR) { state.start = HISTORY_FLOOR; document.getElementById("start-date").value = state.start; toast("Clamped to history floor 2021-03-01", "success"); }
+      state.view = "subs"; doLoad();
+    });
+    document.getElementById("start-date").addEventListener("change", () => { state.preset = "custom"; document.getElementById("preset").value = "custom"; });
+    document.getElementById("end-date").addEventListener("change", () => { state.preset = "custom"; document.getElementById("preset").value = "custom"; });
+    document.getElementById("reload-btn").addEventListener("click", () => doLoad({ forceFresh: true }));
+    document.getElementById("export-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("export-menu").classList.toggle("open"); });
+    document.getElementById("export-menu").addEventListener("click", e => { const b = e.target.closest("button[data-export]"); if (!b) return; document.getElementById("export-menu").classList.remove("open"); const k = b.getAttribute("data-export"); if (k === "xlsx-full") exportFullXlsx(); else if (k === "xlsx-view") exportViewXlsx(); else if (k === "html") exportHtml(); });
+    document.addEventListener("click", () => document.getElementById("export-menu").classList.remove("open"));
+    document.getElementById("diag-btn").addEventListener("click", openDiag);
+    document.getElementById("features-btn").addEventListener("click", openFeatures);
+    document.getElementById("stress-btn").addEventListener("click", () => { document.getElementById("stress-out").textContent = "Idle."; showModal("stress-modal"); });
+    document.getElementById("stress-run").addEventListener("click", runStress);
+    document.getElementById("promote-btn").addEventListener("click", openPromote);
+    document.getElementById("sync-btn").addEventListener("click", openSync);
+    document.getElementById("promote-approve").addEventListener("click", approvePromote);
+    document.getElementById("sync-approve").addEventListener("click", approveSync);
+    document.getElementById("diag-copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(Diag.dump()); toast("Log copied", "success"); });
+    document.getElementById("diag-clear").addEventListener("click", () => { Diag.clear(); document.getElementById("diag-log").textContent = Diag.dump(); });
+    document.getElementById("diag-test").addEventListener("click", async () => { try { const r = await sqlQuery("SELECT 1 AS ok -- n:" + Date.now()); toast("DB OK: " + JSON.stringify(r[0]), "success"); } catch (e) { toast("DB test failed: " + e.message, "error"); } });
+    document.getElementById("diag-clearcache").addEventListener("click", () => { const n = clearMonthCache(); toast(`Cleared ${n} cached month(s)`, "success"); });
+  }
+  document.getElementById("theme-btn").addEventListener("click", () => { const t = getStoredTheme() === "dark" ? "light" : "dark"; setStoredTheme(t); applyTheme(t); });
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.getAttribute("data-close"))));
+  document.querySelectorAll(".modal").forEach(mo => mo.addEventListener("click", e => { if (e.target === mo) mo.classList.remove("open"); }));
+
+  // search (debounced)
+  let st; document.getElementById("search").addEventListener("input", e => { clearTimeout(st); st = setTimeout(() => { state.search = e.target.value.trim(); render(); }, 200); });
+  // keep the table-header offset correct when the window/summary block resizes
+  window.addEventListener("resize", () => { clearTimeout(window.__rz); window.__rz = setTimeout(setStickyOffsets, 120); });
+
+  // delegated nav + in-table goto + sort
+  const scEl = document.getElementById("site-chips");
+  if (scEl) scEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-site]"); if (!b || !state.model) return;
+    const code = b.getAttribute("data-site");
+    if (code === "__ALL__") state.sites = new Set(state.model.availSites);
+    else if (code === "__NONE__") state.sites = new Set();
+    else { if (state.sites.has(code)) state.sites.delete(code); else state.sites.add(code); }
+    saveSiteSel(); reprocess();
+  });
+  document.getElementById("sidebar").addEventListener("click", e => { const a = e.target.closest("a.navlink"); if (!a) return; state.view = a.getAttribute("data-view"); state.search = ""; document.getElementById("search").value = ""; render(); window.scrollTo(0, 0); });
+  document.getElementById("content").addEventListener("click", e => {
+    const rem = e.target.closest("[data-remove-item]"); if (rem) { removeItemCode(rem.getAttribute("data-remove-item")); return; }
+    if (e.target.id === "add-item-btn") { const inp = document.getElementById("add-item-input"); addItemCode(inp ? inp.value : ""); return; }
+    const rst = e.target.closest("[data-restore-items]"); if (rst) { const cfg = loadUserItems(); cfg.removed = []; saveUserItems(cfg); reprocess(); toast("All removed ItemCodes restored", "success"); return; }
+    const goto = e.target.closest("[data-goto]"); if (goto) { e.preventDefault(); state.view = goto.getAttribute("data-goto"); state.search = ""; document.getElementById("search").value = ""; render(); document.querySelectorAll("nav.sidebar a.navlink").forEach(a => a.classList.toggle("active", a.getAttribute("data-view") === state.view)); window.scrollTo(0, 0); return; }
+    const thEl = e.target.closest("th[data-sort]"); if (thEl) { const key = thEl.getAttribute("data-sort"), view = thEl.getAttribute("data-view"); const cur = state.sort[view] || {}; state.sort[view] = { key, dir: (cur.key === key && cur.dir === "desc") ? "asc" : "desc" }; render(); }
+  });
+
+  doLoad();
+}
+/* ---------- Filters collapse (2026-09-28) ----------
+   Dave asked for the ROR tab's Filters button on every module. The class lands
+   on <html> rather than on the elements: the headline metrics are rebuilt by
+   innerHTML on every render, so an element-level class would not survive a
+   reload — and a root class is the one thing neither export builder carries,
+   so a collapsed state can never ship inside an exported snapshot.
+   This lives inside #mll-app on purpose: that script IS carried into the
+   export, so the Filters button works there too. */
+(function () {
+  function wire() {
+    var btn = document.getElementById("btn-filters");
+    if (!btn) return;
+    var FK = (typeof KEY_NS !== "undefined" ? KEY_NS : "mll_isubrental_") + "filterbar_open";
+    function set(open) {
+      document.documentElement.classList.toggle("mll-fb-collapsed", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.title = open ? "Hide the filters and the headline metrics to give the table more room" : "Show the filters and the headline metrics";
+      try { localStorage.setItem(FK, open ? "1" : "0"); } catch (e) {}
+    }
+    var saved = "1"; try { saved = localStorage.getItem(FK) || "1"; } catch (e) {}
+    set(saved !== "0");
+    btn.addEventListener("click", function () {
+      set(document.documentElement.classList.contains("mll-fb-collapsed"));
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+</script>
+</body>
+</html>
+
+</body></html>

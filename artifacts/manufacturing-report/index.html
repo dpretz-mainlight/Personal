@@ -1,0 +1,1917 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL Manufacturing Report",
+  "schemaVersion": 1,
+  "description": "MLL Manufacturing Report \u2014 every Manufacturing Order paired with its linked component Purchase Order, windowed on the date the units were ACTUALLY RECEIVED rather than the MO date or the PO date. MO Summary, Line Detail, Item Rollup, Open / Not Received and Data Flags; MO required-by drives an on-time variance, receipts that straddle a month split by line. Styled 5-tab XLSX export + offline interactive HTML snapshot. Live on claude.ai Code artifacts: data through the artifact runtime's mcp capability (claude.use) on the shared \"Rental Advantage DB\" connector; exports via the downloads capability.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Manufacturing Report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="mll-app-css">
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --orange-fill: #FCE3C8; --orange-text: #9A4E00; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --total-bg: #1B1B1A; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; --navy: #1F4E79; --teal: #2C7873; --slate: #5C4D8C; }
+[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; --navy: #3A6CA0; --teal: #3E9A93; --slate: #8273B8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot { background: #6B7280; animation: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.18); }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"], .field input[type="date"], .field select { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; }
+.field input[type="text"]#search { min-width: 220px; }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+/* Filters collapse (2026-09-28): the controls and the headline KPI row fold
+   away; the summary strip deliberately does not — it is the scope readout.
+   On <html> because .kpis is rebuilt by innerHTML on every render. */
+html.mll-fb-collapsed .filterbar, html.mll-fb-collapsed .kpis { display: none !important; }
+#btn-filters[aria-expanded="false"] { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.4); }
+#btn-filters .fb-caret { display: inline-block; font-size: 9px; margin-left: 5px; opacity: 0.8; transition: transform 0.15s; }
+#btn-filters[aria-expanded="false"] .fb-caret { transform: rotate(-90deg); }
+.layout { display: flex; flex: 1; min-height: 0; }
+nav.sidebar { width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 14px 0; overflow-y: auto; }
+nav.sidebar .nav-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; padding: 12px 18px 5px; }
+nav.sidebar a { display: flex; align-items: center; gap: 8px; padding: 7px 18px; color: var(--text); text-decoration: none; font-size: 13px; cursor: pointer; border-left: 3px solid transparent; }
+nav.sidebar a:hover { background: var(--surface-hover); }
+nav.sidebar a.active { background: var(--surface-expanded); border-left-color: var(--ml-red); font-weight: 600; }
+nav.sidebar a .dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+nav.sidebar a .dot.navy { background: var(--navy); } nav.sidebar a .dot.teal { background: var(--teal); } nav.sidebar a .dot.slate { background: var(--slate); }
+nav.sidebar a .count { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+main.content { flex: 1; padding: 0 22px 60px; max-width: 100%; overflow: auto; min-width: 0; }
+.view-head { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 16px 0 10px; }
+.view-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; flex-wrap: wrap; }
+.view-title h1 { font-size: 19px; font-weight: 650; margin: 0; }
+.view-title .pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+.view-title .pill.navy { background: var(--navy); } .view-title .pill.teal { background: var(--teal); } .view-title .pill.slate { background: var(--slate); }
+.view-status { margin-left: auto; font-size: 19px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.view-status .vs-lbl { color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.view-status.st-good { color: var(--green-text); }
+.view-status.st-part { color: var(--yellow-text); }
+.view-status.st-bad { color: var(--red-text); }
+.view-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 16px; box-shadow: var(--shadow); min-width: 130px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--ml-red)); }
+.kpi .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.kpi .k-value { font-size: 22px; font-weight: 600; margin-top: 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.hdr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); padding: 12px 16px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 22px; font-size: 12.5px; }
+.hdr-card .hk { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.hdr-card .hv { font-weight: 600; margin-top: 1px; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: visible; box-shadow: var(--shadow); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { position: sticky; top: var(--vhh, 0px); z-index: 6; background: var(--header-row-bg); border-bottom: 1px solid var(--border); box-shadow: inset 0 -1px 0 var(--border); padding: 9px 11px; text-align: right; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; user-select: none; white-space: nowrap; }
+table.grid thead th.text-left { text-align: left; }
+table.grid thead th:hover { color: var(--ml-red); }
+table.grid thead th .sort-ind { display: inline-block; width: 0; height: 0; margin-left: 4px; vertical-align: middle; opacity: 0.4; }
+table.grid thead th.sort-asc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid var(--ml-red); opacity: 1; }
+table.grid thead th.sort-desc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ml-red); opacity: 1; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody tr:hover { background: var(--surface-hover); }
+table.grid tbody td { padding: 8px 11px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid tbody td.text-left { text-align: left; white-space: normal; }
+table.grid tbody td.strong { font-weight: 600; }
+a.link { color: var(--ml-red); text-decoration: none; font-weight: 600; cursor: pointer; }
+a.link:hover { text-decoration: underline; }
+a.link.muted { color: var(--navy); }
+.neg { color: var(--red-text); }
+.pos { color: var(--green-text); }
+.zero { color: var(--muted); opacity: 0.5; }
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important; font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 9px 11px; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+.badge.ok { background: var(--green-fill); color: var(--green-text); }
+.badge.warn { background: var(--yellow-fill); color: var(--yellow-text); }
+.badge.over { background: var(--orange-fill); color: var(--orange-text); }
+.badge.bad { background: var(--red-fill); color: var(--red-text); }
+.badge.gray { background: var(--gray-fill); color: var(--gray-text); }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--ml-red); cursor: pointer; text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 720px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+.export-menu { position: relative; }
+.export-menu .menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 280px; padding: 6px 0; z-index: 30; }
+.export-menu .menu.open { display: block; }
+.export-menu .menu button { display: block; width: 100%; background: transparent; color: var(--text); text-align: left; padding: 8px 14px; border: none; border-radius: 0; font-size: 13px; }
+.export-menu .menu button:hover { background: var(--surface-hover); }
+.feat-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12.5px; }
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.97; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 100; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay .progress { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+.sticky-header { position: sticky; top: 0; z-index: 50; background: var(--bg); box-shadow: 0 2px 6px rgba(0,0,0,0.10); }
+.mode-hide { display: none !important; }
+.ms { position: relative; }
+.ms > button { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; min-width: 120px; text-align: left; }
+.ms > button:hover { background: var(--surface-hover); }
+.ms .ms-panel { display: none; position: absolute; top: 100%; left: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 170px; padding: 8px 10px; z-index: 40; }
+.ms .ms-panel.open { display: block; }
+.ms .ms-panel label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 4px 2px; cursor: pointer; white-space: nowrap; }
+.ms .ms-panel .ms-actions { display: flex; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.ms .ms-panel .ms-actions a { color: var(--ml-red); font-size: 11.5px; cursor: pointer; text-decoration: none; font-weight: 600; }
+.ms .ms-panel .ms-actions a:hover { text-decoration: underline; }
+@media (max-width: 860px) { .layout { flex-direction: column; } nav.sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; padding: 8px; } nav.sidebar .nav-group-label { width: 100%; } }
+
+/* ============ Manufacturing Report additions (v1.0.0) ============ */
+/* Sidebar dot colours for the two "beyond the period" views. */
+.dot.amber { background: #8C5800; }
+.dot.red { background: #9C1F1F; }
+
+/* A timing badge with nothing to compare against — an MO with no required-by. */
+.badge.none { background: transparent; color: var(--muted); border: 1px dashed var(--border-strong); }
+
+/* Manufacturing order numbers link into RA (v1.1.0). The class stays on the
+   anchor so the number keeps its tabular figures and never breaks mid-token. */
+.mo-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* Chips that qualify a row's numbers rather than decorate them. */
+.flag-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; vertical-align: middle; }
+.flag-chip.split { background: var(--yellow-fill, #FCEFC8); color: var(--yellow-text, #8C5800); }
+.flag-chip.zero, .flag-chip.zero_cost, .flag-chip.over_complete { background: var(--red-fill, #F8D7D7); color: var(--red-text, #9C1F1F); }
+.flag-chip.header_drift { background: var(--yellow-fill, #FCEFC8); color: var(--yellow-text, #8C5800); }
+
+/* A row whose money is known to be overstated. Tinted, never hidden. */
+table.grid tbody tr.row-flag { background: rgba(156, 31, 31, 0.055); }
+table.grid tbody tr.row-flag:hover { background: rgba(156, 31, 31, 0.10); }
+[data-theme="dark"] table.grid tbody tr.row-flag { background: rgba(240, 132, 132, 0.09); }
+[data-theme="dark"] table.grid tbody tr.row-flag:hover { background: rgba(240, 132, 132, 0.15); }
+
+/* An em dash that means "RA does not populate this", not "zero". */
+.muted-dash { color: var(--muted); cursor: help; border-bottom: 1px dotted var(--border-strong); }
+
+.empty-cell { text-align: center !important; color: var(--muted); padding: 26px 10px !important; font-style: italic; }
+.view-scope { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 8px; }
+.summary-strip .strip-warn strong { color: var(--yellow-text, #8C5800); }
+.ms-note { padding: 7px 10px 2px; font-size: 11px; color: var(--muted); line-height: 1.45; border-top: 1px solid var(--border); margin-top: 4px; }
+
+/* Column widths come from a per-view <colgroup> of percentages, so the tables
+   track the window instead of their content. Each view keeps a min-width floor:
+   above it the table is 100% of the pane; below it the page scrolls sideways
+   rather than ellipsising the dollar figures. (Used Sales v1.3.0 pattern.) */
+table.grid { table-layout: fixed; width: 100%; }
+table.grid th { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
+table.grid td.text-left { overflow-wrap: break-word; }
+/* Short status/site tokens must never break mid-word. */
+table.grid td.text-left .mo-num, table.grid td.nobreak { overflow-wrap: normal; word-break: keep-all; }
+table.grid.summary-tbl { min-width: 1340px; }
+table.grid.lines-tbl { min-width: 1420px; }
+table.grid.items-tbl { min-width: 1180px; }
+table.grid.open-tbl { min-width: 1360px; }
+table.grid.flags-tbl { min-width: 980px; }
+
+/* ---- Basis dialog ---- */
+.basis-body { font-size: 13px; line-height: 1.55; }
+.basis-body p { margin: 0 0 12px; }
+.basis-table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 12.5px; }
+.basis-table th { text-align: left; vertical-align: top; white-space: nowrap; padding: 8px 12px 8px 0;
+  font-weight: 700; color: var(--text); border-bottom: 1px solid var(--border); width: 1%; }
+.basis-table td { vertical-align: top; padding: 8px 0; color: var(--muted);
+  border-bottom: 1px solid var(--border); line-height: 1.5; }
+.basis-table code { font-family: "SF Mono", Consolas, Menlo, monospace; font-size: 11.5px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; }
+.basis-yes, .basis-no, .basis-ref { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 9px;
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+.basis-yes { background: var(--green-fill, #DFF3E0); color: var(--green-text, #1F6B2A); }
+.basis-no { background: var(--red-fill, #F8D7D7); color: var(--red-text, #9C1F1F); }
+.basis-ref { background: var(--yellow-fill, #FCEFC8); color: var(--yellow-text, #8C5800); }
+.basis-note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">Manufacturing Report</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box off" id="refresh-box" title="Last data pull from Rental Advantage"><span class="dot"></span><span id="refresh-label">Idle</span></div>
+    <button id="reload-btn" title="Re-run the current period">&#8635; Reload</button>
+    <div class="export-menu">
+      <button id="export-btn">Export &#9662;</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx-full">Full Report &mdash; XLSX (MO Summary + Line Detail + Item Rollup + Open + Flags)</button>
+        <button data-export="xlsx-view">This View &mdash; XLSX (current sheet)</button>
+        <button data-export="html">Interactive HTML &mdash; full report (offline)</button>
+      </div>
+    </div>
+    <button id="theme-btn" class="icon-only" title="Toggle light/dark"><span id="theme-icon">&#9728;</span></button>
+    <button id="basis-btn" title="How the reporting period is decided">Basis</button>
+    <button id="btn-filters" type="button" aria-expanded="true" aria-controls="filterbar" title="Hide the filters and the headline metrics to give the table more room">Filters<span class="fb-caret">▼</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+    <button id="features-btn" class="beta-only" style="display:none;" title="Feature flags">Features</button>
+    <button id="promote-btn" class="primary beta-only" style="display:none;">Promote</button>
+    <button id="sync-btn" class="beta-only" style="display:none;">Sync</button>
+  </div>
+</header>
+
+<div class="filterbar" id="filterbar">
+  <div class="field">
+    <label class="lbl" for="preset">Received Period</label>
+    <select id="preset">
+      <option value="this-month">This Month</option>
+      <option value="last-month" selected>Last Month</option>
+      <option value="this-quarter">This Quarter</option>
+      <option value="last-quarter">Last Quarter</option>
+      <option value="last-6-full">Last 6 Full Months</option>
+      <option value="last-12-full">Last 12 Full Months</option>
+      <option value="ytd">Year to Date</option>
+      <option value="last-12">Last 12 Months</option>
+      <option value="t30">Trailing 30 Days</option>
+      <option value="t90">Trailing 90 Days</option>
+      <option value="custom">Custom Range&hellip;</option>
+    </select>
+  </div>
+  <div class="field"><label class="lbl" for="start-date">Start</label><input type="date" id="start-date" /></div>
+  <div class="field"><label class="lbl" for="end-date">End</label><input type="date" id="end-date" /></div>
+  <div class="field site-ctl">
+    <label class="lbl">Sites</label>
+    <div class="ms" id="site-ms">
+      <button id="site-btn" type="button">All Sites &#9662;</button>
+      <div class="ms-panel" id="site-panel"></div>
+    </div>
+  </div>
+  <div class="field"><label class="lbl">&nbsp;</label><button id="load-btn" class="primary" style="height:30px;">Load</button></div>
+  <div class="field">
+    <label class="lbl" for="search">Search</label>
+    <input type="text" id="search" placeholder="MO #, PO #, ItemCode, vendor&hellip;" />
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip"><span>Pick a period and hit Load.</span></div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="content" id="content"><div class="empty-state">Pick a received period above and hit <strong>Load</strong>.<br><br>Manufacturing Orders land in the month their units were <strong>actually received</strong> &mdash; not the month the MO was written, and not the month the PO was cut. Press <strong>Basis</strong> in the toolbar for why.</div></main>
+</div>
+</div>
+
+<!-- Period basis modal -->
+<div class="modal" id="basis-modal">
+  <div class="modal-card" style="max-width:720px;">
+    <h3>How the reporting period is decided</h3>
+    <div class="basis-body">
+      <p>A Manufacturing Order carries three candidate dates. This report windows on the third, and shows the other two as reference.</p>
+      <table class="basis-table">
+        <tbody>
+          <tr><th>MO date</th><td>When the paperwork was written. MOs are routinely opened weeks before anything is built, so windowing here books spend to the wrong month &mdash; and drops builds that landed in the month you asked for. <span class="basis-no">not used as the period</span></td></tr>
+          <tr><th>MO required-by</th><td><code>mo.date_required</code>. Populated and meaningful, but it is a <em>target</em>. An MO three weeks late books to the month it was promised, not the month it happened. <span class="basis-ref">shown as a column, drives the on-time variance</span></td></tr>
+          <tr><th>PO deliver-by</th><td><code>poi.date_delivery_expected</code>. Set on roughly 2% of Main Light&rsquo;s PO lines, so it cannot carry a period. <span class="basis-no">shown where it exists, never used as the period</span></td></tr>
+          <tr><th>Actual receive</th><td>The receive transactions themselves (<code>mli_item_transactions</code> type&nbsp;1, joined to the MO through its linked PO). One row per unit, exact to the day. <span class="basis-yes">this is the period</span></td></tr>
+        </tbody>
+      </table>
+      <p><strong>Split receipts.</strong> A line lands in the month its units arrived, so an MO whose receipts straddle a month boundary appears in both months with only the units received in each. Straddling MOs are badged <span class="flag-chip split">split</span> and the badge says how many units fall outside the period on each side.</p>
+      <p class="basis-note">Manufacturing order numbers, PO numbers and ItemCodes all link into Rental Advantage in a new tab. Note that RA addresses an MO page by its <strong>number</strong> (<code>/manufacturing_orders/view/34</code>) while it addresses a PO page by the PO&rsquo;s internal uuid &mdash; two different keys, both correct.</p>
+    </div>
+    <div class="modal-actions"><button data-close="basis-modal">Close</button></div>
+  </div>
+</div>
+<!-- Diagnostics modal -->
+<div class="modal" id="diag-modal">
+  <div class="modal-card" style="max-width:820px;">
+    <header><h2>Diagnostics <small id="diag-ver"></small></h2><button class="x" data-close="diag-modal">×</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button id="diag-copy" style="background:var(--ml-red); border-color:var(--ml-red);">Copy log</button>
+        <button id="diag-clear" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear log</button>
+        <button id="diag-test" style="background:transparent; color:var(--text); border:1px solid var(--border);">Test DB query</button>
+      </div>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Features modal -->
+<div class="modal" id="features-modal">
+  <div class="modal-card" style="max-width:560px;">
+    <header><h2>Feature Flags</h2><button class="x" data-close="features-modal">×</button></header>
+    <div class="body" id="features-body"></div>
+  </div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal" id="promote-modal">
+  <div class="modal-card" style="max-width:600px;">
+    <header><h2>Promote Beta → Production</h2><button class="x" data-close="promote-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Production baseline: <strong id="promote-prod-ver"></strong>. Review pending changes, then approve. Claude archives the current Production file (rollback-safe) and copies Beta → Production.</p>
+      <div id="promote-changes" style="font-size:12.5px; margin-bottom:14px;"></div>
+      <div id="promote-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="promote-approve" class="primary">Approve Promotion</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal" id="sync-modal">
+  <div class="modal-card" style="max-width:520px;">
+    <header><h2>Sync Beta from Production</h2><button class="x" data-close="sync-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Reset this Beta to match Production <strong id="sync-prod-ver"></strong>, discarding un-promoted Beta changes.</p>
+      <div id="sync-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="sync-approve" class="primary">Approve Sync</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading…</div></div>
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading…</div></div>
+
+<script id="mll-app">
+/* Capture clean static markup + stylesheet + app source SYNCHRONOUSLY at boot,
+   BEFORE render() mutates the DOM and BEFORE the claude.ai artifact shell's
+   theme/transform modules load (they stamp data-theme / inject styles / rewrite
+   stylesheets later — NAM v2.0.1 lesson: an export that reads the live DOM at
+   export time ships every one of those mutations). The HTML export is built
+   from these pristine copies only; own assets are identified by id
+   (mll-app-css / mll-app). */
+const IS_EXPORT = !!window.__EMBEDDED_DATA__;
+const STYLE_PRISTINE = (function () { try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const APP_JS_PRISTINE = (function () { try { const el = document.getElementById("mll-app"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const INITIAL_BODY = (function () {
+  const c = document.body.cloneNode(true);
+  c.querySelectorAll("script").forEach(s => s.remove());
+  c.querySelectorAll("style, link, base").forEach(el => { if (el.id !== "mll-app-css") el.remove(); });
+  c.querySelectorAll("[data-id]").forEach(el => el.removeAttribute("data-id"));
+  c.removeAttribute("style");
+  Array.from(c.attributes).forEach(a => { if (a.name.indexOf("data-") === 0) c.removeAttribute(a.name); });
+  return c.innerHTML;
+})();
+
+/* ===================== ENV / VERSION ===================== */
+const APP_VERSION = "1.3.1";
+const APP_BUILD = "2026-11-25";
+/* The ONLY difference between the two deployed files is MLL_ENV. On promote,
+   Claude copies this file across with MLL_ENV flipped to "production" and
+   PROD_BASELINE_VERSION bumped to the promoted version. */
+const MLL_ENV = "beta";                  // "beta" | "production"
+const IS_BETA = MLL_ENV === "beta";
+const PROD_BASELINE_VERSION = "0.0.0";   // version currently live in Production
+const KEY_NS = IS_BETA ? "mll_mfg_beta_" : "mll_mfg_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const DIAG_KEY = KEY_NS + "diag_v1";
+const FLAGS_KEY = KEY_NS + "flags_v1";
+const DIAG_MAX = 400;
+
+const CHANGELOG = [
+  { v: "1.3.1", date: "2026-11-25", desc: "Three data fixes. <strong>Doubled lines:</strong> when an MO or its PO lists the same item on two lines (MO 13, MO 19), every line was matched to every other, so received units and cost for that item were counted up to four times. Lines for the same item are now combined first: quantities are added and the unit cost is the quantity-weighted average. <strong>Status:</strong> the MO status was read through the wrong list, which left canceled MOs with a blank status; they now say CANCELED. <strong>Open / Not Received</strong> no longer lists canceled MOs. Inactive PO lines and voided receipts are also ignored." },
+  { v: "1.3.0", date: "2026-09-28", desc: "A <strong>Filters</strong> button in the header folds the filter bar and the headline KPI row out of the way \u2014 Dave, 2026-09-28, after the same button landed on the ROR tab: \u201cadd the same hide/unhide option to the rest of the modules of the accounting hub.\u201d The <strong>summary strip stays visible</strong> when collapsed, deliberately: it is the readout that says which period, sites and mode the figures cover, and a table whose scope is invisible gets misread. State is remembered per browser, so the report reopens the way you left it. The collapse class sits on the root element because the KPI row is rebuilt on every render \u2014 which also means it can never ride into an exported HTML snapshot, and the toggle itself is carried into that export so the button works there too." },
+  { v: "1.2.0", date: "2026-09-18", desc: "Whole-calendar-month period presets \u2014 Dave, 2026-09-18: \u201cadd \u2018Last 6 Full Months\u2019 as a pre-selected option to any of our artifacts that have drop downs for selecting a time period.\u201d **Last 6 Full Months** and **Last 12 Full Months** join the period list, between Last Quarter and Year to Date. Both END ON THE LAST DAY OF LAST MONTH \u2014 the current partial month is excluded \u2014 so on 2026-09-18 the six-month window is 03-01-26 \u2192 08-31-26. The existing \u2018Last 12 Months\u2019 is the TRAILING version, counted back from today, and always carries a partial month; it is unchanged and both now sit in the list, distinguishable by name. Neither new preset is the default \u2014 this report opens on the same period it always has (Dave\u2019s call). Added identically to Sub-Rental, PO Receiving, Used Sales and Manufacturing, which share one preset vocabulary." },
+  { v: "1.1.0", date: "2026-09-11", desc: "Manufacturing order numbers now link straight into Rental Advantage, in a new tab, everywhere they appear \u2014 MO Summary, Line Detail, Open / Not Received, Data Flags \u2014 and as real cell hyperlinks in four of the five .xlsx tabs. Dave supplied the URL pattern: RA addresses an MO page by mo.number (/advantage/manufacturing_orders/view/34), NOT by the uuid in mli_manufacturing_orders.id, which is the opposite of how it addresses a PO page. v1.0.0 deliberately left these unlinked because the pattern was unconfirmed; it is now confirmed, and the Basis dialog says so." },
+  { v: "1.0.0", date: "2026-09-11", desc: "First build. Manufacturing Orders paired with their linked component Purchase Order, windowed on the date the units were ACTUALLY RECEIVED — not the MO date and not the PO date. Dave's call, 2026-09-11, after August 2026 came back empty on the MO-date basis while two MOs (33 and 34) had landed against August POs, and MO 34's three oven adapters then turned out to have been received on 9/04, in September. Five views: MO Summary, Line Detail, Item Rollup, Open / Not Received, and Data Flags. MO required-by drives an on-time variance column; PO deliver-by is shown where it exists but never carries the period, because it is set on about 2% of Main Light's PO lines. Receipts that straddle a month boundary split by line, so an MO appears in each month with only the units received in it, badged as split. Styled 5-tab .xlsx and a self-contained interactive HTML export." }
+];
+
+/* ===================== FEATURE FLAGS ===================== */
+const FLAG_DEFS = [
+  { key: "hide_inactive_barcodes", label: "Hide inactive barcodes", def: false, desc: "Hide barcodes that are no longer active (sold/retired) from the Barcode Detail view instead of showing them with an INACTIVE badge." },
+];
+function loadFlags() {
+  const o = {}; FLAG_DEFS.forEach(f => o[f.key] = f.def);
+  try { const raw = JSON.parse(localStorage.getItem(FLAGS_KEY) || "{}"); Object.assign(o, raw); } catch (e) {}
+  return o;
+}
+function saveFlags(f) { try { localStorage.setItem(FLAGS_KEY, JSON.stringify(f)); } catch (e) {} }
+
+/* ===================== SITES ===================== */
+const SITE_NAMES = { 1: "Delaware", 2: "Florida", 3: "Nevada", 4: "Tennessee", 5: "New Jersey", 7: "Corporate" };
+/* Site filter (v1.1.0): checkbox multi-select on the RECEIVE site of each
+   transaction. All sites selected by default = no filtering. Client-side only —
+   changing the selection reprocesses the already-loaded data instantly.
+   Rows with a blank/unknown receive site (and "derived" no-txn lines, which
+   have no receive site) only appear when ALL sites are selected. */
+/* STANDING RULE (Dave, 2026-07-30): Tennessee defaults OFF (selectable, but
+   unchecked unless explicitly turned on); Florida is IGNORED OUTRIGHT — never
+   offered as an option, its receive rows are always dropped. FL removal is
+   baseline behavior, not a "filter" — strict filtered-math only kicks in when
+   the user's selection actually removes non-FL rows. */
+const SITE_OPTIONS = ["DE", "NJ", "NV", "MC", "TN"];
+const DEFAULT_SITES = ["DE", "NJ", "NV", "MC"]; // TN off by default
+const SITE_LABELS = { DE: "Delaware", NJ: "New Jersey", NV: "Nevada", MC: "Corporate", TN: "Tennessee" };
+
+/* ===================== DIAGNOSTICS ===================== */
+const Diag = (function () {
+  let buf = [];
+  try { const raw = localStorage.getItem(DIAG_KEY); if (raw) buf = JSON.parse(raw) || []; } catch (e) { buf = []; }
+  function persist() { try { localStorage.setItem(DIAG_KEY, JSON.stringify(buf.slice(-DIAG_MAX))); } catch (e) {} }
+  function add(level, tag, msg, extra) {
+    const e = { t: new Date().toISOString(), level, tag, msg };
+    if (extra !== undefined) e.extra = extra;
+    buf.push(e); if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX); persist();
+    if (level === "error") console.error(`[${tag}] ${msg}`, extra || "");
+    else if (level === "warn") console.warn(`[${tag}] ${msg}`, extra || "");
+  }
+  return {
+    info: (t, m, e) => add("info", t, m, e),
+    warn: (t, m, e) => add("warn", t, m, e),
+    error: (t, m, e) => add("error", t, m, e),
+    dump() {
+      const L = [];
+      L.push(`Version: ${APP_VERSION} (${APP_BUILD})  Env: ${MLL_ENV}`);
+      buf.slice(-DIAG_MAX).forEach(e => L.push(`${e.t} [${e.level}] (${e.tag}) ${e.msg}` + (e.extra !== undefined ? "  " + JSON.stringify(e.extra) : "")));
+      return L.join("\n");
+    },
+    clear() { buf = []; persist(); },
+  };
+})();
+Diag.info("boot", `MLL Manufacturing Report v${APP_VERSION} (${MLL_ENV}) starting`);
+
+/* ===================== THEME ===================== */
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || "light"; } catch (e) { return "light"; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); const i = document.getElementById("theme-icon"); if (i) i.textContent = t === "dark" ? "☾" : "☀"; }
+
+/* ===================== DATA TRANSPORT (claude.ai artifact runtime) ===================== */
+/* v2.0.0 — the retired Cowork bridge (window.cowork.callMcpTool, tool-id
+   allowlists) is gone. Data comes through the artifact runtime's mcp
+   capability: claude.use("mcp") resolves the namespace (or null when this
+   view cannot run it), and callTool addresses the connector by DISPLAY NAME.
+   Each viewer approves the Rental Advantage DB connector on first load. */
+function parseMcpJson(res) {
+  if (!res) return [];
+  let payload = res.payload !== undefined ? res.payload : res.structuredContent;
+  if (payload === undefined || payload === null) {
+    const txt = res.content && res.content[0] && res.content[0].text;
+    if (!txt) return [];
+    try { payload = JSON.parse(txt); } catch (e) {
+      const m = txt.match(/\[[\s\S]*\]/);
+      if (m) payload = JSON.parse(m[0]); else throw e;
+    }
+  }
+  if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) {} }
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const DB_CALL_TIMEOUT_MS = 60000, DB_MAX_ATTEMPTS = 3;
+/* Connector states no amount of unattended retrying can fix — bail immediately
+   and put the one fixing action in front of the viewer (diagnoseLoadError). */
+const MCP_FATAL_CODES = new Set(["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed"]);
+let mcpNs; // undefined = not resolved yet · null = unavailable · object = ready
+async function getMcp() {
+  if (mcpNs !== undefined) return mcpNs;
+  try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; }
+  catch (e) { mcpNs = null; }
+  return mcpNs;
+}
+function bridgeStatus() {
+  if (!(window.claude && typeof window.claude.use === "function")) return "missing";
+  if (mcpNs === null) return "mcp-unavailable";
+  return "ok";
+}
+async function sqlQuery(sql) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const msg = (window.claude && typeof window.claude.use === "function")
+      ? "The mcp capability is unavailable on this view — the page cannot reach the Rental Advantage DB connector."
+      : "window.claude is not present — this page is not running inside the claude.ai artifact viewer.";
+    Diag.error("db", "aborted — " + msg, { runtime: bridgeStatus() });
+    const err = new Error(msg); err.bridge = bridgeStatus(); throw err;
+  }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    const q = attempt === 1 ? sql : sql + "\n-- r:" + Date.now() + ":" + Math.floor(Math.random() * 1e6);
+    const t0 = Date.now();
+    try {
+      const opts = { cache: false }; // lookups must always reflect current receiving state
+      try { if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") opts.signal = AbortSignal.timeout(DB_CALL_TIMEOUT_MS); } catch (e) {}
+      const r = await mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, opts);
+      return parseMcpJson(r);
+    } catch (e) {
+      lastErr = e;
+      const code = e && e.code ? String(e.code) : "";
+      Diag.warn("db", "sqlQuery attempt " + attempt + "/" + DB_MAX_ATTEMPTS + " failed after " + (Date.now() - t0) + "ms", { code: code, msg: (e && e.message) || String(e) });
+      if (MCP_FATAL_CODES.has(code)) { e.fatalCode = code; Diag.error("db", "fatal connector state (" + code + ") — retrying cannot help; see the load message for the fix."); break; }
+      if (attempt < DB_MAX_ATTEMPTS) { const backoff = Math.max((e && e.retryAfterMs) || 0, 500 * attempt); await new Promise(res => setTimeout(res, backoff)); }
+    }
+  }
+  throw lastErr;
+}
+function diagnoseLoadError(err) {
+  const code = (err && (err.fatalCode || err.code)) ? String(err.fatalCode || err.code) : "";
+  const msg = (err && err.message) || String(err);
+  const bs = err && err.bridge ? err.bridge : bridgeStatus();
+  if (code === "needs_reauth")
+    return "<b>The Rental Advantage DB connector needs to be reconnected for your account.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 reconnect <b>Rental Advantage DB</b>, then hit <b>Reload</b>.";
+  if (code === "server_not_connected")
+    return "<b>Your claude.ai account doesn't have the Rental Advantage DB connector.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 add <b>Rental Advantage DB</b> (org connector), then hit <b>Reload</b>.";
+  if (code === "selection_required")
+    return "You have more than one connector named <b>Rental Advantage DB</b> and haven't chosen which one this page may use — pick one in the prompt (reload the page if it's gone), then hit <b>Reload</b>.";
+  if (code === "not_in_manifest")
+    return "<b>This is a publish problem, not a data problem.</b> The artifact's published capabilities manifest doesn't cover <b>Rental Advantage DB :: mysql_query</b> — the artifact needs to be re-published with the connector declared.";
+  if (code === "blocked_by_policy" || code === "approval_required")
+    return "Org policy is blocking this page from calling the <b>Rental Advantage DB</b> connector for your account — an admin needs to allow it (claude.ai Admin settings \u2192 Capabilities / connector policy).";
+  if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed" || bs === "mcp-unavailable")
+    return "The artifact runtime didn't grant this page connector access (mcp capability unavailable on this view). Reload the page; if it persists, the org's <b>Enable artifact connectors</b> setting is off or the artifact was published without the connector declared.";
+  if (bs === "missing")
+    return "This page isn't running inside the claude.ai artifact viewer, so it has no connector runtime. Open the report from its claude.ai artifact link.";
+  if (code === "cancelled" || /timeout/i.test(msg))
+    return "The query timed out. The connector usually drops its first idle connection — hit <b>Load</b> once more; if it keeps timing out the database or the connector is down.";
+  if (code === "server_unavailable" || code === "upstream_error" || code === "tool_error" || code === "server_not_found")
+    return "The connector was reachable but the call failed upstream (<code>" + esc(code) + "</code>). Try <b>Load</b> again; if it persists, open Diagnostics and copy the log.";
+  return "Unexpected failure — open Diagnostics and copy the log so it can be traced.";
+}
+
+/* ===================== HELPERS ===================== */
+function sf(x) { const n = parseFloat(x); return isFinite(n) ? n : 0; }
+function si(x) { const n = parseInt(x, 10); return isFinite(n) ? n : 0; }
+function dstr(s) { return s ? String(s).slice(0, 10) : ""; }
+/* Display format (Dave, 2026-07-30): MM-DD-YY, no timestamps. Internal values
+   stay ISO (YYYY-MM-DD) for sorting/comparison; format at display time only. */
+function fmtDate(s) { const d = dstr(s); if (!d || d.length < 10) return ""; return d.slice(5, 7) + "-" + d.slice(8, 10) + "-" + d.slice(2, 4); }
+function fmtDateMs(ms) { const d = new Date(ms); return String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "-" + String(d.getFullYear()).slice(2); }
+const money = (v) => (v == null || v === "") ? "" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intf = (v) => (v == null || v === "") ? "" : Number(v).toLocaleString("en-US");
+const pctf = (v) => (v == null) ? "" : (v * 100).toFixed(1) + "%";
+function dateStamp() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function sqlEsc(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "''"); }
+const RA_PO_URL = (po_id) => po_id ? `https://portal.mainlight.com/advantage/purchase_orders/view/${po_id}` : null;
+/* mli_barcodes has NO separate "barcode" column — the number printed on the unit IS
+   mli_barcodes.id, which is also what the RA barcode page keys on.
+   e.g. barcode 19183681 -> /advantage/barcodes/view/19183681 (verified 2026-09-08). */
+const RA_BARCODE_URL = (bc) => bc ? `https://portal.mainlight.com/advantage/barcodes/view/${bc}` : null;
+/* RA item page keys on mli_items.id. The ?title= + &search.type= params are the
+   search context RA itself puts on the link (Dave's reference:
+   /advantage/items/view/7585?title=chavsolobar1&search.type=rent — 7585 IS
+   CHAVSOLOBAR1, verified 2026-09-08); the page loads on the id alone, the params
+   just prime RA's back-to-search. search.type follows mli_items.is_rent_item. */
+const RA_ITEM_URL = (item_id, item_code, isRent) => {
+  if (!item_id) return null;
+  const qs = [];
+  if (item_code) qs.push("title=" + encodeURIComponent(String(item_code).toLowerCase()));
+  qs.push("search.type=" + ((isRent === 0 || isRent === "0") ? "sale" : "rent"));
+  return `https://portal.mainlight.com/advantage/items/view/${item_id}?${qs.join("&")}`;
+};
+/* RA's manufacturing-order page keys on mo.number — the number RA shows and this
+   report prints — NOT on mli_manufacturing_orders.id, which is a uuid. That is the
+   opposite of POs, whose RA page keys on the uuid, so do not "fix" this to match.
+   Dave's reference: /advantage/manufacturing_orders/view/34; MO 34's id is
+   a9c13ef8-e2d5-47cf-af3c-0d03b4ce2a56 (verified 2026-09-11). All 34 MO numbers in
+   mli_manufacturing_orders are distinct, so the number addresses exactly one order. */
+const RA_MO_URL = (n) => (n === 0 || n) && String(n) !== "" ? `https://portal.mainlight.com/advantage/manufacturing_orders/view/${encodeURIComponent(String(n))}` : null;
+/* Anchor for an ItemCode cell — falls back to plain text when there is no id. */
+function itemCodeCell(item_id, item_code, isRent) {
+  const url = RA_ITEM_URL(item_id, item_code, isRent);
+  const txt = esc(item_code || "");
+  return url ? `<a class="link" href="${url}" target="_blank" rel="noopener" title="Open ${txt} in Rental Advantage">${txt}</a>` : txt;
+}
+
+const HISTORY_FLOOR = "2021-03-01";
+
+/* ===================== DATE PRESETS ===================== */
+function isoLocal(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function computePreset(p) {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const mk = (yy, mm, dd) => new Date(yy, mm, dd);
+  let s, e = mk(y, m, d);
+  switch (p) {
+    case "this-month": s = mk(y, m, 1); break;
+    case "last-month": s = mk(y, m - 1, 1); e = mk(y, m, 0); break;
+    case "this-quarter": { const q = Math.floor(m / 3); s = mk(y, q * 3, 1); break; }
+    case "last-quarter": { const q = Math.floor(m / 3) - 1; const yy = q < 0 ? y - 1 : y; const qq = (q + 4) % 4; s = mk(yy, qq * 3, 1); e = mk(yy, qq * 3 + 3, 0); break; }
+    /* WHOLE calendar months — the current partial month is excluded, so the
+       window ends on the last day of last month. "last-12" below is the
+       TRAILING twelve months and always carries a partial month; these two do
+       not. Both shapes are offered because they answer different questions. */
+    case "last-6-full": s = mk(y, m - 6, 1); e = mk(y, m, 0); break;
+    case "last-12-full": s = mk(y, m - 12, 1); e = mk(y, m, 0); break;
+    case "ytd": s = mk(y, 0, 1); break;
+    case "last-12": s = mk(y - 1, m, d); break;
+    case "t30": s = mk(y, m, d - 29); break;
+    case "t90": s = mk(y, m, d - 89); break;
+    default: return null;
+  }
+  let sIso = isoLocal(s); if (sIso < HISTORY_FLOOR) sIso = HISTORY_FLOOR;
+  return { start: sIso, end: isoLocal(e) };
+}
+
+/* ===================== SQL BUILDERS ===================== */
+/* PERIOD BASIS — read this before changing any WHERE clause below.
+   The window is on the RECEIVE TRANSACTION date, never on mo.date and never on
+   po.date. An MO is written weeks before anything is built, and its component PO
+   is cut somewhere in between; only the receive transaction says when the units
+   actually existed. Validated 2026-09-11: August 2026 returns nothing on the
+   mo.date basis, two MOs on the po.date basis, and on the receive basis MO 33's
+   123 units (8/05-8/26) plus 25 units of MO 32 that landed 8/03 — while MO 34's
+   three oven adapters move to September, where they were received on 9/04.
+   poi.date_delivery_expected is carried for display but cannot carry the period:
+   it is set on 105 of 6,179 PO lines in 2026. */
+
+const SITE_ID = { DE: 1, NJ: 5, NV: 3, MC: 7, TN: 4 };
+function siteIdList(sel) {
+  const ids = [...sel].map(c => SITE_ID[c]).filter(x => x != null);
+  return ids.length ? ids.join(",") : "-1";
+}
+
+/* A — receipts in the period, one row per (MO, item, receive date). */
+function recvSql(start, end, sel) {
+  return `
+SELECT mo.number AS mo_number, DATE(mo.date) AS mo_date, DATE(mo.date_required) AS mo_required,
+       mo.site_id AS site_id, mos_label.title AS mo_status,
+       po.id AS po_id, po.number AS po_number, DATE(po.date) AS po_date, c.company AS vendor,
+       it.item_id AS item_id, i.title AS item_code,
+       COALESCE(i.description, poi.description) AS item_desc, i.is_rent_item AS is_rent,
+       DATE(it.created) AS receive_date, SUM(CASE WHEN it.is_reduction = 1 THEN -it.quantity ELSE it.quantity END) AS units,
+       moi.quantity AS mo_qty, moi.quantity_completed AS mo_done,
+       moi.amount_cost AS mo_unit_cost,
+       poi.amount AS po_unit_cost, poi.quantity AS po_qty, poi.quantity_received AS po_recv,
+       DATE(poi.date_delivery_expected) AS po_deliver_by,
+       DATEDIFF(DATE(it.created), DATE(mo.date_required)) AS days_vs_required
+FROM mli_item_transactions it
+JOIN mli_purchase_orders po ON po.id = it.purchase_order_id
+JOIN mli_manufacturing_orders mo ON mo.purchase_order_id = po.id
+JOIN (SELECT manufacturing_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_completed) AS quantity_completed,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(amount_cost_total) / SUM(quantity) ELSE MAX(amount_cost) END AS amount_cost,
+             SUM(amount_cost_total) AS amount_cost_total
+      FROM mli_manufacturing_order_items GROUP BY manufacturing_order_id, item_id) moi ON moi.manufacturing_order_id = mo.id AND moi.item_id = it.item_id
+LEFT JOIN (SELECT purchase_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_received) AS quantity_received,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(quantity * amount) / SUM(quantity) ELSE MAX(amount) END AS amount,
+             SUM(quantity * amount) AS amount_total, MIN(date_delivery_expected) AS date_delivery_expected, MAX(description) AS description
+      FROM mli_purchase_order_items WHERE is_active = 1 GROUP BY purchase_order_id, item_id) poi ON poi.purchase_order_id = po.id AND poi.item_id = it.item_id
+LEFT JOIN mli_items i ON i.id = it.item_id
+LEFT JOIN mli_statuses mos_label ON mos_label.id = mo.status_id
+LEFT JOIN mli_vendors v ON v.id = po.vendor_id
+LEFT JOIN mli_contacts c ON c.id = v.contact_id
+WHERE it.item_transaction_type_id = 1 AND it.is_active = 1
+  AND it.created >= '${sqlEsc(start)} 00:00:00'
+  AND it.created <= '${sqlEsc(end)} 23:59:59'
+  AND mo.site_id IN (${siteIdList(sel)})
+GROUP BY mo.id, it.item_id, DATE(it.created)
+ORDER BY DATE(it.created), mo.number, i.title`;
+}
+
+/* B — lifetime receipt span per MO, so a straddling MO can say how many of its
+   units fall outside the window instead of silently looking complete. */
+function spanSql(sel) {
+  return `
+SELECT mo.number AS mo_number, SUM(CASE WHEN it.is_reduction = 1 THEN -it.quantity ELSE it.quantity END) AS units_all,
+       MIN(DATE(it.created)) AS first_all, MAX(DATE(it.created)) AS last_all
+FROM mli_item_transactions it
+JOIN mli_purchase_orders po ON po.id = it.purchase_order_id
+JOIN mli_manufacturing_orders mo ON mo.purchase_order_id = po.id
+JOIN (SELECT manufacturing_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_completed) AS quantity_completed,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(amount_cost_total) / SUM(quantity) ELSE MAX(amount_cost) END AS amount_cost,
+             SUM(amount_cost_total) AS amount_cost_total
+      FROM mli_manufacturing_order_items GROUP BY manufacturing_order_id, item_id) moi ON moi.manufacturing_order_id = mo.id AND moi.item_id = it.item_id
+WHERE it.item_transaction_type_id = 1 AND it.is_active = 1
+  AND mo.site_id IN (${siteIdList(sel)})
+GROUP BY mo.id`;
+}
+
+/* C — MO lines ordered but not yet built. These carry into a future month; the
+   report says so rather than letting them vanish between periods. */
+function openSql(sel) {
+  return `
+SELECT mo.number AS mo_number, DATE(mo.date) AS mo_date, DATE(mo.date_required) AS mo_required,
+       mo.site_id AS site_id, mos_label.title AS mo_status,
+       i.id AS item_id, i.title AS item_code, i.description AS item_desc, i.is_rent_item AS is_rent,
+       moi.quantity AS mo_qty, moi.quantity_completed AS mo_done,
+       moi.amount_cost AS mo_unit_cost, moi.amount_cost_total AS mo_line_total,
+       po.id AS po_id, po.number AS po_number, DATE(po.date) AS po_date, c.company AS vendor,
+       poi.quantity AS po_qty, poi.quantity_received AS po_recv, poi.amount AS po_unit_cost,
+       DATEDIFF(CURDATE(), DATE(mo.date_required)) AS days_past_required
+FROM mli_manufacturing_orders mo
+JOIN (SELECT manufacturing_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_completed) AS quantity_completed,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(amount_cost_total) / SUM(quantity) ELSE MAX(amount_cost) END AS amount_cost,
+             SUM(amount_cost_total) AS amount_cost_total
+      FROM mli_manufacturing_order_items GROUP BY manufacturing_order_id, item_id) moi ON moi.manufacturing_order_id = mo.id
+LEFT JOIN mli_items i ON i.id = moi.item_id
+LEFT JOIN mli_statuses mos_label ON mos_label.id = mo.status_id
+LEFT JOIN mli_purchase_orders po ON po.id = mo.purchase_order_id
+LEFT JOIN mli_vendors v ON v.id = po.vendor_id
+LEFT JOIN mli_contacts c ON c.id = v.contact_id
+LEFT JOIN (SELECT purchase_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_received) AS quantity_received,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(quantity * amount) / SUM(quantity) ELSE MAX(amount) END AS amount,
+             SUM(quantity * amount) AS amount_total, MIN(date_delivery_expected) AS date_delivery_expected, MAX(description) AS description
+      FROM mli_purchase_order_items WHERE is_active = 1 GROUP BY purchase_order_id, item_id) poi ON poi.purchase_order_id = po.id AND poi.item_id = moi.item_id
+WHERE moi.quantity_completed < moi.quantity
+  AND mo.status_id <> 7
+  AND mo.site_id IN (${siteIdList(sel)})
+ORDER BY days_past_required DESC, mo.number`;
+}
+
+/* D — data-quality flags. RA lets an MO be saved in states that quietly corrupt
+   the numbers, so the report surfaces them instead of averaging them away.
+   zero_cost: a build line with no internal cost against a PO line that has one
+     (26 such lines company-wide as of 2026-09-11) — it inflates the spread.
+   over_complete: more units completed than ordered — not possible; a hard error.
+   header_drift: mo.amount_cost disagrees with the sum of its lines — the MO is
+     mid-edit, or was edited without a recalc. */
+function flagsSql(sel) {
+  const ids = siteIdList(sel);
+  return `
+SELECT 'zero_cost' AS flag, mo.number AS mo_number, i.title AS item_code,
+       CAST(moi.amount_cost AS CHAR) AS a, CAST(poi.amount_total AS CHAR) AS b,
+       DATE(mo.date) AS mo_date, mo.site_id AS site_id
+FROM mli_manufacturing_orders mo
+JOIN mli_manufacturing_order_items moi ON moi.manufacturing_order_id = mo.id
+LEFT JOIN mli_items i ON i.id = moi.item_id
+JOIN mli_purchase_orders po ON po.id = mo.purchase_order_id
+LEFT JOIN (SELECT purchase_order_id, item_id, SUM(quantity) AS quantity, SUM(quantity_received) AS quantity_received,
+             CASE WHEN SUM(quantity) > 0 THEN SUM(quantity * amount) / SUM(quantity) ELSE MAX(amount) END AS amount,
+             SUM(quantity * amount) AS amount_total, MIN(date_delivery_expected) AS date_delivery_expected, MAX(description) AS description
+      FROM mli_purchase_order_items WHERE is_active = 1 GROUP BY purchase_order_id, item_id) poi ON poi.purchase_order_id = po.id AND poi.item_id = moi.item_id
+WHERE moi.amount_cost = 0 AND poi.amount_total > 0 AND mo.site_id IN (${ids})
+UNION ALL
+SELECT 'over_complete', mo.number, i.title,
+       CAST(moi.quantity AS CHAR), CAST(moi.quantity_completed AS CHAR),
+       DATE(mo.date), mo.site_id
+FROM mli_manufacturing_orders mo
+JOIN mli_manufacturing_order_items moi ON moi.manufacturing_order_id = mo.id
+LEFT JOIN mli_items i ON i.id = moi.item_id
+WHERE moi.quantity_completed > moi.quantity AND mo.site_id IN (${ids})
+UNION ALL
+SELECT 'header_drift', z.number, NULL, CAST(z.hc AS CHAR), CAST(z.ls AS CHAR), z.d, z.site_id
+FROM (
+  SELECT mo.number, mo.amount_cost AS hc, SUM(moi.amount_cost_total) AS ls,
+         DATE(mo.date) AS d, mo.site_id
+  FROM mli_manufacturing_orders mo
+  JOIN mli_manufacturing_order_items moi ON moi.manufacturing_order_id = mo.id
+  WHERE mo.site_id IN (${ids})
+  GROUP BY mo.id, mo.number, mo.amount_cost, DATE(mo.date), mo.site_id
+  HAVING ABS(mo.amount_cost - SUM(moi.amount_cost_total)) > 0.01
+) z`;
+}
+
+/* ===================== LOAD ===================== */
+async function loadPeriod(start, end, sel, progress) {
+  progress && progress("Pulling receipts…");
+  const recv = await sqlQuery(recvSql(start, end, sel));
+  progress && progress("Checking receipt spans…");
+  const span = await sqlQuery(spanSql(sel));
+  progress && progress("Pulling open MO lines…");
+  const open = await sqlQuery(openSql(sel));
+  progress && progress("Running data-quality checks…");
+  const flags = await sqlQuery(flagsSql(sel));
+  return {
+    params: { start, end, siteSel: [...sel] },
+    recv, span, open, flags, fetchedAt: Date.now()
+  };
+}
+
+/* ===================== MODEL ===================== */
+/* Every money figure is extended from the per-line unit cost times the units
+   RECEIVED IN THE PERIOD — never from moi.amount_cost_total or poi.amount_total,
+   which are whole-line totals and would double-count a split receipt into both
+   of the months it straddles. */
+let RAW = null;
+
+function processData(raw) {
+  const recv = raw.recv || [], span = raw.span || [], open = raw.open || [], flags = raw.flags || [];
+  const spanBy = {};
+  span.forEach(s => { spanBy[String(s.mo_number)] = { units: sf(s.units_all), first: dstr(s.first_all), last: dstr(s.last_all) }; });
+
+  /* ---- receipt lines ---- */
+  const lines = recv.map(r => {
+    const units = sf(r.units);
+    const mu = sf(r.mo_unit_cost), pu = sf(r.po_unit_cost);
+    const moExt = units * mu, poExt = units * pu;
+    return {
+      mo_number: String(r.mo_number || ""), mo_date: dstr(r.mo_date), mo_required: dstr(r.mo_required),
+      site_id: si(r.site_id), site: SITE_NAMES[si(r.site_id)] || "",
+      mo_status: r.mo_status || "", po_id: r.po_id || null, po_number: String(r.po_number || ""),
+      po_date: dstr(r.po_date), po_deliver_by: dstr(r.po_deliver_by), vendor: r.vendor || "",
+      item_id: r.item_id || null, item_code: r.item_code || "(no code)", item_desc: r.item_desc || "",
+      is_rent: r.is_rent, receive_date: dstr(r.receive_date), units,
+      mo_qty: si(r.mo_qty), mo_done: si(r.mo_done),
+      mo_unit_cost: mu, po_unit_cost: pu, mo_ext: moExt, po_ext: poExt,
+      spread: poExt - moExt, unit_spread: pu - mu,
+      days_vs_required: r.days_vs_required == null ? null : si(r.days_vs_required),
+      zero_cost: mu === 0 && poExt > 0
+    };
+  });
+
+  /* ---- per-MO rollup ---- */
+  const moMap = {};
+  lines.forEach(l => {
+    const m = moMap[l.mo_number] || (moMap[l.mo_number] = {
+      mo_number: l.mo_number, mo_date: l.mo_date, mo_required: l.mo_required,
+      site_id: l.site_id, site: l.site, mo_status: l.mo_status,
+      po_id: l.po_id, po_number: l.po_number, po_date: l.po_date, vendor: l.vendor,
+      units: 0, mo_cost: 0, po_cost: 0, lineCt: 0, itemSet: new Set(),
+      first: null, last: null, worstDays: null, zeroLines: 0
+    });
+    m.units += l.units; m.mo_cost += l.mo_ext; m.po_cost += l.po_ext; m.lineCt++;
+    m.itemSet.add(l.item_code);
+    if (!m.first || l.receive_date < m.first) m.first = l.receive_date;
+    if (!m.last || l.receive_date > m.last) m.last = l.receive_date;
+    if (l.days_vs_required != null && (m.worstDays == null || l.days_vs_required > m.worstDays)) m.worstDays = l.days_vs_required;
+    if (l.zero_cost) m.zeroLines++;
+  });
+  const mos = Object.values(moMap).map(m => {
+    const sp = spanBy[m.mo_number];
+    /* Units this MO received outside the window. A straddling MO reports only
+       what landed in the period; this is how much it is NOT telling you. */
+    const outside = sp ? Math.max(0, sp.units - m.units) : 0;
+    return Object.assign(m, {
+      items: m.itemSet.size,
+      spread: m.po_cost - m.mo_cost,
+      spread_pct: m.po_cost > 0 ? (m.po_cost - m.mo_cost) / m.po_cost : null,
+      outside_units: outside,
+      split: outside > 0,
+      span_first: sp ? sp.first : null, span_last: sp ? sp.last : null
+    });
+  }).sort((a, b) => (a.first || "").localeCompare(b.first || "") || a.mo_number.localeCompare(b.mo_number, undefined, { numeric: true }));
+
+  /* ---- per-item rollup ---- */
+  const itMap = {};
+  lines.forEach(l => {
+    const k = l.item_code + "#" + (l.item_id || "");
+    const it = itMap[k] || (itMap[k] = {
+      item_code: l.item_code, item_id: l.item_id, item_desc: l.item_desc, is_rent: l.is_rent,
+      units: 0, mo_cost: 0, po_cost: 0, moSet: new Set(), siteSet: new Set(), first: null, last: null, zeroLines: 0
+    });
+    it.units += l.units; it.mo_cost += l.mo_ext; it.po_cost += l.po_ext;
+    it.moSet.add(l.mo_number); it.siteSet.add(l.site);
+    if (!it.first || l.receive_date < it.first) it.first = l.receive_date;
+    if (!it.last || l.receive_date > it.last) it.last = l.receive_date;
+    if (l.zero_cost) it.zeroLines++;
+  });
+  const items = Object.values(itMap).map(it => Object.assign(it, {
+    mos: it.moSet.size, sites: [...it.siteSet].filter(Boolean).join(", "),
+    spread: it.po_cost - it.mo_cost,
+    avg_mo: it.units ? it.mo_cost / it.units : 0,
+    avg_po: it.units ? it.po_cost / it.units : 0
+  })).sort((a, b) => b.po_cost - a.po_cost);
+
+  /* ---- open (ordered, not yet built) ---- */
+  const openRows = open.map(o => {
+    const qty = si(o.mo_qty), done = si(o.mo_done);
+    const out = Math.max(0, qty - done);
+    const mu = sf(o.mo_unit_cost), pu = sf(o.po_unit_cost);
+    return {
+      mo_number: String(o.mo_number || ""), mo_date: dstr(o.mo_date), mo_required: dstr(o.mo_required),
+      site_id: si(o.site_id), site: SITE_NAMES[si(o.site_id)] || "", mo_status: o.mo_status || "",
+      item_id: o.item_id || null, item_code: o.item_code || "(no code)", item_desc: o.item_desc || "",
+      is_rent: o.is_rent, mo_qty: qty, mo_done: done, outstanding: out,
+      po_id: o.po_id || null, po_number: String(o.po_number || ""), po_date: dstr(o.po_date),
+      vendor: o.vendor || "", po_recv: si(o.po_recv),
+      mo_unit_cost: mu, po_unit_cost: pu,
+      open_mo_cost: out * mu, open_po_cost: out * pu,
+      days_past_required: o.days_past_required == null ? null : si(o.days_past_required)
+    };
+  }).sort((a, b) => (b.days_past_required || -99999) - (a.days_past_required || -99999));
+
+  /* ---- data-quality flags ---- */
+  const FLAG_LABEL = {
+    zero_cost: "No build cost entered",
+    over_complete: "More completed than ordered",
+    header_drift: "MO header disagrees with its lines"
+  };
+  const FLAG_WHY = {
+    zero_cost: "The MO line carries $0 internal cost while its PO line carries real cost, so the spread on this line is overstated by the whole PO amount.",
+    over_complete: "quantity_completed exceeds the quantity ordered on the line. Not physically possible — a data error in RA.",
+    header_drift: "mo.amount_cost does not equal the sum of the line totals. The MO is mid-edit, or was edited without a recalc."
+  };
+  const flagRows = flags.map(f => ({
+    flag: f.flag, label: FLAG_LABEL[f.flag] || f.flag, why: FLAG_WHY[f.flag] || "",
+    mo_number: String(f.mo_number || ""), item_code: f.item_code || "",
+    mo_date: dstr(f.mo_date), site: SITE_NAMES[si(f.site_id)] || "",
+    a: f.a, b: f.b,
+    detail: f.flag === "zero_cost" ? `MO unit cost ${money(sf(f.a))} vs PO line ${money(sf(f.b))}`
+          : f.flag === "over_complete" ? `ordered ${intf(si(f.a))}, completed ${intf(si(f.b))}`
+          : `header ${money(sf(f.a))} vs lines ${money(sf(f.b))}`
+  })).sort((a, b) => a.flag.localeCompare(b.flag) || a.mo_number.localeCompare(b.mo_number, undefined, { numeric: true }));
+
+  /* ---- totals ---- */
+  const T = { units: 0, mo_cost: 0, po_cost: 0 };
+  lines.forEach(l => { T.units += l.units; T.mo_cost += l.mo_ext; T.po_cost += l.po_ext; });
+  T.spread = T.po_cost - T.mo_cost;
+  T.spread_pct = T.po_cost > 0 ? T.spread / T.po_cost : null;
+  T.mos = mos.length; T.lines = lines.length; T.items = items.length;
+  T.splitMos = mos.filter(m => m.split).length;
+  T.zeroLines = lines.filter(l => l.zero_cost).length;
+  T.zeroPoCost = lines.filter(l => l.zero_cost).reduce((s, l) => s + l.po_ext, 0);
+  /* On-time = received on or before the MO's required-by date. Lines with no
+     required-by are excluded from the ratio rather than counted either way. */
+  const dated = lines.filter(l => l.days_vs_required != null);
+  T.onTimeBase = dated.length;
+  T.onTime = dated.filter(l => l.days_vs_required <= 0).length;
+  T.onTimePct = dated.length ? T.onTime / dated.length : null;
+  T.openLines = openRows.length;
+  T.openUnits = openRows.reduce((s, o) => s + o.outstanding, 0);
+  T.openMoCost = openRows.reduce((s, o) => s + o.open_mo_cost, 0);
+  T.flagCt = flagRows.length;
+
+  /* ---- per-site rollup for the summary strip ---- */
+  const siteMap = {};
+  mos.forEach(m => {
+    const s = siteMap[m.site] || (siteMap[m.site] = { site: m.site, mos: 0, units: 0, mo_cost: 0, po_cost: 0 });
+    s.mos++; s.units += m.units; s.mo_cost += m.mo_cost; s.po_cost += m.po_cost;
+  });
+  const sites = Object.values(siteMap).sort((a, b) => b.po_cost - a.po_cost);
+
+  return { params: raw.params, mos, lines, items, open: openRows, flags: flagRows, sites, totals: T, fetchedAt: raw.fetchedAt };
+}
+
+function scopeLabel(m) {
+  return `Received ${fmtDate(m.params.start)} – ${fmtDate(m.params.end)}`;
+}
+
+/* ===================== STATE + UI ===================== */
+const state = {
+  model: null, view: "summary", search: "", sort: {},
+  siteSel: new Set(DEFAULT_SITES), dirtySites: false
+};
+
+function allSitesSelected() { return SITE_OPTIONS.every(s => state.siteSel.has(s)); }
+function isDefaultSelection() { return state.siteSel.size === DEFAULT_SITES.length && DEFAULT_SITES.every(s => state.siteSel.has(s)); }
+function siteSelLabel() {
+  if (!state.siteSel.size) return "No sites";
+  if (allSitesSelected()) return "All Sites (incl TN)";
+  if (isDefaultSelection()) return "All Sites";
+  return [...state.siteSel].sort().join(" + ");
+}
+/* The site filter is part of the QUERY (mo.site_id), not a client-side slice —
+   an MO's site decides whether its receipts are pulled at all. So changing the
+   selection marks the view dirty and waits for Load, rather than silently
+   showing a filtered subset of a differently-scoped pull. */
+function renderSitePanel() {
+  const panel = document.getElementById("site-panel"); if (!panel) return;
+  panel.innerHTML = SITE_OPTIONS.map(s => `<label><input type="checkbox" data-site="${s}" ${state.siteSel.has(s) ? "checked" : ""}> ${s} &mdash; ${SITE_LABELS[s] || s}</label>`).join("") +
+    `<div class="ms-actions"><a data-siteact="default">Default (TN off)</a><a data-siteact="all">All (incl TN)</a><a data-siteact="none">Clear</a></div>` +
+    `<div class="ms-note">Applies on the next <strong>Load</strong> &mdash; site is part of the query.</div>`;
+  const btn = document.getElementById("site-btn");
+  if (btn) btn.textContent = siteSelLabel() + (state.dirtySites ? " •" : "") + " ▾";
+  panel.querySelectorAll("input[data-site]").forEach(cb => cb.addEventListener("change", () => {
+    const s = cb.getAttribute("data-site");
+    if (cb.checked) state.siteSel.add(s); else state.siteSel.delete(s);
+    state.dirtySites = !!state.model;
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open");
+    if (state.model) toast("Site change applies on the next Load", "success");
+  }));
+  panel.querySelectorAll("a[data-siteact]").forEach(a => a.addEventListener("click", () => {
+    const act = a.getAttribute("data-siteact");
+    state.siteSel = act === "all" ? new Set(SITE_OPTIONS) : (act === "default" ? new Set(DEFAULT_SITES) : new Set());
+    state.dirtySites = !!state.model;
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open");
+    if (state.model) toast("Site change applies on the next Load", "success");
+  }));
+}
+
+function setProgress(msg) { const m = document.getElementById("progress-msg"); if (m) m.textContent = msg; }
+function showLoading(on) { const o = document.getElementById("loading-overlay"); if (o) o.classList.toggle("show", on); }
+function toast(msg, kind) { const t = document.createElement("div"); t.className = "toast" + (kind ? " " + kind : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function showModal(id) { const m = document.getElementById(id); if (m) m.classList.add("open"); }
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove("open"); }
+function matchSearch(obj, q) {
+  if (!q) return true; q = q.toLowerCase();
+  return Object.values(obj).some(v => v != null && typeof v !== "object" && String(v).toLowerCase().includes(q));
+}
+function sortRows(rows, view, defaultKey, defaultDir) {
+  const sc = state.sort[view] || { key: defaultKey, dir: defaultDir || "desc" };
+  const { key, dir } = sc;
+  const out = rows.slice().sort((a, b) => {
+    let x = a[key], y = b[key];
+    const xn = typeof x === "number", yn = typeof y === "number";
+    if (xn && yn) return x - y;
+    x = (x == null ? "" : String(x)).toLowerCase(); y = (y == null ? "" : String(y)).toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  if (dir === "desc") out.reverse();
+  return out;
+}
+function th(label, key, align, view) {
+  const sc = state.sort[view] || {};
+  const cls = (align === "left" ? "text-left " : "") + (sc.key === key ? (sc.dir === "asc" ? "sort-asc" : "sort-desc") : "");
+  return `<th class="${cls}" data-sort="${key}" data-view="${view}">${esc(label)}<span class="sort-ind"></span></th>`;
+}
+function cellNum(v, fmt, cls) { const txt = fmt(v); const z = (v === 0 || v == null) ? " zero" : ""; const neg = (typeof v === "number" && v < 0 && cls === "money") ? " neg" : ""; return `<td class="${z}${neg}">${txt}</td>`; }
+const VIEW_TITLES = { summary: "MO Summary", lines: "Line Detail", items: "Item Rollup", open: "Open / Not Received", flags: "Data Flags" };
+function currentViewLabel() { return VIEW_TITLES[state.view] || "View"; }
+function kpi(label, value, sub, accent) { return `<div class="kpi" style="--accent:${accent || "var(--ml-red)"}"><div class="k-label">${esc(label)}</div><div class="k-value">${value}</div>${sub ? `<div class="k-sub">${esc(sub)}</div>` : ""}</div>`; }
+
+/* Days against the MO's required-by date. Negative = early, 0 = on the day. */
+function daysBadge(d) {
+  if (d == null) return `<span class="badge none" title="This MO has no required-by date">&mdash;</span>`;
+  if (d <= 0) return `<span class="badge ok" title="Received ${Math.abs(d)} day(s) before required">${d === 0 ? "on time" : Math.abs(d) + "d early"}</span>`;
+  if (d <= 7) return `<span class="badge warn" title="Received ${d} day(s) after required">${d}d late</span>`;
+  return `<span class="badge bad" title="Received ${d} day(s) after required">${d}d late</span>`;
+}
+function splitBadge(m) {
+  if (!m.split) return "";
+  return `<span class="flag-chip split" title="This MO also received ${intf(m.outside_units)} unit(s) outside this period (all receipts ${fmtDate(m.span_first)} to ${fmtDate(m.span_last)}). Only units received in the period are counted here.">split &middot; ${intf(m.outside_units)} outside</span>`;
+}
+function zeroBadge(n) {
+  if (!n) return "";
+  return `<span class="flag-chip zero" title="${intf(n)} line(s) carry $0 build cost against a PO line that has cost — the spread on those lines is overstated">${intf(n)} no build cost</span>`;
+}
+function poCell(po_id, po_number) {
+  const url = RA_PO_URL(po_id);
+  const txt = esc(po_number || "");
+  return url ? `<a class="link" href="${url}" target="_blank" rel="noopener" title="Open PO ${txt} in Rental Advantage">${txt}</a>` : txt;
+}
+/* MO number → its RA page, new tab (v1.1.0). Falls back to plain text if a row
+   ever arrives without a number, so the column never renders a dead link. */
+function moCell(n) {
+  const url = RA_MO_URL(n);
+  const txt = esc(n == null ? "" : n);
+  return url ? `<a class="link mo-num" href="${url}" target="_blank" rel="noopener" title="Open MO ${txt} in Rental Advantage">${txt}</a>`
+             : `<span class="mo-num">${txt}</span>`;
+}
+
+/* ---------- Sidebar ---------- */
+function renderSidebar() {
+  const m = state.model; const sb = document.getElementById("sidebar"); if (!sb) return;
+  if (!m) { sb.innerHTML = ""; return; }
+  const out = [`<div class="nav-group-label">Views</div>`];
+  out.push(navLink("summary", "MO Summary", "navy", m.mos.length));
+  out.push(navLink("lines", "Line Detail", "teal", m.lines.length));
+  out.push(navLink("items", "Item Rollup", "slate", m.items.length));
+  out.push(`<div class="nav-group-label">Beyond the period</div>`);
+  out.push(navLink("open", "Open / Not Received", "amber", m.open.length));
+  out.push(navLink("flags", "Data Flags", "red", m.flags.length));
+  sb.innerHTML = out.join("");
+}
+function navLink(view, label, color, count) {
+  const active = state.view === view ? " active" : "";
+  return `<a class="navlink${active}" data-view="${esc(view)}"><span class="dot ${color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(label)}</span><span class="count">${count != null ? intf(count) : ""}</span></a>`;
+}
+
+/* ---------- Summary strip ---------- */
+function renderStrip() {
+  const m = state.model; const el = document.getElementById("summary-strip"); if (!el) return;
+  if (!m) { el.innerHTML = `<span>Pick a period and hit Load.</span>`; return; }
+  const T = m.totals;
+  const f = m.fetchedAt ? fmtDateMs(m.fetchedAt) : "n/a";
+  const siteChip = isDefaultSelection() ? "" : `<span>Sites: <strong>${esc(siteSelLabel())}</strong></span>`;
+  const splitChip = T.splitMos ? `<span class="strip-warn">Split across months: <strong>${intf(T.splitMos)}</strong></span>` : "";
+  const flagChip = T.flagCt ? `<span class="strip-warn">Data flags: <strong>${intf(T.flagCt)}</strong></span>` : "";
+  el.innerHTML =
+    `<span>Received <strong>${esc(fmtDate(m.params.start))}</strong> &rarr; <strong>${esc(fmtDate(m.params.end))}</strong></span>` +
+    siteChip +
+    `<span>MOs: <strong>${intf(T.mos)}</strong></span>` +
+    `<span>Units: <strong>${intf(T.units)}</strong></span>` +
+    `<span>MO Cost: <strong>${money(T.mo_cost)}</strong></span>` +
+    `<span>PO Cost: <strong>${money(T.po_cost)}</strong></span>` +
+    `<span>Spread: <strong>${money(T.spread)}</strong></span>` +
+    splitChip + flagChip +
+    `<span style="margin-left:auto;">Data as of ${f}</span>`;
+  const rb = document.getElementById("refresh-box"), rl = document.getElementById("refresh-label");
+  if (rb) rb.classList.remove("off"); if (rl) rl.textContent = "Loaded";
+}
+
+/* ---------- Render dispatch ---------- */
+function render() {
+  const m = state.model; const c = document.getElementById("content"); if (!c) return;
+  document.querySelectorAll("nav.sidebar a.navlink").forEach(a => a.classList.toggle("active", a.getAttribute("data-view") === state.view));
+  if (!m) return;
+  const v = state.view;
+  if (v === "summary") renderMoSummary(c);
+  else if (v === "lines") renderLines(c);
+  else if (v === "items") renderItems(c);
+  else if (v === "open") renderOpen(c);
+  else if (v === "flags") renderFlags(c);
+  else c.innerHTML = `<div class="empty-state">Unknown view.</div>`;
+  setStickyOffsets();
+}
+function tableShell(titleHtml, subHtml, headHtml, bodyHtml, kpisHtml, extraHead) {
+  return `<div class="view-head"><div class="view-title">${titleHtml}</div>${subHtml ? `<p class="view-sub">${subHtml}</p>` : ""}${extraHead || ""}${kpisHtml || ""}</div><div class="table-wrap"><table class="grid"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+function setStickyOffsets() {
+  const c = document.getElementById("content"); if (!c) return;
+  const vh = c.querySelector(".view-head");
+  c.style.setProperty("--vhh", (vh ? Math.round(vh.getBoundingClientRect().height) : 0) + "px");
+}
+function colGroup(widths) {
+  const tot = widths.reduce((a, b) => a + b, 0);
+  return `<colgroup>${widths.map(w => `<col style="width:${(w / tot * 100).toFixed(3)}%">`).join("")}</colgroup>`;
+}
+function emptyRow(cols, msg) { return `<tr><td colspan="${cols}" class="empty-cell">${esc(msg)}</td></tr>`; }
+
+/* ---------- MO Summary ---------- */
+function renderMoSummary(c) {
+  const m = state.model, T = m.totals, V = "summary";
+  const rows = sortRows(m.mos.filter(r => matchSearch(r, state.search)), V, "first", "asc");
+  const kpis = `<div class="kpis">` +
+    kpi("MOs received", intf(T.mos), T.splitMos ? `${intf(T.splitMos)} split across months` : "all fully inside the period") +
+    kpi("Units received", intf(T.units), `${intf(T.lines)} receipt lines · ${intf(T.items)} item codes`, "#2C7873") +
+    kpi("MO cost", money(T.mo_cost), "internal build cost", "#1F4E79") +
+    kpi("PO cost", money(T.po_cost), "paid to vendor for parts", "#5C4D8C") +
+    kpi("Spread (PO − MO)", money(T.spread), T.spread_pct == null ? "" : pctf(T.spread_pct) + " of PO cost", "#8C5800") +
+    kpi("On time", T.onTimePct == null ? "—" : pctf(T.onTimePct), T.onTimeBase ? `${intf(T.onTime)} of ${intf(T.onTimeBase)} lines by required-by` : "no required-by dates") +
+    `</div>`;
+  const head = [
+    th("MO #", "mo_number", "left", V), th("MO Date", "mo_date", "left", V), th("Required By", "mo_required", "left", V),
+    th("Site", "site", "left", V), th("Status", "mo_status", "left", V),
+    th("PO #", "po_number", "left", V), th("PO Date", "po_date", "left", V), th("Vendor", "vendor", "left", V),
+    th("Received", "first", "left", V), th("Units", "units", null, V),
+    th("MO Cost", "mo_cost", null, V), th("PO Cost", "po_cost", null, V),
+    th("Spread", "spread", null, V), th("Timing", "worstDays", null, V)
+  ].join("");
+  const body = rows.length ? rows.map(r => `<tr>
+    <td class="text-left">${moCell(r.mo_number)}${splitBadge(r)}${zeroBadge(r.zeroLines)}</td>
+    <td class="text-left">${esc(fmtDate(r.mo_date))}</td>
+    <td class="text-left">${esc(fmtDate(r.mo_required)) || "—"}</td>
+    <td class="text-left">${esc(r.site)}</td>
+    <td class="text-left">${esc(r.mo_status)}</td>
+    <td class="text-left">${poCell(r.po_id, r.po_number)}</td>
+    <td class="text-left">${esc(fmtDate(r.po_date))}</td>
+    <td class="text-left">${esc(r.vendor)}</td>
+    <td class="text-left">${esc(fmtDate(r.first))}${r.last && r.last !== r.first ? " – " + esc(fmtDate(r.last)) : ""}</td>
+    ${cellNum(r.units, intf)}${cellNum(r.mo_cost, money, "money")}${cellNum(r.po_cost, money, "money")}${cellNum(r.spread, money, "money")}
+    <td>${daysBadge(r.worstDays)}</td></tr>`).join("")
+    : emptyRow(14, "No manufacturing orders received in this period.");
+  const total = rows.length ? `<tr class="total-row"><td class="text-left" colspan="9">TOTAL &mdash; ${intf(rows.length)} MO${rows.length === 1 ? "" : "s"}</td>${cellNum(rows.reduce((s, r) => s + r.units, 0), intf)}${cellNum(rows.reduce((s, r) => s + r.mo_cost, 0), money, "money")}${cellNum(rows.reduce((s, r) => s + r.po_cost, 0), money, "money")}${cellNum(rows.reduce((s, r) => s + r.spread, 0), money, "money")}<td></td></tr>` : "";
+  const sub = `One row per manufacturing order with units received in this period. An MO is dated when it was written, but it lands here on the day its units were <strong>actually received</strong> &mdash; press <strong>Basis</strong> for why. Money is extended from the per-unit cost times the units received <em>in this period</em>, so a split MO never double-counts.`;
+  c.innerHTML = tableShell(esc(VIEW_TITLES[V]) + ` <span class="view-scope">${esc(scopeLabel(m))}</span>`, sub,
+    head, body + total, kpis).replace("<table class=\"grid\">", `<table class="grid summary-tbl">${colGroup([6, 6, 7, 6, 8, 6, 6, 10, 10, 4, 8, 8, 8, 7])}`);
+}
+
+/* ---------- Line Detail ---------- */
+function renderLines(c) {
+  const m = state.model, V = "lines";
+  const rows = sortRows(m.lines.filter(r => matchSearch(r, state.search)), V, "receive_date", "asc");
+  const tU = rows.reduce((s, r) => s + r.units, 0), tM = rows.reduce((s, r) => s + r.mo_ext, 0), tP = rows.reduce((s, r) => s + r.po_ext, 0);
+  const head = [
+    th("Receive Date", "receive_date", "left", V), th("MO #", "mo_number", "left", V),
+    th("ItemCode", "item_code", "left", V), th("Description", "item_desc", "left", V),
+    th("Site", "site", "left", V), th("PO #", "po_number", "left", V),
+    th("Units", "units", null, V),
+    th("MO Unit", "mo_unit_cost", null, V), th("MO Ext", "mo_ext", null, V),
+    th("PO Unit", "po_unit_cost", null, V), th("PO Ext", "po_ext", null, V),
+    th("Unit Spread", "unit_spread", null, V), th("Line Spread", "spread", null, V),
+    th("Deliver By", "po_deliver_by", "left", V), th("Timing", "days_vs_required", null, V)
+  ].join("");
+  const body = rows.length ? rows.map(r => `<tr${r.zero_cost ? ' class="row-flag"' : ""}>
+    <td class="text-left">${esc(fmtDate(r.receive_date))}</td>
+    <td class="text-left">${moCell(r.mo_number)}</td>
+    <td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td>
+    <td class="text-left">${esc(r.item_desc)}</td>
+    <td class="text-left">${esc(r.site)}</td>
+    <td class="text-left">${poCell(r.po_id, r.po_number)}</td>
+    ${cellNum(r.units, intf)}
+    ${cellNum(r.mo_unit_cost, money, "money")}${cellNum(r.mo_ext, money, "money")}
+    ${cellNum(r.po_unit_cost, money, "money")}${cellNum(r.po_ext, money, "money")}
+    ${cellNum(r.unit_spread, money, "money")}${cellNum(r.spread, money, "money")}
+    <td class="text-left">${esc(fmtDate(r.po_deliver_by)) || `<span class="muted-dash" title="poi.date_delivery_expected is set on about 2% of Main Light's PO lines">—</span>`}</td>
+    <td>${daysBadge(r.days_vs_required)}</td></tr>`).join("")
+    : emptyRow(15, "No receipt lines in this period.");
+  const total = rows.length ? `<tr class="total-row"><td class="text-left" colspan="6">TOTAL &mdash; ${intf(rows.length)} line${rows.length === 1 ? "" : "s"}</td>${cellNum(tU, intf)}<td></td>${cellNum(tM, money, "money")}<td></td>${cellNum(tP, money, "money")}<td></td>${cellNum(tP - tM, money, "money")}<td></td><td></td></tr>` : "";
+  const sub = `One row per manufacturing order, item and receive date &mdash; the grain the period is built on. Rows tinted red carry <strong>$0 build cost</strong> against a PO line that has cost, so their spread is overstated by the full PO amount.`;
+  c.innerHTML = tableShell(esc(VIEW_TITLES[V]) + ` <span class="view-scope">${esc(scopeLabel(m))}</span>`, sub,
+    head, body + total).replace("<table class=\"grid\">", `<table class="grid lines-tbl">${colGroup([7, 5, 9, 15, 6, 6, 4, 6, 7, 6, 7, 6, 7, 6, 6])}`);
+}
+
+/* ---------- Item Rollup ---------- */
+function renderItems(c) {
+  const m = state.model, V = "items";
+  const rows = sortRows(m.items.filter(r => matchSearch(r, state.search)), V, "po_cost", "desc");
+  const tU = rows.reduce((s, r) => s + r.units, 0), tM = rows.reduce((s, r) => s + r.mo_cost, 0), tP = rows.reduce((s, r) => s + r.po_cost, 0);
+  const head = [
+    th("ItemCode", "item_code", "left", V), th("Description", "item_desc", "left", V),
+    th("Sites", "sites", "left", V), th("MOs", "mos", null, V), th("Units", "units", null, V),
+    th("Avg MO Unit", "avg_mo", null, V), th("MO Cost", "mo_cost", null, V),
+    th("Avg PO Unit", "avg_po", null, V), th("PO Cost", "po_cost", null, V),
+    th("Spread", "spread", null, V), th("First", "first", "left", V), th("Last", "last", "left", V)
+  ].join("");
+  const body = rows.length ? rows.map(r => `<tr${r.zeroLines ? ' class="row-flag"' : ""}>
+    <td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td>
+    <td class="text-left">${esc(r.item_desc)}</td>
+    <td class="text-left">${esc(r.sites)}</td>
+    ${cellNum(r.mos, intf)}${cellNum(r.units, intf)}
+    ${cellNum(r.avg_mo, money, "money")}${cellNum(r.mo_cost, money, "money")}
+    ${cellNum(r.avg_po, money, "money")}${cellNum(r.po_cost, money, "money")}
+    ${cellNum(r.spread, money, "money")}
+    <td class="text-left">${esc(fmtDate(r.first))}</td><td class="text-left">${esc(fmtDate(r.last))}</td></tr>`).join("")
+    : emptyRow(12, "No items received in this period.");
+  const total = rows.length ? `<tr class="total-row"><td class="text-left" colspan="4">TOTAL &mdash; ${intf(rows.length)} item code${rows.length === 1 ? "" : "s"}</td>${cellNum(tU, intf)}<td></td>${cellNum(tM, money, "money")}<td></td>${cellNum(tP, money, "money")}${cellNum(tP - tM, money, "money")}<td></td><td></td></tr>` : "";
+  c.innerHTML = tableShell(esc(VIEW_TITLES[V]) + ` <span class="view-scope">${esc(scopeLabel(m))}</span>`,
+    `Every item code built in this period, across all manufacturing orders.`,
+    head, body + total).replace("<table class=\"grid\">", `<table class="grid items-tbl">${colGroup([11, 22, 8, 5, 5, 8, 9, 8, 9, 8, 7, 7])}`);
+}
+
+/* ---------- Open / Not Received ---------- */
+function renderOpen(c) {
+  const m = state.model, T = m.totals, V = "open";
+  const rows = sortRows(m.open.filter(r => matchSearch(r, state.search)), V, "days_past_required", "desc");
+  const kpis = `<div class="kpis">` +
+    kpi("Open lines", intf(T.openLines), "ordered, not yet built") +
+    kpi("Units outstanding", intf(T.openUnits), "", "#8C5800") +
+    kpi("MO cost outstanding", money(T.openMoCost), "lands in a future period", "#1F4E79") +
+    `</div>`;
+  const head = [
+    th("MO #", "mo_number", "left", V), th("MO Date", "mo_date", "left", V), th("Required By", "mo_required", "left", V),
+    th("Site", "site", "left", V), th("Status", "mo_status", "left", V),
+    th("ItemCode", "item_code", "left", V), th("Description", "item_desc", "left", V),
+    th("PO #", "po_number", "left", V), th("Vendor", "vendor", "left", V),
+    th("Ordered", "mo_qty", null, V), th("Built", "mo_done", null, V), th("Outstanding", "outstanding", null, V),
+    th("MO Cost Out", "open_mo_cost", null, V), th("Past Due", "days_past_required", null, V)
+  ].join("");
+  const body = rows.length ? rows.map(r => `<tr>
+    <td class="text-left">${moCell(r.mo_number)}</td>
+    <td class="text-left">${esc(fmtDate(r.mo_date))}</td>
+    <td class="text-left">${esc(fmtDate(r.mo_required)) || "—"}</td>
+    <td class="text-left">${esc(r.site)}</td>
+    <td class="text-left">${esc(r.mo_status)}</td>
+    <td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td>
+    <td class="text-left">${esc(r.item_desc)}</td>
+    <td class="text-left">${poCell(r.po_id, r.po_number)}</td>
+    <td class="text-left">${esc(r.vendor)}</td>
+    ${cellNum(r.mo_qty, intf)}${cellNum(r.mo_done, intf)}${cellNum(r.outstanding, intf)}
+    ${cellNum(r.open_mo_cost, money, "money")}
+    <td>${r.days_past_required == null ? `<span class="badge none">&mdash;</span>`
+      : r.days_past_required > 0 ? `<span class="badge bad">${intf(r.days_past_required)}d</span>`
+      : `<span class="badge ok">${intf(Math.abs(r.days_past_required))}d left</span>`}</td></tr>`).join("")
+    : emptyRow(14, "Nothing outstanding — every MO line at the selected sites is fully built.");
+  const total = rows.length ? `<tr class="total-row"><td class="text-left" colspan="9">TOTAL &mdash; ${intf(rows.length)} open line${rows.length === 1 ? "" : "s"}</td>${cellNum(rows.reduce((s, r) => s + r.mo_qty, 0), intf)}${cellNum(rows.reduce((s, r) => s + r.mo_done, 0), intf)}${cellNum(rows.reduce((s, r) => s + r.outstanding, 0), intf)}${cellNum(rows.reduce((s, r) => s + r.open_mo_cost, 0), money, "money")}<td></td></tr>` : "";
+  const sub = `MO lines ordered but not yet built, <strong>at any date</strong> &mdash; this view is not bounded by the period, because work that has not landed anywhere is exactly what a period report hides. These units will land in whatever month they are finally received.`;
+  c.innerHTML = tableShell(esc(VIEW_TITLES[V]), sub, head, body + total, kpis)
+    .replace("<table class=\"grid\">", `<table class="grid open-tbl">${colGroup([5, 6, 6, 6, 6, 9, 15, 6, 10, 5, 5, 6, 7, 6])}`);
+}
+
+/* ---------- Data Flags ---------- */
+function renderFlags(c) {
+  const m = state.model, V = "flags";
+  const rows = sortRows(m.flags.filter(r => matchSearch(r, state.search)), V, "flag", "asc");
+  const byFlag = {};
+  m.flags.forEach(f => { byFlag[f.flag] = (byFlag[f.flag] || 0) + 1; });
+  const kpis = `<div class="kpis">` +
+    kpi("No build cost", intf(byFlag.zero_cost || 0), "MO line $0 against a costed PO line", "#9C1F1F") +
+    kpi("Over-completed", intf(byFlag.over_complete || 0), "more built than ordered", "#9C1F1F") +
+    kpi("Header drift", intf(byFlag.header_drift || 0), "MO total ≠ sum of lines", "#8C5800") +
+    `</div>`;
+  const head = [
+    th("Flag", "label", "left", V), th("MO #", "mo_number", "left", V), th("MO Date", "mo_date", "left", V),
+    th("Site", "site", "left", V), th("ItemCode", "item_code", "left", V), th("Detail", "detail", "left", V)
+  ].join("");
+  const body = rows.length ? rows.map(r => `<tr>
+    <td class="text-left"><span class="flag-chip ${esc(r.flag)}" title="${esc(r.why)}">${esc(r.label)}</span></td>
+    <td class="text-left">${moCell(r.mo_number)}</td>
+    <td class="text-left">${esc(fmtDate(r.mo_date))}</td>
+    <td class="text-left">${esc(r.site)}</td>
+    <td class="text-left">${esc(r.item_code) || "—"}</td>
+    <td class="text-left">${esc(r.detail)}</td></tr>`).join("")
+    : emptyRow(6, "No data-quality flags at the selected sites.");
+  const sub = `Rental Advantage lets a manufacturing order be saved in states that quietly distort the numbers. This view lists them <strong>across all history</strong>, not just this period, because a bad line keeps reporting wrong until someone fixes it in RA. Hover a flag for what it means.`;
+  c.innerHTML = tableShell(esc(VIEW_TITLES[V]), sub, head, body, kpis)
+    .replace("<table class=\"grid\">", `<table class="grid flags-tbl">${colGroup([16, 7, 8, 9, 13, 30])}`);
+}
+
+/* ===================== STYLED OOXML XLSX WRITER ===================== */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {};
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({});
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) {
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+function sheetXml(sh) {
+  const links = [];
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) {
+        if (cell.link.type === "int") links.push({ ref, location: cell.link.target, display: cell.link.display || String(v) });
+        else links.push({ ref, target: cell.link.target });
+      }
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => {
+      if (l.location) return `<hyperlink ref="${l.ref}" location="${xmlEsc(l.location)}" display="${xmlEsc(l.display)}"/>`;
+      rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`;
+    });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+/* v2.0.0 — the artifact viewer's sandbox blocks page-initiated downloads, so
+   saving goes through the runtime's `downloads` capability (the viewer
+   confirms every save). The direct <a download> path stays as the fallback
+   for copies of this page opened OUTSIDE the viewer (exported snapshots). */
+let downloadsNs;
+async function getDownloads() {
+  if (downloadsNs !== undefined) return downloadsNs;
+  try { downloadsNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { downloadsNs = null; }
+  return downloadsNs;
+}
+async function downloadBlob(data, filename, mime) {
+  try {
+    const dl = await getDownloads();
+    if (dl) {
+      try {
+        await dl.save({ filename: filename, data: data });
+        Diag.info("export", "Saved via the downloads capability: " + filename);
+        return;
+      } catch (e) {
+        const code = e && e.code ? String(e.code) : "";
+        if (code === "declined") { Diag.info("export", "Save declined by the viewer: " + filename); return; }
+        if (code === "rate_limited") { alert("A save prompt is already open — answer it first, then try again."); return; }
+        if (code === "extension_not_enabled" || code === "rejected_extension") {
+          alert("This file type (." + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet.");
+          Diag.warn("export", "downloads.save refused " + filename + " (" + code + ")");
+          return;
+        }
+        Diag.warn("export", "downloads.save failed (" + (code || (e && e.message) || e) + ") — trying the direct browser path");
+      }
+    }
+    const blob = new Blob([data], { type: mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (err) {
+    Diag.error("export", "downloadBlob failed: " + ((err && err.message) || err));
+  }
+}
+
+/* ===================== FULL XLSX (5 tabs) ===================== */
+const TAB_SUMMARY = "1F4E79", TAB_LINES = "2C7873", TAB_ITEMS = "5C4D8C",
+      TAB_OPEN = "8C5800", TAB_FLAGS = "9C1F1F";
+const fmtCode = { money: '"$"#,##0.00', int: "#,##0", pct: "0.0%" };
+
+function buildFullWorkbook(m) {
+  const reg = StyleReg();
+  const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left", v: "center" });
+  const stWindow = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "7030A0", h: "left", v: "center", indent: 1 });
+  const stNote = reg.xf({ color: "FF555555", sz: 10, h: "left", v: "center", wrap: true, indent: 1 });
+  const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+  const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+  function dataXf(fmt, align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, fmt, border: true }); }
+  function flagXf(fmt, align, alt) { return reg.xf({ color: "FF9C1F1F", sz: 11, fill: alt ? "F6DADA" : "FCEAEA", h: align, fmt, border: true }); }
+  function linkXf(align, alt, sz) { return reg.xf({ b: true, u: true, color: "FF0563C1", sz: sz || 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+  function totalXf(fmt, align) { return reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "4D4D4D", h: align, fmt, border: true }); }
+  const wrapXf = (alt) => reg.xf({ color: "FF333333", sz: 10, fill: alt ? "D6E4F0" : null, h: "left", v: "center", wrap: true, border: true });
+  const sheets = [];
+  const scope = scopeLabel(m) + (isDefaultSelection() ? "" : "  ·  Sites: " + siteSelLabel());
+  const genAt = fmtDateMs(m.fetchedAt || Date.now());
+
+  function genTable(sh, title, note, columns, rows, totalsMap) {
+    const nC = columns.length;
+    sh.set(1, 1, title, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, `Scope:  ${scope}     Generated:  ${genAt}`, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    sh.set(3, 1, note || "", stNote); sh.merge(3, 1, 3, nC); sh.rowH(3, note && note.length > 150 ? 44 : 30);
+    const hr = 5;
+    columns.forEach((col, i) => sh.set(hr, i + 1, col.label, col.align === "left" ? stHeaderL : stHeader));
+    sh.rowH(hr, 34);
+    let r = hr + 1; const startR = r;
+    rows.forEach((row, ri) => {
+      const alt = ri % 2 === 1;
+      const bad = !!(row.__flag);
+      columns.forEach((col, i) => {
+        const val = col.get(row);
+        const link = col.link ? col.link(row) : null;
+        let xf;
+        if (link) xf = linkXf(col.align === "left" ? "left" : (col.align || "right"), alt, col.linkSz);
+        else if (col.wrap) xf = wrapXf(alt);
+        else if (bad) xf = flagXf(col.fmt ? fmtCode[col.fmt] : null, col.align === "left" ? "left" : (col.fmt ? "right" : (col.align || "left")), alt);
+        else xf = dataXf(col.fmt ? fmtCode[col.fmt] : null, col.align === "left" ? "left" : (col.fmt ? "right" : (col.align || "left")), alt);
+        sh.set(r, i + 1, val, xf, link);
+      });
+      r++;
+    });
+    if (totalsMap) {
+      const tr = r;
+      columns.forEach((col, i) => {
+        const tv = i === 0 ? "TOTAL" : (col.label in totalsMap ? totalsMap[col.label] : null);
+        sh.set(tr, i + 1, tv == null ? null : tv, totalXf(col.fmt ? fmtCode[col.fmt] : null, i === 0 ? "left" : (col.fmt ? "right" : "left")));
+      });
+      if (startR <= tr - 1) sh.setFilter(hr, 1, tr - 1, nC);
+    } else if (startR <= r - 1) sh.setFilter(hr, 1, r - 1, nC);
+    columns.forEach((col, i) => { if (col.width) sh.setCol(i + 1, col.width); });
+    sh.setFreeze(hr, 0);
+    sheets.push(sh);
+  }
+
+  const poLink = r => { const u = RA_PO_URL(r.po_id); return u ? { type: "ext", target: u } : null; };
+  const moLink = r => { const u = RA_MO_URL(r.mo_number); return u ? { type: "ext", target: u } : null; };
+  const itemLink = r => { const u = RA_ITEM_URL(r.item_id, r.item_code, r.is_rent); return u ? { type: "ext", target: u } : null; };
+  const timing = d => d == null ? "" : d === 0 ? "on time" : d < 0 ? Math.abs(d) + "d early" : d + "d late";
+
+  const BASIS_NOTE = "Period basis: the date the units were ACTUALLY RECEIVED (mli_item_transactions type 1, joined to the MO through its linked PO) — not the MO date, not the PO date. MO required-by drives the Timing column; PO deliver-by is shown where it exists but is set on only about 2% of Main Light's PO lines, so it cannot carry a period. Money is extended from per-unit cost × units received IN THIS PERIOD, so a receipt that straddles a month boundary is never double-counted.";
+
+  /* ---- Tab 1: MO Summary ---- */
+  {
+    const T = m.totals;
+    const rows = m.mos.map(r => Object.assign({}, r, { __flag: r.zeroLines > 0 }));
+    genTable(Sheet("MO Summary", TAB_SUMMARY),
+      "Manufacturing Orders — MO Summary", BASIS_NOTE,
+      [
+        { label: "MO #", width: 10, align: "left", get: r => r.mo_number, link: moLink },
+        { label: "MO Date", width: 12, align: "center", get: r => fmtDate(r.mo_date) },
+        { label: "Required By", width: 13, align: "center", get: r => fmtDate(r.mo_required) },
+        { label: "Site", width: 13, align: "left", get: r => r.site },
+        { label: "Status", width: 12, align: "left", get: r => r.mo_status },
+        { label: "PO #", width: 12, align: "left", get: r => r.po_number, link: poLink },
+        { label: "PO Date", width: 12, align: "center", get: r => fmtDate(r.po_date) },
+        { label: "Vendor", width: 24, align: "left", get: r => r.vendor },
+        { label: "First Received", width: 14, align: "center", get: r => fmtDate(r.first) },
+        { label: "Last Received", width: 14, align: "center", get: r => fmtDate(r.last) },
+        { label: "Items", width: 8, fmt: "int", get: r => r.items },
+        { label: "Units", width: 9, fmt: "int", get: r => r.units },
+        { label: "MO Cost", width: 14, fmt: "money", get: r => r.mo_cost },
+        { label: "PO Cost", width: 14, fmt: "money", get: r => r.po_cost },
+        { label: "Spread", width: 14, fmt: "money", get: r => r.spread },
+        { label: "Timing", width: 12, align: "center", get: r => timing(r.worstDays) },
+        { label: "Split", width: 18, align: "left", get: r => r.split ? `${r.outside_units} units outside period` : "" },
+        { label: "Flags", width: 18, align: "left", get: r => r.zeroLines ? `${r.zeroLines} line(s) no build cost` : "" },
+      ], rows,
+      { "Units": T.units, "MO Cost": T.mo_cost, "PO Cost": T.po_cost, "Spread": T.spread, "Items": T.items });
+  }
+
+  /* ---- Tab 2: Line Detail ---- */
+  {
+    const rows = m.lines.map(r => Object.assign({}, r, { __flag: r.zero_cost }));
+    genTable(Sheet("Line Detail", TAB_LINES),
+      "Manufacturing Orders — Line Detail", BASIS_NOTE + "  Rows shaded red carry $0 build cost against a costed PO line; their spread is overstated by the full PO amount.",
+      [
+        { label: "Receive Date", width: 13, align: "center", get: r => fmtDate(r.receive_date) },
+        { label: "MO #", width: 9, align: "left", get: r => r.mo_number, link: moLink },
+        { label: "ItemCode", width: 20, align: "left", get: r => r.item_code, link: itemLink },
+        { label: "Description", width: 36, align: "left", wrap: true, get: r => r.item_desc },
+        { label: "Site", width: 13, align: "left", get: r => r.site },
+        { label: "PO #", width: 12, align: "left", get: r => r.po_number, link: poLink },
+        { label: "Vendor", width: 22, align: "left", get: r => r.vendor },
+        { label: "Units", width: 8, fmt: "int", get: r => r.units },
+        { label: "MO Unit Cost", width: 13, fmt: "money", get: r => r.mo_unit_cost },
+        { label: "MO Ext", width: 13, fmt: "money", get: r => r.mo_ext },
+        { label: "PO Unit Cost", width: 13, fmt: "money", get: r => r.po_unit_cost },
+        { label: "PO Ext", width: 13, fmt: "money", get: r => r.po_ext },
+        { label: "Unit Spread", width: 12, fmt: "money", get: r => r.unit_spread },
+        { label: "Line Spread", width: 13, fmt: "money", get: r => r.spread },
+        { label: "Required By", width: 13, align: "center", get: r => fmtDate(r.mo_required) },
+        { label: "PO Deliver By", width: 13, align: "center", get: r => fmtDate(r.po_deliver_by) },
+        { label: "Timing", width: 12, align: "center", get: r => timing(r.days_vs_required) },
+      ], rows,
+      {
+        "Units": m.totals.units, "MO Ext": m.totals.mo_cost, "PO Ext": m.totals.po_cost,
+        "Line Spread": m.totals.spread
+      });
+  }
+
+  /* ---- Tab 3: Item Rollup ---- */
+  {
+    const rows = m.items.map(r => Object.assign({}, r, { __flag: r.zeroLines > 0 }));
+    genTable(Sheet("Item Rollup", TAB_ITEMS),
+      "Manufacturing Orders — Item Rollup", "Every item code built in this period, across all manufacturing orders. " + BASIS_NOTE,
+      [
+        { label: "ItemCode", width: 20, align: "left", get: r => r.item_code, link: itemLink },
+        { label: "Description", width: 40, align: "left", wrap: true, get: r => r.item_desc },
+        { label: "Sites", width: 22, align: "left", get: r => r.sites },
+        { label: "MOs", width: 7, fmt: "int", get: r => r.mos },
+        { label: "Units", width: 9, fmt: "int", get: r => r.units },
+        { label: "Avg MO Unit", width: 13, fmt: "money", get: r => r.avg_mo },
+        { label: "MO Cost", width: 14, fmt: "money", get: r => r.mo_cost },
+        { label: "Avg PO Unit", width: 13, fmt: "money", get: r => r.avg_po },
+        { label: "PO Cost", width: 14, fmt: "money", get: r => r.po_cost },
+        { label: "Spread", width: 14, fmt: "money", get: r => r.spread },
+        { label: "First Received", width: 14, align: "center", get: r => fmtDate(r.first) },
+        { label: "Last Received", width: 14, align: "center", get: r => fmtDate(r.last) },
+      ], rows,
+      { "Units": m.totals.units, "MO Cost": m.totals.mo_cost, "PO Cost": m.totals.po_cost, "Spread": m.totals.spread });
+  }
+
+  /* ---- Tab 4: Open / Not Received ---- */
+  {
+    const T = m.totals;
+    genTable(Sheet("Open Not Received", TAB_OPEN),
+      "Manufacturing Orders — Open / Not Received",
+      "MO lines ordered but not yet built, at ANY date — this tab is deliberately not bounded by the reporting period, because work that has not landed anywhere is exactly what a period report hides. These units will land in whatever month they are finally received.",
+      [
+        { label: "MO #", width: 9, align: "left", get: r => r.mo_number, link: moLink },
+        { label: "MO Date", width: 12, align: "center", get: r => fmtDate(r.mo_date) },
+        { label: "Required By", width: 13, align: "center", get: r => fmtDate(r.mo_required) },
+        { label: "Site", width: 13, align: "left", get: r => r.site },
+        { label: "Status", width: 12, align: "left", get: r => r.mo_status },
+        { label: "ItemCode", width: 20, align: "left", get: r => r.item_code, link: itemLink },
+        { label: "Description", width: 36, align: "left", wrap: true, get: r => r.item_desc },
+        { label: "PO #", width: 12, align: "left", get: r => r.po_number, link: poLink },
+        { label: "Vendor", width: 22, align: "left", get: r => r.vendor },
+        { label: "Ordered", width: 10, fmt: "int", get: r => r.mo_qty },
+        { label: "Built", width: 9, fmt: "int", get: r => r.mo_done },
+        { label: "PO Received", width: 12, fmt: "int", get: r => r.po_recv },
+        { label: "Outstanding", width: 12, fmt: "int", get: r => r.outstanding },
+        { label: "MO Cost Out", width: 14, fmt: "money", get: r => r.open_mo_cost },
+        { label: "Days Past Required", width: 15, fmt: "int", get: r => r.days_past_required },
+      ], m.open,
+      { "Outstanding": T.openUnits, "MO Cost Out": T.openMoCost });
+  }
+
+  /* ---- Tab 5: Data Flags ---- */
+  {
+    genTable(Sheet("Data Flags", TAB_FLAGS),
+      "Manufacturing Orders — Data Flags",
+      "Rental Advantage lets a manufacturing order be saved in states that quietly distort the numbers. Listed across ALL history, not just this period, because a bad line keeps reporting wrong until someone fixes it in RA.",
+      [
+        { label: "Flag", width: 30, align: "left", get: r => r.label },
+        { label: "MO #", width: 9, align: "left", get: r => r.mo_number, link: moLink },
+        { label: "MO Date", width: 12, align: "center", get: r => fmtDate(r.mo_date) },
+        { label: "Site", width: 13, align: "left", get: r => r.site },
+        { label: "ItemCode", width: 20, align: "left", get: r => r.item_code },
+        { label: "Detail", width: 40, align: "left", get: r => r.detail },
+        { label: "What it means", width: 60, align: "left", wrap: true, get: r => r.why },
+      ], m.flags.map(r => Object.assign({}, r, { __flag: r.flag !== "header_drift" })), null);
+  }
+
+  return buildWorkbook(sheets, reg.xml());
+}
+
+/* ===================== EXPORTS ===================== */
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, "-"); }
+function exportName(m, ext) {
+  return `Manufacturing Report ${m.params.start} to ${m.params.end}.${ext}`;
+}
+function exportFullXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const bytes = buildFullWorkbook(state.model);
+    downloadBlob(bytes, exportName(state.model, "xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    Diag.info("export", "full XLSX built", { bytes: bytes.length, sheets: 5 });
+    toast("Full XLSX downloaded (5 tabs)", "success");
+  } catch (e) { Diag.error("export", "full XLSX failed", { message: e.message, stack: e.stack }); toast("XLSX export failed: " + e.message, "error"); }
+}
+function parseNum(txt) { if (txt == null) return null; const t = String(txt).trim(); if (t === "") return null; if (/%$/.test(t)) { const n = parseFloat(t.replace(/[%,]/g, "")); return isFinite(n) ? n / 100 : t; } const cleaned = t.replace(/[$,]/g, ""); if (/^-?\d+(\.\d+)?$/.test(cleaned)) { const n = parseFloat(cleaned); return isFinite(n) ? n : t; } return t; }
+function exportViewXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const reg = StyleReg();
+    const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left" });
+    const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+    function dataXf(align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+    const tables = document.querySelectorAll("#content table.grid");
+    if (!tables.length) { toast("No table in this view to export", "error"); return; }
+    const sh = Sheet(currentViewLabel().slice(0, 31) || "View", TAB_SUMMARY);
+    sh.set(1, 1, currentViewLabel() + "  —  " + scopeLabel(state.model), stTitle);
+    let r = 3;
+    tables.forEach((tbl, ti) => {
+      if (ti > 0) r++;
+      const heads = [...tbl.querySelectorAll("thead th")].map(el => el.textContent.replace(/[▲▼]/g, "").trim());
+      heads.forEach((h, i) => sh.set(r, i + 1, h, stHeader)); r++;
+      tbl.querySelectorAll("tbody tr").forEach((tr, ri) => {
+        const tds = [...tr.children]; const alt = ri % 2 === 1;
+        tds.forEach((td, i) => { const raw = td.textContent.trim(); const v = parseNum(raw); sh.set(r, i + 1, v == null ? "" : v, dataXf(typeof v === "number" ? "right" : "left", alt)); });
+        r++;
+      });
+    });
+    const ncol = [...tables[0].querySelectorAll("thead th")].length;
+    for (let c = 1; c <= ncol; c++) sh.setCol(c, 16);
+    downloadBlob(buildWorkbook([sh], reg.xml()), `Manufacturing ${safeName(currentViewLabel())} ${dateStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    toast("View XLSX downloaded", "success");
+  } catch (e) { Diag.error("export", "view XLSX failed", { message: e.message }); toast("View export failed: " + e.message, "error"); }
+}
+function buildStandaloneHtml() {
+  const data = RAW ? { params: RAW.params, recv: RAW.recv, span: RAW.span, open: RAW.open, flags: RAW.flags, fetchedAt: RAW.fetchedAt, siteSel: [...state.siteSel] } : {};
+  const dataJson = JSON.stringify(data);
+  const t = state.model ? scopeLabel(state.model) : "Manufacturing Report";
+  /* Built ONLY from pristine boot-captured copies (STYLE_PRISTINE / INITIAL_BODY /
+     APP_JS_PRISTINE) — never from the live DOM, which the claude.ai artifact
+     shell mutates at runtime (theme stamps, injected styles). NAM v2.0.1 pattern. */
+  return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>MLL Manufacturing Report — " + t +
+    "</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style id=\"mll-app-css\">" + STYLE_PRISTINE + "</style></head><body>" + INITIAL_BODY +
+    "<script id=\"mll-snapshot-data\">window.__EMBEDDED_DATA__=" + JSON.stringify(dataJson).replace(/</g, "\\u003c") + ";window.__EXPORT_TS__=" + (RAW && RAW.fetchedAt || Date.now()) + ";<\/script>" +
+    "<script id=\"mll-app\">" + APP_JS_PRISTINE + "<\/script></body></html>";
+}
+function exportHtml() {
+  if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+  downloadBlob(strBytes(buildStandaloneHtml()), exportName(state.model, "html"), "text/html");
+  toast("Interactive HTML downloaded", "success");
+}
+
+/* ===================== PROMOTE / SYNC ===================== */
+function verGt(a, b) { const pa = String(a).split("."), pb = String(b).split("."); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = parseInt(pa[i]) || 0, y = parseInt(pb[i]) || 0; if (x !== y) return x > y; } return false; }
+function pendingChanges() { return CHANGELOG.filter(e => verGt(e.v, PROD_BASELINE_VERSION)); }
+function openPromote() {
+  document.getElementById("promote-prod-ver").textContent = PROD_BASELINE_VERSION === "0.0.0" ? "none (no Production deploy yet)" : "v" + PROD_BASELINE_VERSION;
+  document.getElementById("promote-confirm-note").style.display = "none";
+  const pend = pendingChanges(); const box = document.getElementById("promote-changes"); const ap = document.getElementById("promote-approve");
+  if (!pend.length) { box.innerHTML = `<div style="color:var(--muted);">✓ Beta is in sync with Production (v${PROD_BASELINE_VERSION}). Nothing to promote.</div>`; ap.disabled = true; ap.style.opacity = .5; }
+  else { box.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">${pend.length} pending change(s):</div>` + pend.map(e => `<div style="margin-bottom:6px;"><strong>v${e.v}</strong> <span style="color:var(--muted);">(${e.date})</span><br>${esc(e.desc)}</div>`).join(""); ap.disabled = false; ap.style.opacity = 1; ap.textContent = "Approve Promotion"; }
+  showModal("promote-modal");
+}
+function approvePromote() {
+  const pend = pendingChanges();
+  try { localStorage.setItem(KEY_NS + "promote_request_v1", JSON.stringify({ type: "promote", fromVersion: APP_VERSION, prodBaseline: PROD_BASELINE_VERSION, changes: pend, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("promote-confirm-note"); n.innerHTML = `✓ <strong>Promotion approved</strong> — ${pend.length} change(s).<br>To execute, tell Claude: <strong>"promote receiving beta to production"</strong>.`; n.style.display = "block";
+  const ap = document.getElementById("promote-approve"); ap.disabled = true; ap.style.opacity = .5; ap.textContent = "Approved ✓";
+}
+function openSync() { document.getElementById("sync-prod-ver").textContent = "v" + PROD_BASELINE_VERSION; document.getElementById("sync-confirm-note").style.display = "none"; const a = document.getElementById("sync-approve"); a.disabled = false; a.style.opacity = 1; a.textContent = "Approve Sync"; showModal("sync-modal"); }
+function approveSync() {
+  try { localStorage.setItem(KEY_NS + "sync_request_v1", JSON.stringify({ type: "sync", prodBaseline: PROD_BASELINE_VERSION, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("sync-confirm-note"); n.innerHTML = `✓ <strong>Sync approved.</strong> Tell Claude: <strong>"sync receiving beta from production"</strong>.`; n.style.display = "block";
+  const a = document.getElementById("sync-approve"); a.disabled = true; a.style.opacity = .5; a.textContent = "Approved ✓";
+}
+
+/* ===================== FEATURES + DIAGNOSTICS ===================== */
+function openFeatures() {
+  const f = loadFlags(); const body = document.getElementById("features-body");
+  body.innerHTML = FLAG_DEFS.map(d => `<div class="feat-toggle"><label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-flag="${d.key}" ${f[d.key] ? "checked" : ""} style="margin-top:2px;"><span><strong>${esc(d.label)}</strong><br><span style="color:var(--muted); font-size:11.5px;">${esc(d.desc)}</span></span></label></div>`).join("") + `<p style="color:var(--muted); font-size:11.5px; margin-top:10px;">Changes apply immediately to the current view.</p>`;
+  body.querySelectorAll("input[data-flag]").forEach(cb => cb.onchange = () => { const fl = loadFlags(); fl[cb.getAttribute("data-flag")] = cb.checked; saveFlags(fl); render(); toast("Flag saved", "success"); });
+  showModal("features-modal");
+}
+function openDiag() {
+  document.getElementById("diag-ver").textContent = `v${APP_VERSION} (${APP_BUILD}) · ${MLL_ENV}`;
+  const m = state.model; const kv = document.getElementById("diag-kvs");
+  const rows = [["Version", `${APP_VERSION} (${MLL_ENV})`], ["Runtime", (window.claude && typeof window.claude.use === "function") ? `claude.use present \u00b7 mcp ${bridgeStatus()}` : "no claude runtime (outside the artifact viewer)"], ["Mode", m ? m.mode : "n/a"], ["Scope", m ? scopeLabel(m) : "n/a"], ["POs", m ? m.poRows.length : 0], ["PO lines", m ? m.lines.length : 0], ["Receive txns", m ? m.txns.length : 0], ["Barcode rows", m ? m.bcRows.length : 0], ["Units / Value", m ? `${m.totUnits} / ${money(m.totValue)}` : "n/a"], ["Data as of", m && m.fetchedAt ? new Date(m.fetchedAt).toLocaleString() : "n/a"]];
+  kv.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${esc(v)}</div>`).join("");
+  document.getElementById("diag-log").textContent = Diag.dump();
+  showModal("diag-modal");
+}
+
+/* ===================== LOAD ORCHESTRATION ===================== */
+async function doLoad() {
+  let start = document.getElementById("start-date").value;
+  let end = document.getElementById("end-date").value;
+  if (!start || !end || start > end) { toast("Invalid date range", "error"); return; }
+  if (start < HISTORY_FLOOR) { start = HISTORY_FLOOR; document.getElementById("start-date").value = start; toast("Clamped to history floor 2021-03-01", "success"); }
+  if (!state.siteSel.size) { toast("Select at least one site", "error"); return; }
+  showLoading(true); setProgress("Querying Rental Advantage…");
+  try {
+    const raw = await loadPeriod(start, end, state.siteSel, setProgress);
+    RAW = raw;
+    setProgress("Processing…");
+    state.model = processData(raw);
+    state.dirtySites = false;
+    state.view = "summary"; state.search = ""; document.getElementById("search").value = "";
+    renderSitePanel(); renderSidebar(); renderStrip(); render();
+    Diag.info("load", "period load complete", {
+      start, end, recv: raw.recv.length, mos: state.model.mos.length,
+      open: raw.open.length, flags: raw.flags.length
+    });
+    if (!state.model.mos.length) {
+      toast("No MOs received in this period — check Open / Not Received", "success");
+    }
+  } catch (e) {
+    Diag.error("load", "failed", { message: e.message, stack: e.stack });
+    document.getElementById("content").innerHTML = `<div class="empty-state">Load failed: ${esc(e.message)}<br><br><span style="display:inline-block; max-width:680px; text-align:left; font-size:12.5px; line-height:1.5;">${diagnoseLoadError(e)}</span><br><br>Open Diagnostics for details, or try Load again.</div>`;
+    toast(e.message, "error");
+  } finally { showLoading(false); }
+}
+
+function syncDateInputs() {
+  const p = document.getElementById("preset").value;
+  if (p !== "custom") { const r = computePreset(p); if (r) { document.getElementById("start-date").value = r.start; document.getElementById("end-date").value = r.end; } }
+}
+
+/* Wrap appbar + filterbar + summary-strip in one sticky block so the header
+   stays pinned; only the sidebar/tables scroll beneath it. */
+function lockHeader() {
+  try {
+    if (document.querySelector(".sticky-header")) return;
+    const app = document.querySelector(".app");
+    const bar = document.querySelector("header.appbar");
+    const fb = document.querySelector(".filterbar");
+    const strip = document.querySelector(".summary-strip");
+    if (app && bar) {
+      const wrap = document.createElement("div"); wrap.className = "sticky-header";
+      app.insertBefore(wrap, bar);
+      [bar, fb, strip].forEach(el => { if (el) wrap.appendChild(el); });
+    }
+  } catch (e) { Diag.warn("ui", "sticky header wrap failed", { msg: e.message }); }
+}
+
+/* ===================== BOOT ===================== */
+function boot() {
+  applyTheme(getStoredTheme());
+  document.getElementById("ver-label").textContent = `v${APP_VERSION}`;
+  if (IS_BETA && !IS_EXPORT) { document.getElementById("beta-badge").style.display = "inline-block"; document.querySelectorAll(".beta-only").forEach(b => b.style.display = "inline-block"); }
+  if (IS_EXPORT) {
+    ["reload-btn", "export-btn", "diag-btn", "features-btn", "promote-btn", "sync-btn", "load-btn"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    document.querySelectorAll(".filterbar .field").forEach(el => { if (!el.querySelector("#search")) el.style.display = "none"; });
+    const sub = document.querySelector(".ml-brand .subtitle"); if (sub) sub.textContent = "Manufacturing Report (Snapshot)";
+  }
+  lockHeader();
+  syncDateInputs();
+  renderSitePanel();
+
+  if (!IS_EXPORT) {
+    document.getElementById("site-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("site-panel").classList.toggle("open"); });
+    document.getElementById("site-panel").addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("click", () => { const p = document.getElementById("site-panel"); if (p) p.classList.remove("open"); });
+    document.getElementById("preset").addEventListener("change", syncDateInputs);
+    document.getElementById("start-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("end-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("load-btn").addEventListener("click", doLoad);
+    document.getElementById("reload-btn").addEventListener("click", doLoad);
+    document.getElementById("export-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("export-menu").classList.toggle("open"); });
+    document.getElementById("export-menu").addEventListener("click", e => { const b = e.target.closest("button[data-export]"); if (!b) return; document.getElementById("export-menu").classList.remove("open"); const k = b.getAttribute("data-export"); if (k === "xlsx-full") exportFullXlsx(); else if (k === "xlsx-view") exportViewXlsx(); else if (k === "html") exportHtml(); });
+    document.addEventListener("click", () => document.getElementById("export-menu").classList.remove("open"));
+    document.getElementById("diag-btn").addEventListener("click", openDiag);
+    document.getElementById("features-btn").addEventListener("click", openFeatures);
+    document.getElementById("promote-btn").addEventListener("click", openPromote);
+    document.getElementById("sync-btn").addEventListener("click", openSync);
+    document.getElementById("promote-approve").addEventListener("click", approvePromote);
+    document.getElementById("sync-approve").addEventListener("click", approveSync);
+    document.getElementById("diag-copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(Diag.dump()); toast("Log copied", "success"); });
+    document.getElementById("diag-clear").addEventListener("click", () => { Diag.clear(); document.getElementById("diag-log").textContent = Diag.dump(); });
+    document.getElementById("diag-test").addEventListener("click", async () => { try { const r = await sqlQuery("SELECT 1 AS ok -- n:" + Date.now()); toast("DB OK: " + JSON.stringify(r[0]), "success"); } catch (e) { toast("DB test failed: " + e.message, "error"); } });
+  }
+  document.getElementById("basis-btn").addEventListener("click", () => showModal("basis-modal"));
+  document.getElementById("theme-btn").addEventListener("click", () => { const t = getStoredTheme() === "dark" ? "light" : "dark"; setStoredTheme(t); applyTheme(t); });
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.getAttribute("data-close"))));
+  document.querySelectorAll(".modal").forEach(mo => mo.addEventListener("click", e => { if (e.target === mo) mo.classList.remove("open"); }));
+
+  let st; document.getElementById("search").addEventListener("input", e => { clearTimeout(st); st = setTimeout(() => { state.search = e.target.value.trim(); render(); }, 200); });
+  window.addEventListener("resize", () => { clearTimeout(window.__rz); window.__rz = setTimeout(setStickyOffsets, 120); });
+
+  document.getElementById("sidebar").addEventListener("click", e => { const a = e.target.closest("a.navlink"); if (!a) return; state.view = a.getAttribute("data-view"); render(); window.scrollTo(0, 0); });
+  document.getElementById("content").addEventListener("click", e => {
+    const thEl = e.target.closest("th[data-sort]");
+    if (thEl) { const key = thEl.getAttribute("data-sort"), view = thEl.getAttribute("data-view"); const cur = state.sort[view] || {}; state.sort[view] = { key, dir: (cur.key === key && cur.dir === "desc") ? "asc" : "desc" }; render(); }
+  });
+
+  if (IS_EXPORT) {
+    try {
+      const d = typeof window.__EMBEDDED_DATA__ === "string" ? JSON.parse(window.__EMBEDDED_DATA__) : window.__EMBEDDED_DATA__;
+      if (d && d.recv) {
+        RAW = d;
+        if (Array.isArray(d.siteSel) && d.siteSel.length) state.siteSel = new Set(d.siteSel);
+        state.model = processData(d);
+        renderSidebar(); renderStrip(); render();
+      }
+    } catch (e) { Diag.error("boot", "embedded data parse failed", { msg: e.message }); }
+  }
+}
+/* ---------- Filters collapse (2026-09-28) ----------
+   Dave asked for the ROR tab's Filters button on every module. The class lands
+   on <html> rather than on the elements: the headline metrics are rebuilt by
+   innerHTML on every render, so an element-level class would not survive a
+   reload — and a root class is the one thing neither export builder carries,
+   so a collapsed state can never ship inside an exported snapshot.
+   This lives inside #mll-app on purpose: that script IS carried into the
+   export, so the Filters button works there too. */
+(function () {
+  function wire() {
+    var btn = document.getElementById("btn-filters");
+    if (!btn) return;
+    var FK = (typeof KEY_NS !== "undefined" ? KEY_NS : "mll_mfg_") + "filterbar_open";
+    function set(open) {
+      document.documentElement.classList.toggle("mll-fb-collapsed", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.title = open ? "Hide the filters and the headline metrics to give the table more room" : "Show the filters and the headline metrics";
+      try { localStorage.setItem(FK, open ? "1" : "0"); } catch (e) {}
+    }
+    var saved = "1"; try { saved = localStorage.getItem(FK) || "1"; } catch (e) {}
+    set(saved !== "0");
+    btn.addEventListener("click", function () {
+      set(document.documentElement.classList.contains("mll-fb-collapsed"));
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+</script>
+</body>
+</html>
+
+</body></html>

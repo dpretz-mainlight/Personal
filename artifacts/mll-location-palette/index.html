@@ -1,0 +1,305 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MLL Location Palette</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+:root{
+  --ink:#1B1B1A; --ink-2:#4A4944; --muted:#6E6D68;
+  --ground:#F7F7F5; --panel:#FFFFFF; --panel-2:#FAFAF8;
+  --rule:#E2E0DA; --rule-2:#C8C6BD;
+  --brand:#E30613;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ink:#ECECE6; --ink-2:#C4C3BD; --muted:#9A9994;
+    --ground:#131312; --panel:#1E1E1C; --panel-2:#232321;
+    --rule:#353431; --rule-2:#4A4944;
+    --brand:#f04347;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#ECECE6; --ink-2:#C4C3BD; --muted:#9A9994;
+  --ground:#131312; --panel:#1E1E1C; --panel-2:#232321;
+  --rule:#353431; --rule-2:#4A4944;
+  --brand:#f04347;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:var(--sans); font-size:14px; line-height:1.5;
+  padding-inline:16px; padding-block:0;
+}
+.wrap{max-width:940px; margin:0 auto; padding-block:32px 72px}
+
+/* ---- masthead ---- */
+header.top{border-bottom:3px solid var(--brand); padding-bottom:14px; margin-bottom:8px}
+h1{font-size:clamp(22px,4vw,30px); font-weight:700; margin:0; letter-spacing:-.01em; text-wrap:balance}
+.sub{color:var(--muted); font-size:13px; margin:6px 0 0}
+.stamp{font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:.04em; margin-top:10px}
+
+/* ---- the rule, stated once ---- */
+.rule-line{
+  display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center;
+  margin:26px 0 6px; padding:14px 16px;
+  background:var(--panel); border:1px solid var(--rule); border-left:3px solid var(--brand); border-radius:3px;
+}
+.rule-line b{font-weight:600}
+
+h2{
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.14em;
+  color:var(--muted); margin:42px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--rule);
+}
+p.note{color:var(--ink-2); font-size:13px; margin:0 0 14px; max-width:68ch}
+
+/* ---- the two fixed-theme demo boards ---- */
+.boards{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media (max-width:720px){.boards{grid-template-columns:1fr}}
+.board{border:1px solid var(--rule); border-radius:4px; overflow:hidden}
+.board .cap{
+  font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+  padding:7px 12px; border-bottom:1px solid var(--rule); color:var(--muted); background:var(--panel-2);
+}
+.stage{padding:16px 14px; font-family:var(--ui)}
+.stage.lt{background:#ffffff; color:#111}
+.stage.dk{background:#0f1419; color:#e5e7eb}
+.row{display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-bottom:14px}
+.mini{width:100%; border-collapse:collapse; font-size:11.5px; font-variant-numeric:tabular-nums}
+.mini th{
+  text-align:left; font-size:9px; text-transform:uppercase; letter-spacing:.08em;
+  font-weight:800; padding:5px 7px;
+}
+.mini td{padding:6px 7px; vertical-align:middle}
+.stage.lt .mini th{color:#666; border-bottom:2px solid #111}
+.stage.lt .mini td{border-bottom:1px solid #f0f0f0}
+.stage.lt .mini tr:nth-child(odd) td{background:#fafafa}
+.stage.dk .mini th{color:#9ca3af; border-bottom:2px solid #f3f4f6}
+.stage.dk .mini td{border-bottom:1px solid #1f2937}
+.stage.dk .mini tr:nth-child(odd) td{background:#1a212a}
+
+/* ===== the artifacts' own rules, copied verbatim ===== */
+.site-pill{display:inline-block; min-width:34px; text-align:center; padding:1px 6px; border-radius:2px;
+  font-size:10px; font-weight:800; letter-spacing:.06em; background:#eef2f7; color:#33475e; border:1px solid #d6dfea}
+.lt .site-pill.site-de{background:#e2f7e2; color:#1F6B2A; border-color:#c3e3c4}
+.lt .site-pill.site-nj{background:#dcf4ff; color:#00588d; border-color:#b9dffa}
+.lt .site-pill.site-nv{background:#f5ebff; color:#7c08c3; border-color:#e1d1f7}
+.lt .site-pill.site-mc{background:#ffe7e7; color:#8f1d2b; border-color:#fccbcb}
+.lt .site-pill.site-fl,.lt .site-pill.site-tn{background:#f3f4f6; color:#6b7280; border-color:#e3e5e8}
+.dk .site-pill{background:#1f2937; color:#cbd5e1; border-color:#334155}
+.dk .site-pill.site-de{background:#132915; color:#8bd08f; border-color:#264729}
+.dk .site-pill.site-nj{background:#0b2536; color:#4b9bcf; border-color:#19435d}
+.dk .site-pill.site-nv{background:#281d34; color:#cba1fa; border-color:#46355a}
+.dk .site-pill.site-mc{background:#36191a; color:#f0737f; border-color:#5c2f31}
+.dk .site-pill.site-fl,.dk .site-pill.site-tn{background:#1f2226; color:#8b9199; border-color:#303439}
+.site-dot{margin-left:3px; font-weight:900}
+.lt .site-dot{color:#B45309}
+.dk .site-dot{color:#F0A64A}
+.lt .site-pill.site-override{box-shadow:inset 0 0 0 1px rgba(180,83,9,.45)}
+.dk .site-pill.site-override{box-shadow:inset 0 0 0 1px rgba(240,166,74,.45)}
+.sitechip{display:inline-block; padding:1px 7px; border-radius:4px; font-size:11px; font-weight:700;
+  background:#ECEBE6; color:#5A5954}
+.dk .sitechip{background:#2C2C29; color:#B5B4AE}
+.lt .sitechip.site-de{background:#e2f7e2; color:#1F6B2A; box-shadow:inset 0 0 0 1px #c3e3c4}
+.lt .sitechip.site-nj{background:#dcf4ff; color:#00588d; box-shadow:inset 0 0 0 1px #b9dffa}
+.lt .sitechip.site-nv{background:#f5ebff; color:#7c08c3; box-shadow:inset 0 0 0 1px #e1d1f7}
+.lt .sitechip.site-mc{background:#ffe7e7; color:#8f1d2b; box-shadow:inset 0 0 0 1px #fccbcb}
+.dk .sitechip.site-de{background:#132915; color:#8bd08f; box-shadow:inset 0 0 0 1px #264729}
+.dk .sitechip.site-nj{background:#0b2536; color:#4b9bcf; box-shadow:inset 0 0 0 1px #19435d}
+.dk .sitechip.site-nv{background:#281d34; color:#cba1fa; box-shadow:inset 0 0 0 1px #46355a}
+.dk .sitechip.site-mc{background:#36191a; color:#f0737f; box-shadow:inset 0 0 0 1px #5c2f31}
+.exp{white-space:nowrap}
+.exp b{font-weight:700}
+.lt .exp-dot{color:#B45309; font-weight:900; margin-left:3px}
+.dk .exp-dot{color:#F0A64A; font-weight:900; margin-left:3px}
+
+/* ---- spec tables ---- */
+.scroll{overflow-x:auto; border:1px solid var(--rule); border-radius:4px; background:var(--panel)}
+table.spec{width:100%; border-collapse:collapse; font-size:12.5px; min-width:640px}
+table.spec th{
+  text-align:left; font-size:9.5px; text-transform:uppercase; letter-spacing:.1em; font-weight:700;
+  color:var(--muted); padding:9px 12px; border-bottom:1px solid var(--rule-2); background:var(--panel-2);
+}
+table.spec td{padding:9px 12px; border-bottom:1px solid var(--rule); vertical-align:middle}
+table.spec tr:last-child td{border-bottom:none}
+table.spec td.hex{font-family:var(--mono); font-size:11.5px; color:var(--ink-2); white-space:nowrap}
+table.spec td.num{font-family:var(--mono); font-size:11.5px; text-align:right; font-variant-numeric:tabular-nums}
+.sw{display:inline-block; width:15px; height:15px; border-radius:3px; vertical-align:-3px; margin-right:7px;
+  border:1px solid rgba(0,0,0,.18)}
+.site-name{font-weight:600}
+.site-name span{font-weight:400; color:var(--muted)}
+
+/* ---- callouts ---- */
+.cal{border:1px solid var(--rule); border-left:3px solid var(--rule-2); border-radius:3px;
+  background:var(--panel); padding:13px 15px; margin:0 0 12px; font-size:13px; color:var(--ink-2)}
+.cal.warn{border-left-color:#B45309}
+.cal b{color:var(--ink); font-weight:600}
+.cal code,p.note code,.rule-line code{font-family:var(--mono); font-size:11.5px;
+  background:var(--panel-2); border:1px solid var(--rule); border-radius:3px; padding:1px 4px}
+ul.where{margin:0; padding-left:18px; font-size:13px; color:var(--ink-2)}
+ul.where li{margin-bottom:6px}
+ul.where b{color:var(--ink); font-weight:600}
+footer{margin-top:44px; padding-top:14px; border-top:1px solid var(--rule);
+  font-size:11.5px; color:var(--muted)}
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <h1>Location Colours</h1>
+  <p class="sub">The house standard for Delaware, New Jersey, Nevada and Corporate across every Main Light artifact and workbook.</p>
+  <p class="stamp">Set by Dave Pretz · 2026-09-16 · spec of record: <code style="font-family:inherit">claude/LOCATION_PALETTE.md</code></p>
+</header>
+
+<div class="rule-line">
+  <span class="site-pill site-de" style="background:#e2f7e2;color:#1F6B2A;border-color:#c3e3c4">DE</span><b>Delaware — green</b>
+  <span style="color:var(--rule-2)">·</span>
+  <span class="site-pill site-nj" style="background:#dcf4ff;color:#00588d;border-color:#b9dffa">NJ</span><b>New Jersey — blue</b>
+  <span style="color:var(--rule-2)">·</span>
+  <span class="site-pill site-nv" style="background:#f5ebff;color:#7c08c3;border-color:#e1d1f7">NV</span><b>Nevada — purple</b>
+  <span style="color:var(--rule-2)">·</span>
+  <span class="site-pill site-mc" style="background:#ffe7e7;color:#8f1d2b;border-color:#fccbcb">MC</span><b>Corporate — maroon</b>
+  <span style="color:var(--rule-2)">·</span>
+  <span class="site-pill site-fl" style="background:#f3f4f6;color:#6b7280;border-color:#e3e5e8">FL</span><b>Florida / Tennessee — grey</b>
+</div>
+
+<h2>In place, both themes</h2>
+<p class="note">Rendered with the artifacts' own CSS, so these are the real pills and chips, not approximations. The two panels are fixed light and fixed dark — the page around them follows your theme.</p>
+
+<div class="boards">
+  <div class="board">
+    <div class="cap">Light</div>
+    <div class="stage lt">
+      <div class="row">
+        <span class="site-pill site-de">DE</span><span class="site-pill site-nj">NJ</span><span class="site-pill site-nv">NV</span><span class="site-pill site-mc">MC</span><span class="site-pill site-fl">FL</span><span class="site-pill site-tn">TN</span>
+      </div>
+      <table class="mini">
+        <tr><th>PO #</th><th>Recv Site</th><th>Expected</th></tr>
+        <tr><td>730514</td><td><span class="site-pill site-nj">NJ</span></td><td class="exp">09-24-26</td></tr>
+        <tr><td>730602</td><td><span class="site-pill site-nv site-override">NV<span class="site-dot">•</span></span></td><td class="exp"><b>10-02-26</b><span class="exp-dot">•</span></td></tr>
+        <tr><td>730711</td><td><span class="site-pill site-de">DE</span></td><td class="exp">11-15-26</td></tr>
+      </table>
+      <div class="row" style="margin:14px 0 6px">
+        <span class="sitechip site-nj">NJ</span><span style="opacity:.5">→</span><span class="sitechip site-de">DE</span>
+        <span style="width:10px"></span>
+        <span class="sitechip site-nv">NV</span><span style="opacity:.5">→</span><span class="sitechip site-mc">MC</span>
+        <span style="width:10px"></span>
+        <span class="sitechip">Some Vendor Co</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="board">
+    <div class="cap">Dark</div>
+    <div class="stage dk">
+      <div class="row">
+        <span class="site-pill site-de">DE</span><span class="site-pill site-nj">NJ</span><span class="site-pill site-nv">NV</span><span class="site-pill site-mc">MC</span><span class="site-pill site-fl">FL</span><span class="site-pill site-tn">TN</span>
+      </div>
+      <table class="mini">
+        <tr><th>PO #</th><th>Recv Site</th><th>Expected</th></tr>
+        <tr><td>730514</td><td><span class="site-pill site-nj">NJ</span></td><td class="exp">09-24-26</td></tr>
+        <tr><td>730602</td><td><span class="site-pill site-nv site-override">NV<span class="site-dot">•</span></span></td><td class="exp"><b>10-02-26</b><span class="exp-dot">•</span></td></tr>
+        <tr><td>730711</td><td><span class="site-pill site-de">DE</span></td><td class="exp">11-15-26</td></tr>
+      </table>
+      <div class="row" style="margin:14px 0 6px">
+        <span class="sitechip site-nj">NJ</span><span style="opacity:.5">→</span><span class="sitechip site-de">DE</span>
+        <span style="width:10px"></span>
+        <span class="sitechip site-nv">NV</span><span style="opacity:.5">→</span><span class="sitechip site-mc">MC</span>
+        <span style="width:10px"></span>
+        <span class="sitechip">Some Vendor Co</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cal warn" style="margin-top:14px">
+  <b>The orange dot is not a location.</b> It marks a purchase-order <b>line-level override</b> — the line's own
+  site or expected date beating the PO header (12 of 183 open lines carry one). It was purple until
+  2026-09-16; purple is Nevada now, so the dot moved rather than letting one colour mean two things in the
+  same table. A chip whose text is not a Main Light site code — an unmapped counterparty, or a dash —
+  stays neutral on purpose, so colour always means <b>a known site</b>.
+  <br><br>The CapEx report carries this same explanation as a <b>key strip directly above the Active
+  Open POs table</b>, so it is readable at the moment you are looking at a dot in a row rather than
+  only in the notes at the foot of the page.
+</div>
+
+<h2>Screen — light</h2>
+<div class="scroll">
+<table class="spec">
+  <thead><tr><th>Site</th><th>Text</th><th>Fill</th><th>Border</th><th style="text-align:right">Contrast</th></tr></thead>
+  <tbody>
+    <tr><td class="site-name"><span class="sw" style="background:#1F6B2A"></span>DE <span>Delaware</span></td><td class="hex">#1F6B2A</td><td class="hex">#e2f7e2</td><td class="hex">#c3e3c4</td><td class="num">5.83:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#00588d"></span>NJ <span>New Jersey</span></td><td class="hex">#00588d</td><td class="hex">#dcf4ff</td><td class="hex">#b9dffa</td><td class="num">6.63:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#7c08c3"></span>NV <span>Nevada</span></td><td class="hex">#7c08c3</td><td class="hex">#f5ebff</td><td class="hex">#e1d1f7</td><td class="num">6.80:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#8f1d2b"></span>MC <span>Corporate</span></td><td class="hex">#8f1d2b</td><td class="hex">#ffe7e7</td><td class="hex">#fccbcb</td><td class="num">7.50:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#6b7280"></span>FL / TN <span>closed</span></td><td class="hex">#6b7280</td><td class="hex">#f3f4f6</td><td class="hex">#e3e5e8</td><td class="num">4.39:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#B45309"></span>Override dot <span>not a site</span></td><td class="hex">#B45309</td><td class="hex">—</td><td class="hex">—</td><td class="num">5.02:1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Screen — dark</h2>
+<p class="note">Selected, not flipped: each dark step was re-solved against the dark fill rather than inverted from its light counterpart.</p>
+<div class="scroll">
+<table class="spec">
+  <thead><tr><th>Site</th><th>Text</th><th>Fill</th><th>Border</th><th style="text-align:right">Contrast</th></tr></thead>
+  <tbody>
+    <tr><td class="site-name"><span class="sw" style="background:#8bd08f"></span>DE <span>Delaware</span></td><td class="hex">#8bd08f</td><td class="hex">#132915</td><td class="hex">#264729</td><td class="num">8.50:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#4b9bcf"></span>NJ <span>New Jersey</span></td><td class="hex">#4b9bcf</td><td class="hex">#0b2536</td><td class="hex">#19435d</td><td class="num">5.17:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#cba1fa"></span>NV <span>Nevada</span></td><td class="hex">#cba1fa</td><td class="hex">#281d34</td><td class="hex">#46355a</td><td class="num">7.61:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#f0737f"></span>MC <span>Corporate</span></td><td class="hex">#f0737f</td><td class="hex">#36191a</td><td class="hex">#5c2f31</td><td class="num">5.69:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#8b9199"></span>FL / TN <span>closed</span></td><td class="hex">#8b9199</td><td class="hex">#1f2226</td><td class="hex">#303439</td><td class="num">5.02:1</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#F0A64A"></span>Override dot <span>not a site</span></td><td class="hex">#F0A64A</td><td class="hex">—</td><td class="hex">—</td><td class="num">9.15:1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Excel</h2>
+<p class="note">Unchanged from the quarterly ROR workbook, which already used this scheme — that is where the standard came from, so no report needed rebuilding. Corporate and the grey are the only new entries.</p>
+<div class="scroll">
+<table class="spec" style="min-width:420px">
+  <thead><tr><th>Site</th><th>Fill</th><th>Reads as</th></tr></thead>
+  <tbody>
+    <tr><td class="site-name"><span class="sw" style="background:#D8FEB0"></span>DE <span>Delaware</span></td><td class="hex">D8FEB0</td><td>pastel green</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#DCE6F4"></span>NJ <span>New Jersey</span></td><td class="hex">DCE6F4</td><td>pastel blue</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#E5DDED"></span>NV <span>Nevada</span></td><td class="hex">E5DDED</td><td>pastel lavender</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#F5D6D3"></span>MC <span>Corporate</span></td><td class="hex">F5D6D3</td><td>pastel rose · new</td></tr>
+    <tr><td class="site-name"><span class="sw" style="background:#D9D9D9"></span>FL / TN <span>closed</span></td><td class="hex">D9D9D9</td><td>grey</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="note" style="margin-top:12px">Purple fill <code>#7030A0</code> with white bold text still means <b>user-input cell</b> in the xlsx skills. That is a cell role, not a location, and no location fill sits near it.</p>
+
+<h2>How these were chosen</h2>
+<div class="cal">
+  <b>Computed, not eyeballed.</b> The obvious first pass — keeping the existing steps and just swapping
+  Delaware and New Jersey around — put Nevada purple and New Jersey blue only <b>ΔE 9.5</b> apart, close
+  enough to be hard to tell apart <i>even with full colour vision</i>. The shipped steps were found by
+  searching OKLCH space with Main Light's existing green <code>#1F6B2A</code> pinned, so the brand green
+  never had to move. <b>All three real sites now clear every check in both themes</b> — worst pair is
+  NV↔NJ at ΔE 8.4 deutan / 18.1 normal in light, 8.1 protan / 17.7 normal in dark.
+</div>
+<div class="cal warn">
+  <b>One accepted warning.</b> Light Corporate maroon sits ΔE 2.8 from Delaware green under deuteranopia.
+  That is the inherent red/green collision — no true maroon avoids it. The only fully-passing alternative
+  read as the brand alert red, which is worse. It stands because every badge spells its own code and
+  Corporate is a rare value.
+</div>
+
+<h2>Where it lives</h2>
+<ul class="where">
+  <li><b>CapEx</b> — Accounting Hub tab 2 and the standalone CapEX Report (v2.2.0). Site pills, both override dots, and the key strip above the table.</li>
+  <li><b>Sub-Rental Dashboard</b> — Operations Hub tab 4 and its standalone (v2.1.0). Site chips in From, To and Site.</li>
+  <li><b>Quarterly ROR report</b> — the Excel fills, already conformant.</li>
+  <li><b>ROR report</b> — per-site sub-rows are still uncoloured. Out of scope on 2026-09-16, available on request.</li>
+</ul>
+
+<footer>
+  Accounting Hub v0.10.1 · Operations Hub v0.3.0 · CapEx v2.2.0 · Sub-Rental Dashboard v2.1.0.
+  Pinned in <code style="font-family:var(--mono)">CLAUDE.md</code> under File &amp; Save Conventions —
+  import from the spec, never re-pick a location colour.
+</footer>
+
+</div>
+
+</body></html>

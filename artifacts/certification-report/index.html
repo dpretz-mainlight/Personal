@@ -1,0 +1,1175 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Certification Report</title>
+<style id="app-style">
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --surface-item: #FAFAF8; --surface-item-hover: #F2EFE8; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-text: #FFFFFF; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --orange-fill: #FCE3C8; --orange-text: #9A4E00; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --total-bg: #1B1B1A; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; }
+:root[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --surface-item: #232321; --surface-item-hover: #2D2C28; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-text: #FFFFFF; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --surface-item: #232321; --surface-item-hover: #2D2C28; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-text: #FFFFFF; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot { background: #6B7280; animation: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.18); }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"] { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; min-width: 200px; }
+.sites { display: flex; gap: 14px; align-items: center; padding-top: 14px; flex-wrap: wrap; }
+.sites label { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 13px; color: var(--text); }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+main.content { flex: 1; padding: 18px 20px 60px; max-width: 100%; }
+/* Tiles */
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 12px; margin-bottom: 22px; }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 620px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; box-shadow: var(--shadow); transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s; position: relative; overflow: hidden; }
+.tile:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.10); border-color: var(--border-strong); }
+.tile .tile-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.tile .tile-value { font-size: 30px; font-weight: 600; margin-top: 6px; line-height: 1; }
+.tile .tile-sub { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--border-strong)); }
+.tile.t-total { --accent: var(--ml-red); }
+.tile.t-nocert { --accent: #565551; } .tile.t-nocert .tile-value { color: var(--gray-text); }
+.tile.t-expired { --accent: #9C1F1F; } .tile.t-expired .tile-value { color: var(--red-text); }
+.tile.t-d30 { --accent: #9C1F1F; } .tile.t-d30 .tile-value { color: var(--red-text); }
+.tile.t-d60 { --accent: #9A4E00; } .tile.t-d60 .tile-value { color: var(--orange-text); }
+.tile.t-d90 { --accent: #8C5800; } .tile.t-d90 .tile-value { color: var(--yellow-text); }
+.tile.active { outline: 2px solid var(--ml-red); outline-offset: 1px; }
+/* Table */
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: visible; box-shadow: var(--shadow); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { position: sticky; top: 0; z-index: 5; background: var(--header-row-bg); border-bottom: 1px solid var(--border); box-shadow: inset 0 -1px 0 var(--border); padding: 10px 12px; text-align: right; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; user-select: none; white-space: nowrap; }
+table.grid thead th.text-left { text-align: left; }
+table.grid thead th:hover { color: var(--ml-red); }
+table.grid thead th .sort-ind { display: inline-block; width: 0; height: 0; margin-left: 4px; vertical-align: middle; opacity: 0.4; }
+table.grid thead th.sort-asc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid var(--ml-red); opacity: 1; }
+table.grid thead th.sort-desc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ml-red); opacity: 1; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody tr.item-row { background: var(--surface); cursor: pointer; }
+table.grid tbody tr.item-row:hover { background: var(--surface-hover); }
+table.grid tbody tr.item-row.expanded { background: var(--surface-expanded); }
+table.grid tbody td { padding: 9px 12px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+table.grid tbody td.text-left { text-align: left; }
+table.grid tbody td.item-code { font-weight: 600; font-size: 13px; }
+table.grid tbody td.expand-cell { width: 18px; padding-right: 0; color: var(--ml-red); }
+.chev { display: inline-block; width: 0; height: 0; border-left: 5px solid var(--ml-red); border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: transform 0.15s; vertical-align: middle; }
+.chev.open { transform: rotate(90deg); }
+tr.detail-row > td { padding: 0 !important; background: var(--surface-item); box-shadow: inset 4px 0 0 var(--ml-red); }
+.detail-wrap { padding: 6px 14px 14px 40px; overflow-x: auto; }
+table.detail { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+table.detail th, table.detail td { padding: 6px 9px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+table.detail th { background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; cursor: pointer; user-select: none; position: sticky; top: 0; }
+table.detail td.num { text-align: right; font-variant-numeric: tabular-nums; }
+a.bc-link { color: var(--ml-red); text-decoration: none; font-weight: 600; }
+a.bc-link:hover { text-decoration: underline; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 11px; min-width: 60px; text-align: center; white-space: nowrap; }
+.chip.green { background: var(--green-fill); color: var(--green-text); }
+.chip.yellow { background: var(--yellow-fill); color: var(--yellow-text); }
+.chip.orange { background: var(--orange-fill); color: var(--orange-text); }
+.chip.red { background: var(--red-fill); color: var(--red-text); }
+.chip.gray { background: var(--gray-fill); color: var(--gray-text); }
+.zero { color: var(--muted); opacity: 0.5; }
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important; font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 10px 12px; }
+.expand-all-btn { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 3px 9px; border: 1px solid var(--ml-red); color: var(--ml-red); background: transparent; border-radius: 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; cursor: pointer; text-transform: uppercase; }
+.expand-all-btn:hover { background: var(--ml-red); color: #FFF; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; flex-wrap: wrap; gap: 8px; }
+.section-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
+/* Modals */
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 1100px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card header h2 small { display: block; font-size: 11px; opacity: 0.9; margin-top: 2px; font-weight: 400; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+/* Export menu */
+.export-menu { position: relative; }
+.export-menu .menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 220px; padding: 6px 0; z-index: 30; }
+.export-menu .menu.open { display: block; }
+.export-menu .menu button { display: block; width: 100%; background: transparent; color: var(--text); text-align: left; padding: 8px 14px; border: none; border-radius: 0; font-size: 13px; }
+.export-menu .menu button:hover { background: var(--surface-hover); }
+/* Loading + toast */
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.95; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 100; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay .progress { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+</style>
+<div id="app-root">
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">Certification Report</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box off" id="refresh-box" title="Last data pull from Rental Advantage"><span class="dot"></span><span id="refresh-label">Loading…</span></div>
+    <button id="reload-btn" title="Reload data">↻ Reload</button>
+    <div class="export-menu">
+      <button id="export-btn">Export ▾</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx">Full data dump — XLSX (summary + per-ItemCode)</button>
+        <button data-export="html">Interactive HTML — full dashboard (offline)</button>
+        <button data-export="pdf">Printable report — Save as PDF</button>
+        <button data-export="csv">Flat barcode list — CSV</button>
+      </div>
+    </div>
+    <button id="theme-btn" class="icon-only" title="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+    <button id="promote-btn" class="primary beta-only" style="display:none;">Promote</button>
+    <button id="sync-btn" class="beta-only" style="display:none;">Sync</button>
+  </div>
+</header>
+
+<div class="filterbar">
+  <div class="field">
+    <label class="lbl">Search</label>
+    <input type="text" id="search" placeholder="ItemCode, description, barcode, client…" />
+  </div>
+  <div class="sites" id="site-filter">
+    <span class="lbl" style="padding:0; align-self:center;">Sites:</span>
+    <label><input type="checkbox" class="site-cb" value="1" checked /> DE</label>
+    <label><input type="checkbox" class="site-cb" value="5" checked /> NJ</label>
+    <label><input type="checkbox" class="site-cb" value="3" checked /> NV</label>
+    <label><input type="checkbox" class="site-cb" value="7" checked /> MC</label>
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip"></div>
+
+<main class="content">
+  <div class="tiles" id="tiles"></div>
+  <div class="section-head">
+    <h2>ItemCodes Requiring Yearly Certification</h2>
+    <div>
+      <button class="expand-all-btn" id="expand-all">Expand all</button>
+      <button class="expand-all-btn" id="collapse-all">Collapse all</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="grid" id="item-table">
+      <thead><tr id="item-head"></tr></thead>
+      <tbody id="item-body"></tbody>
+    </table>
+  </div>
+</main>
+</div>
+
+<!-- Tile detail modal -->
+<div class="modal" id="detail-modal">
+  <div class="modal-card">
+    <header><h2 id="detail-title">Detail<small id="detail-sub"></small></h2><button class="x" data-close="detail-modal">×</button></header>
+    <div class="body"><div style="overflow:auto;"><table class="detail" id="detail-table"><thead><tr id="detail-head"></tr></thead><tbody id="detail-body"></tbody></table></div></div>
+  </div>
+</div>
+
+<!-- Diagnostics modal -->
+<div class="modal" id="diag-modal">
+  <div class="modal-card" style="max-width:820px;">
+    <header><h2>Diagnostics <small id="diag-ver"></small></h2><button class="x" data-close="diag-modal">×</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button id="diag-copy" style="background:var(--ml-red); border-color:var(--ml-red);">Copy log</button>
+        <button id="diag-clear" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear log</button>
+        <button id="diag-test" style="background:transparent; color:var(--text); border:1px solid var(--border);">Test DB query</button>
+        <button id="diag-conn" style="background:transparent; color:var(--text); border:1px solid var(--border);">Check connector</button>
+      </div>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal" id="promote-modal">
+  <div class="modal-card" style="max-width:600px;">
+    <header><h2>Promote Beta → Production</h2><button class="x" data-close="promote-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Production baseline: <strong id="promote-prod-ver"></strong>. Review pending changes, then approve. Claude archives the current Production file (rollback-safe) and copies Beta → Production.</p>
+      <div id="promote-changes" style="font-size:12.5px; margin-bottom:14px;"></div>
+      <div id="promote-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="promote-approve" class="primary">Approve Promotion</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal" id="sync-modal">
+  <div class="modal-card" style="max-width:520px;">
+    <header><h2>Sync Beta from Production</h2><button class="x" data-close="sync-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Reset this Beta to match Production <strong id="sync-prod-ver"></strong>, discarding un-promoted Beta changes.</p>
+      <div id="sync-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="sync-approve" class="primary">Approve Sync</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading…</div></div>
+</div>
+
+<script id="app-js">
+/* Capture a clean copy of the static markup + stylesheet BEFORE render() mutates
+   the DOM. Used to build the self-contained interactive HTML export (data baked
+   in, fully functional offline — theme toggle, sort, expand/collapse all work). */
+const IS_EXPORT = !!window.__EMBEDDED_DATA__;
+const APP_STYLE = (document.getElementById("app-style") || {}).outerHTML || "";
+const INITIAL_BODY = (function () { const r = document.getElementById("app-root"); if (!r) return ""; const c = r.cloneNode(true); c.querySelectorAll("script").forEach(s => s.remove()); return c.outerHTML; })();
+
+/* ===================== ENV / VERSION ===================== */
+const APP_VERSION = "2.0.3";
+const APP_BUILD = "2026-11-25";
+/* The ONLY difference between the two deployed files is MLL_ENV. On promote,
+   Claude copies this file across with MLL_ENV flipped to "production" and
+   PROD_BASELINE_VERSION bumped to the promoted version. */
+const MLL_ENV = "beta";                 // "beta" | "production"
+const IS_BETA = MLL_ENV === "beta";
+const PROD_BASELINE_VERSION = "1.1.2";  // version currently live in Production
+const KEY_NS = IS_BETA ? "mll_cert_beta_" : "mll_cert_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const DIAG_KEY = KEY_NS + "diag_v1";
+const DIAG_MAX = 400;
+
+/* Beta changelog: entries newer than PROD_BASELINE_VERSION are "pending" in the
+   Promote dialog. Add an entry each time you bump APP_VERSION in Beta. */
+const CHANGELOG = [
+  { v: "2.0.3", date: "2026-11-25", desc: "<strong>Last Rental Order</strong> now shows the order number you see in Rental Advantage (the rental contract number, or the sale invoice number for a sale order). It was showing RA\u2019s internal record id, which matches nothing on screen in RA." },
+  { v: "2.0.2", date: "2026-08-27", desc: "Diagnostics: v2.0.1's SELECT 1 probe ALSO fails with upstream_error on both iOS app and desktop Safari — so the failure is the connector path itself, not result size. This build logs the full error object (server, retryable, retryAfterMs), and on probe failure automatically calls mcp.listTools() and logs every connector the viewer's claude.ai account exposes to this page: display name, authStatus (connected / needs_reauth / unknown), and tool names. Added a 'Check connector' button in Diagnostics that runs the same check on demand. No data-path changes; chunked loader unchanged." },
+  { v: "2.0.1", date: "2026-08-27", desc: "Fix: data load failed on every attempt with upstream_error 'Connector call failed' (v2.0.0 diagnostics, iOS app). The single master query returns ~135KB for 244 rows — over what the hosted connector bridge reliably delivers. The load now (1) runs a tiny SELECT 1 probe first so diagnostics distinguish 'all connector calls fail' from 'large results fail', then (2) pulls rows in keyset-paginated chunks of 50 on b.id (~28KB per response), assembled client-side. Same columns, joins, math, and buckets — verified chunk-vs-single-query row counts match against the live DB. Per-call retry/backoff/nonce logic unchanged and applied per chunk." },
+  { v: "2.0.0", date: "2026-08-27", desc: "Architecture port: Desktop Live Artifact → claude.ai hosted artifact. Data now flows through the viewer's own Rental Advantage DB connector via the claude.use('mcp') runtime (viewer credentials, one-time consent prompt), replacing the Cowork bridge. Exports go through the downloads capability with a viewer confirm dialog and graceful fallbacks (XLSX falls back to CSV if the viewer refuses .xlsx). Theme follows the viewer's claude.ai theme unless overridden in-app. Same MASTER_SQL, math, buckets, and features." },
+  { v: "1.1.2", date: "2026-07-30", desc: "Data connector migration: now uses the shared Rental Advantage DB web connector exclusively (query argument, {columns,rows,rowCount} response). Added the standing reliability standard: 30s client-side call timeout plus up to 3 retries with backoff, each retry carrying a SQL-comment nonce so the bridge payload cache cannot replay a poisoned response. No query, math, or feature changes." },
+  { v: "1.1.1", date: "2026-06-15", desc: "Interactive HTML export: removed the Export and Diagnostics buttons (snapshot stays read-only), kept the light/dark toggle, and the snapshot stamp now shows date AND time." },
+  { v: "1.1.0", date: "2026-06-15", desc: "HTML export is now a self-contained INTERACTIVE dashboard — full theme/light-dark, search, site filter, tile detail modals, sortable tables, and expand/collapse, with the data baked in so it works offline. (Previously a static, non-interactive snapshot.) Printable PDF export unchanged." },
+  { v: "1.0.0", date: "2026-06-15", desc: "Initial release — summary tiles (total / no cert on file / expired / due 0-30 / 31-60 / 61-90), site filter, clickable tile detail views, ItemCode table with expand/collapse barcode detail (cert expiration, latest test tag #, tag created date+user, last rental order + client, barcode deep-link to RA), light/dark, diagnostics, HTML/PDF/XLSX export." },
+];
+
+/* ===================== SITES ===================== */
+const SITES = { 1: "DE", 3: "NV", 5: "NJ", 7: "MC" };
+const SITE_NAMES = { 1: "Delaware", 3: "Nevada", 5: "New Jersey", 7: "Corporate" };
+
+/* ===================== DIAGNOSTICS ===================== */
+const Diag = (function () {
+  let buf = [];
+  try { const raw = localStorage.getItem(DIAG_KEY); if (raw) buf = JSON.parse(raw) || []; } catch (e) { buf = []; }
+  function persist() { try { localStorage.setItem(DIAG_KEY, JSON.stringify(buf.slice(-DIAG_MAX))); } catch (e) {} }
+  function safe(d) { if (d == null) return null; try { const j = JSON.stringify(d); return j.length > 3000 ? j.slice(0, 3000) + "…" : j; } catch (e) { return String(d); } }
+  function push(level, cat, msg, data) {
+    const e = { t: new Date().toISOString(), v: APP_VERSION, level, cat, msg: String(msg), data: data != null ? safe(data) : null };
+    buf.push(e); if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX); persist();
+    (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(`[mll-cert ${level} ${cat}] ${msg}`, data || "");
+    return e;
+  }
+  return {
+    info: (c, m, d) => push("info", c, m, d), warn: (c, m, d) => push("warn", c, m, d), error: (c, m, d) => push("error", c, m, d),
+    entries: () => buf.slice(), clear: () => { buf = []; persist(); },
+    formatText: function () {
+      const L = [];
+      L.push(`MLL Certification Report — Diagnostics`);
+      L.push(`Version: ${APP_VERSION} (${APP_BUILD})  Env: ${MLL_ENV}`);
+      L.push(`Generated: ${new Date().toISOString()}`);
+      L.push(`User agent: ${navigator.userAgent || "?"}`);
+      L.push(`Theme: ${effectiveTheme()} (stored: ${getStoredTheme() || "follow viewer"})`);
+      L.push(`Rows loaded: ${state.rows.length}  Fetched: ${state.fetchedAt ? new Date(state.fetchedAt).toISOString() : "n/a"}`);
+      L.push(`Selected sites: ${state.selectedSites.join(",")}`);
+      L.push(""); L.push("--- LOG (most recent last) ---");
+      for (const e of buf) L.push(`[${e.t.slice(11,19)}] ${e.level.toUpperCase().padEnd(5)} ${(e.cat||"").padEnd(9)} ${e.msg}${e.data ? "  " + e.data : ""}`);
+      return L.join("\n");
+    },
+  };
+})();
+window.Diag = Diag;
+Diag.info("boot", `MLL Certification Report v${APP_VERSION} (${MLL_ENV}) starting`);
+
+/* ===================== THEME ===================== */
+/* Hosted contract: claude.ai stamps data-theme on the root for an explicit
+   viewer choice; unstamped = follow the system. With no stored in-app choice
+   we leave the stamp alone; the toggle stores an explicit override. */
+const mqDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function effectiveTheme() {
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "dark" || attr === "light") return attr;
+  return (mqDark && mqDark.matches) ? "dark" : "light";
+}
+function syncThemeIcon() { const i = document.getElementById("theme-icon"); if (i) i.textContent = effectiveTheme() === "dark" ? "☾" : "☀"; }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); syncThemeIcon(); }
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || null; } catch (e) { return null; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+(function () { const st = getStoredTheme(); if (st) applyTheme(st); else syncThemeIcon(); })();
+if (mqDark && mqDark.addEventListener) mqDark.addEventListener("change", syncThemeIcon);
+
+/* ===================== STATE ===================== */
+const state = {
+  rows: [],            // all barcode rows from DB
+  fetchedAt: null,
+  selectedSites: [1, 5, 3, 7],
+  search: "",
+  tileFilter: "total", // current tile selection drives nothing on main table; used for modal
+  expanded: {},        // itemcode -> bool
+  detailSort: { key: "days", dir: "asc" },
+  itemSort: { key: "itemcode", dir: "asc" },
+};
+window.MLLApp = { state };
+
+/* ===================== DATA FETCH ===================== */
+/* Hosted-artifact runtime. Data comes through the VIEWER'S claude.ai
+   "Rental Advantage DB" connector via the mcp capability (claude.use) —
+   viewer credentials, one-time consent prompt on first call. The old Cowork
+   bridge (window.cowork.callMcpTool) does not exist here. */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const DB_CALL_TIMEOUT_MS = 30000;
+const DB_MAX_ATTEMPTS = 3;
+let _mcpPromise = null;
+function getMcp() {
+  if (!_mcpPromise) _mcpPromise = (window.claude && typeof window.claude.use === "function") ? window.claude.use("mcp").catch(() => null) : Promise.resolve(null);
+  return _mcpPromise;
+}
+let _dlPromise = null;
+function getDownloads() {
+  if (!_dlPromise) _dlPromise = (window.claude && typeof window.claude.use === "function") ? window.claude.use("downloads").catch(() => null) : Promise.resolve(null);
+  return _dlPromise;
+}
+function withTimeout(promise, ms, label) {
+  let t;
+  const timer = new Promise((_, rej) => { t = setTimeout(() => rej(new Error((label || "call") + " timed out after " + ms + "ms")), ms); });
+  return Promise.race([promise, timer]).finally(() => clearTimeout(t));
+}
+/* Actionable connector errors — retrying cannot fix these; the message tells
+   the viewer the one action that will. */
+const DB_ERROR_HELP = {
+  needs_reauth: "The Rental Advantage DB connector needs to be reconnected — claude.ai Settings → Connectors.",
+  server_not_connected: "The Rental Advantage DB connector is not on this claude.ai account — add it in Settings → Connectors, then Reload.",
+  selection_required: "More than one Rental Advantage DB connector is available — pick one in the prompt claude.ai shows, then Reload.",
+  not_in_manifest: "This artifact's connector grant does not cover mysql_query — it needs a re-publish with the mcp capability manifest.",
+  blocked_by_policy: "Org policy blocks mysql_query for this viewer.",
+  approval_required: "Org policy requires per-call approval, which artifacts do not support yet.",
+  not_granted: "Connector access was not granted to this page — approve the connector prompt, then Reload.",
+  capability_disabled: "This view has no connector runtime — open the artifact on claude.ai.",
+};
+function friendlyDbError(e) {
+  const code = e && e.code;
+  if (code && DB_ERROR_HELP[code]) return DB_ERROR_HELP[code] + " [" + code + "]";
+  return (e && e.message) || String(e);
+}
+/* One retryable DB call. Retry only when it can help: errors the runtime
+   stamps retryable, timeouts, and connection-drop tool errors (the RA DB's
+   wait_timeout=600 kills idle pooled sockets — an immediate retry succeeds).
+   Retries carry a SQL-comment nonce so no cache layer can replay a stale
+   response for the identical query. */
+async function dbQuery(sql) {
+  const mcp = await getMcp();
+  if (!mcp) { const err = new Error(DB_ERROR_HELP.capability_disabled); err.code = "capability_disabled"; throw err; }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    try {
+      const q = attempt === 1 ? sql : sql + "\n-- retry:" + Date.now() + ":" + Math.random().toString(36).slice(2, 8);
+      const opts = { cache: false };
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") opts.signal = AbortSignal.timeout(DB_CALL_TIMEOUT_MS);
+      return await withTimeout(mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, opts), DB_CALL_TIMEOUT_MS + 2000, "DB query (attempt " + attempt + ")");
+    } catch (e) {
+      lastErr = e;
+      const code = e && e.code;
+      Diag.warn("db", "Query attempt " + attempt + "/" + DB_MAX_ATTEMPTS + " failed", { code: code || null, message: e.message, server: e.server || null, retryable: e.retryable === true, retryAfterMs: e.retryAfterMs || null });
+      const timedOut = code === "cancelled" || /timed out/i.test(e.message || "");
+      const connDrop = code === "tool_error" && /ECONNRESET|gone away|lost connection|closed|socket|broken pipe/i.test(e.message || "");
+      const shouldRetry = !(code && DB_ERROR_HELP[code]) &&
+        ((e && e.retryable === true) || timedOut || connDrop || !code || code === "upstream_error");
+      if (!shouldRetry) break;
+      if (attempt < DB_MAX_ATTEMPTS) await new Promise(r => setTimeout(r, Math.max(500 * attempt, (e && e.retryAfterMs) || 0)));
+    }
+  }
+  throw lastErr;
+}
+function parseMysqlResult(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (res.payload != null) {
+    let p = res.payload;
+    if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) {} }
+    if (Array.isArray(p)) return p;
+    if (p && Array.isArray(p.rows)) return p.rows;
+  }
+  if (res.structuredContent) {
+    const sc = res.structuredContent;
+    if (Array.isArray(sc)) return sc;
+    if (sc && Array.isArray(sc.rows)) return sc.rows;
+  }
+  if (res.content && Array.isArray(res.content)) {
+    for (const p of res.content) {
+      if (p && typeof p.text === "string") {
+        try {
+          const payload = JSON.parse(p.text);
+          if (Array.isArray(payload)) return payload;
+          if (payload && Array.isArray(payload.rows)) return payload.rows;
+        } catch (e) {}
+      }
+    }
+  }
+  if (typeof res === "string") { try { return JSON.parse(res); } catch (e) { return []; } }
+  if (res.rows && Array.isArray(res.rows)) return res.rows;
+  return [];
+}
+/* CHUNKED FETCH (v2.0.1): the full result set (~135KB for 244 rows) is more
+   than the hosted connector bridge reliably delivers in one response — v2.0.0
+   failed every load with upstream_error "Connector call failed". Keyset
+   pagination on b.id keeps each response ~28KB. masterSql(afterId) returns one
+   page; fetchAllRows() walks pages until a short page, preceded by a tiny
+   SELECT 1 probe so diagnostics can tell "connector path down" from "large
+   result failed". */
+const CHUNK_ROWS = 50;
+const CHUNK_MAX_PAGES = 200; // hard stop — no runaway loop if the DB grows
+function masterSql(afterId) { return `
+SELECT b.id AS barcode, i.title AS itemcode, i.description AS item_desc, b.site_id, b.serialnum,
+       ct.description AS cert_type, ct.cert_warning,
+       DATE_FORMAT(lc.cert_date,'%Y-%m-%d') AS cert_date,
+       DATE_FORMAT(lc.expiration_date,'%Y-%m-%d') AS expiration_date,
+       insp.full_name AS inspector,
+       lt.testing_id AS test_tag, DATE_FORMAT(lt.tag_created,'%Y-%m-%d') AS tag_created, tu.full_name AS tag_user,
+       COALESCE(NULLIF(o.rental_contract_number,''), NULLIF(o.sale_invoice_number,'')) AS last_order, con.company AS client, DATE_FORMAT(lr.out_created,'%Y-%m-%d') AS last_out
+FROM mli_barcodes b
+JOIN mli_items i ON i.id=b.item_id AND i.is_certification_required=1
+LEFT JOIN mli_barcode_certification_types ct ON ct.id=i.barcode_certification_type_id
+LEFT JOIN (
+  SELECT bc.barcode_id, bc.cert_date, bc.expiration_date, bc.inspector_id
+  FROM mli_barcode_certifications bc
+  JOIN (SELECT barcode_id, MAX(cert_date) mx FROM mli_barcode_certifications GROUP BY barcode_id) m
+    ON m.barcode_id=bc.barcode_id AND m.mx=bc.cert_date
+  GROUP BY bc.barcode_id, bc.cert_date, bc.expiration_date, bc.inspector_id
+) lc ON lc.barcode_id=b.id
+LEFT JOIN mli_users insp ON insp.id=lc.inspector_id
+LEFT JOIN (
+  SELECT ti.barcode_id, ti.testing_id, ti.created tag_created, ti.creator_id
+  FROM mli_tested_items ti
+  JOIN (SELECT barcode_id, MAX(created) mx FROM mli_tested_items GROUP BY barcode_id) m
+    ON m.barcode_id=ti.barcode_id AND m.mx=ti.created
+) lt ON lt.barcode_id=b.id
+LEFT JOIN mli_users tu ON tu.id=lt.creator_id
+LEFT JOIN (
+  SELECT so.barcode_id, so.order_id, so.created out_created
+  FROM mli_scan_outs so
+  JOIN (
+    SELECT barcode_id, MAX(created) mx FROM mli_scan_outs
+    WHERE is_active=1 AND barcode_id IN (SELECT bb.id FROM mli_barcodes bb JOIN mli_items ii ON ii.id=bb.item_id AND ii.is_certification_required=1 WHERE bb.is_active=1)
+    GROUP BY barcode_id
+  ) m ON m.barcode_id=so.barcode_id AND m.mx=so.created
+  WHERE so.is_active=1
+) lr ON lr.barcode_id=b.id
+LEFT JOIN mli_orders o ON o.id=lr.order_id
+LEFT JOIN mli_customers cu ON cu.id=o.customer_id
+LEFT JOIN mli_contacts con ON con.id=cu.contact_id
+WHERE b.is_active=1 AND b.site_id IN (1,3,5,7) AND b.id > ${Number(afterId) || 0}
+ORDER BY b.id
+LIMIT ${CHUNK_ROWS}`; }
+
+/* On connector failure, ask the runtime what connectors this viewer actually
+   has: display name, auth posture, and tools. This is the definitive signal —
+   "Rental Advantage DB" absent = not connected on this claude.ai account;
+   authStatus "needs_reauth" = reconnect it in Settings -> Connectors;
+   "connected" but calls still fail = the broker cannot reach the upstream
+   RA DB server (server-side/allowlist issue, not fixable from this page). */
+async function logConnectorInventory(reason) {
+  try {
+    const mcp = await getMcp();
+    if (!mcp || typeof mcp.listTools !== "function") { Diag.warn("mcp", "listTools unavailable in this runtime"); return null; }
+    const lt = await mcp.listTools();
+    const servers = (lt && lt.servers) || [];
+    Diag.info("mcp", `listTools (${reason}): ${servers.length} connector(s) visible to this page`);
+    for (const s of servers) Diag.info("mcp", `connector "${s.server}"`, { authStatus: s.authStatus, tools: (s.tools || []).map(t => t.name) });
+    const ra = servers.find(s => s.server === DB_SERVER);
+    if (!ra) Diag.error("mcp", `"${DB_SERVER}" NOT in this viewer's connector list — add/enable it in claude.ai Settings -> Connectors`);
+    else if (ra.authStatus === "needs_reauth") Diag.error("mcp", `"${DB_SERVER}" needs re-authentication — reconnect it in claude.ai Settings -> Connectors, then Reload`);
+    else if (!(ra.tools || []).some(t => t.name === DB_TOOL_NAME)) Diag.error("mcp", `"${DB_SERVER}" is connected but does not expose ${DB_TOOL_NAME} to this page`);
+    else Diag.warn("mcp", `"${DB_SERVER}" reports authStatus=${ra.authStatus} and exposes ${DB_TOOL_NAME}, yet calls fail upstream — likely the connector broker cannot reach the RA DB server (server-side; not fixable from this page)`);
+    return servers;
+  } catch (e) {
+    Diag.error("mcp", "listTools itself FAILED", { code: (e && e.code) || null, message: e.message });
+    return null;
+  }
+}
+
+async function fetchAllRows(onProgress) {
+  // 1) Probe: proves the connector path itself works before the real pull.
+  try {
+    const probe = parseMysqlResult(await dbQuery("SELECT 1 AS ok"));
+    Diag.info("db", "Probe query OK", probe[0] || null);
+  } catch (e) {
+    Diag.error("db", "Probe query FAILED — connector path is down for ALL calls (not a result-size issue)", { code: (e && e.code) || null, message: e.message });
+    await logConnectorInventory("probe failure");
+    throw e;
+  }
+  // 2) Pull pages. Rows arrive ordered by b.id; itemGroups()/sorts handle display order.
+  const all = [];
+  let afterId = 0;
+  for (let page = 1; page <= CHUNK_MAX_PAGES; page++) {
+    if (onProgress) onProgress(all.length, page);
+    const rows = parseMysqlResult(await dbQuery(masterSql(afterId)));
+    if (!Array.isArray(rows)) throw new Error("Unexpected connector response shape on page " + page);
+    all.push(...rows);
+    Diag.info("db", `Page ${page}: ${rows.length} rows (total ${all.length})`);
+    if (rows.length < CHUNK_ROWS) return all; // short page = done
+    const last = rows[rows.length - 1];
+    const nextAfter = Number(last && last.barcode);
+    if (!isFinite(nextAfter) || nextAfter <= afterId) throw new Error("Pagination cursor did not advance on page " + page);
+    afterId = nextAfter;
+  }
+  throw new Error("Aborted after " + CHUNK_MAX_PAGES + " pages — pagination runaway guard");
+}
+
+async function loadData() {
+  if (IS_EXPORT) {
+    state.rows = (window.__EMBEDDED_DATA__ || []).map(r => ({ ...r, days: daysUntil(r.expiration), status: statusOf(r.expiration) }));
+    state.fetchedAt = window.__EXPORT_TS__ || Date.now();
+    Diag.info("load", `Loaded ${state.rows.length} rows from embedded snapshot`);
+    render();
+    setRefresh(false, "Exported snapshot · " + new Date(state.fetchedAt).toLocaleString());
+    setLoading(null);
+    return;
+  }
+  setLoading("Pulling certification data from Rental Advantage…");
+  setRefresh(false, "Loading…");
+  try {
+    const t0 = Date.now();
+    const rows = await fetchAllRows((got, page) => setLoading(`Pulling certification data from Rental Advantage… ${got} rows (page ${page})`));
+    if (!Array.isArray(rows) || !rows.length) throw new Error("No rows returned by the connector");
+    state.rows = rows.map(normalizeRow);
+    state.fetchedAt = Date.now();
+    Diag.info("load", `Loaded ${rows.length} barcode rows in ${Date.now() - t0}ms`);
+    render();
+    setRefresh(true, "Live · " + new Date().toLocaleTimeString());
+  } catch (e) {
+    Diag.error("load", "Load failed", { code: (e && e.code) || null, message: e.message });
+    setRefresh(false, "Load failed");
+    document.getElementById("item-body").innerHTML = `<tr><td colspan="20" class="empty-state">Data load failed: ${esc(friendlyDbError(e))}<br>Open Diagnostics → Test DB query.</td></tr>`;
+    toast("Data load failed: " + friendlyDbError(e), "error");
+  } finally { setLoading(null); }
+}
+function normalizeRow(r) {
+  const exp = r.expiration_date ? String(r.expiration_date).slice(0, 10) : null;
+  return {
+    barcode: String(r.barcode), itemcode: r.itemcode || "(none)", item_desc: r.item_desc || "",
+    site_id: Number(r.site_id), serial: r.serialnum || "", cert_type: r.cert_type || "",
+    cert_date: r.cert_date ? String(r.cert_date).slice(0, 10) : null,
+    expiration: exp, inspector: r.inspector || "",
+    test_tag: r.test_tag != null ? String(r.test_tag) : "", tag_created: r.tag_created ? String(r.tag_created).slice(0, 10) : null,
+    tag_user: r.tag_user || "", last_order: r.last_order != null ? String(r.last_order) : "",
+    client: r.client || "", last_out: r.last_out ? String(r.last_out).slice(0, 10) : null,
+    days: daysUntil(exp), status: statusOf(exp),
+  };
+}
+
+/* ===================== STATUS / BUCKETS ===================== */
+function today0() { return new Date(new Date().toISOString().slice(0, 10) + "T00:00:00"); }
+function daysUntil(iso) { if (!iso) return null; const d = new Date(iso + "T00:00:00"); return Math.round((d - today0()) / 86400000); }
+function statusOf(iso) {
+  if (!iso) return "nocert";
+  const d = daysUntil(iso);
+  if (d < 0) return "expired";
+  if (d <= 30) return "d30";
+  if (d <= 60) return "d60";
+  if (d <= 90) return "d90";
+  return "current";
+}
+const STATUS_META = {
+  total:   { label: "Total Units", chip: "", tile: "t-total" },
+  nocert:  { label: "No Cert on File", chip: "gray", tile: "t-nocert" },
+  expired: { label: "Expired", chip: "red", tile: "t-expired" },
+  d30:     { label: "Due ≤ 30 Days", chip: "red", tile: "t-d30" },
+  d60:     { label: "Due 31–60 Days", chip: "orange", tile: "t-d60" },
+  d90:     { label: "Due 61–90 Days", chip: "yellow", tile: "t-d90" },
+  current: { label: "Current (90+ days)", chip: "green", tile: "" },
+};
+function statusChip(st) {
+  const m = STATUS_META[st] || {};
+  const txt = st === "current" ? "Current" : st === "nocert" ? "No cert" : st === "expired" ? "Expired" : st === "d30" ? "≤30d" : st === "d60" ? "31–60d" : st === "d90" ? "61–90d" : st;
+  return `<span class="chip ${m.chip || "green"}">${txt}</span>`;
+}
+
+/* ===================== FILTER ===================== */
+function visibleRows() {
+  const q = state.search.trim().toLowerCase();
+  return state.rows.filter(r => {
+    if (!state.selectedSites.includes(r.site_id)) return false;
+    if (q) {
+      const hay = (r.barcode + " " + r.itemcode + " " + r.item_desc + " " + r.client + " " + r.last_order + " " + r.test_tag).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function counts(rows) {
+  const c = { total: rows.length, nocert: 0, expired: 0, d30: 0, d60: 0, d90: 0, current: 0 };
+  for (const r of rows) c[r.status]++;
+  return c;
+}
+
+/* ===================== RENDER ===================== */
+function render() { renderSummary(); renderTiles(); renderItemTable(); }
+
+function renderSummary() {
+  const rows = visibleRows();
+  const c = counts(rows);
+  const items = new Set(rows.map(r => r.itemcode)).size;
+  const el = document.getElementById("summary-strip");
+  el.innerHTML =
+    `<span><strong>${c.total}</strong> units across <strong>${items}</strong> ItemCodes</span>` +
+    `<span><strong>${c.current}</strong> current</span>` +
+    `<span><strong>${c.nocert}</strong> no cert on file</span>` +
+    `<span>Sites: <strong>${state.selectedSites.map(s => SITES[s]).join(", ") || "none"}</strong></span>` +
+    (state.fetchedAt ? `<span style="margin-left:auto;">Data as of ${new Date(state.fetchedAt).toLocaleString()}</span>` : "");
+}
+
+function renderTiles() {
+  const c = counts(visibleRows());
+  const order = ["total", "nocert", "expired", "d30", "d60", "d90"];
+  const subs = {
+    total: "All cert-required units", nocert: "Never certified — audit gap", expired: "Past expiration",
+    d30: "Action now", d60: "Schedule soon", d90: "On the radar",
+  };
+  document.getElementById("tiles").innerHTML = order.map(k => {
+    const m = STATUS_META[k];
+    return `<div class="tile ${m.tile} ${state.tileFilter === k ? "active" : ""}" data-tile="${k}">
+      <div class="tile-label">${m.label}</div>
+      <div class="tile-value">${c[k]}</div>
+      <div class="tile-sub">${subs[k]}</div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".tile").forEach(t => t.onclick = () => openTileDetail(t.dataset.tile));
+}
+
+const ITEM_COLS = [
+  { key: "expand", label: "", cls: "expand-cell" },
+  { key: "itemcode", label: "ItemCode", cls: "text-left" },
+  { key: "item_desc", label: "Description", cls: "text-left" },
+  { key: "cert_type", label: "Cert Type", cls: "text-left" },
+  { key: "total", label: "Units" },
+  { key: "nocert", label: "No Cert" },
+  { key: "expired", label: "Expired" },
+  { key: "d30", label: "≤30" },
+  { key: "d60", label: "31–60" },
+  { key: "d90", label: "61–90" },
+  { key: "current", label: "Current" },
+  { key: "soonest", label: "Soonest Expiry", cls: "text-left" },
+];
+function itemGroups() {
+  const rows = visibleRows();
+  const map = {};
+  for (const r of rows) {
+    if (!map[r.itemcode]) map[r.itemcode] = { itemcode: r.itemcode, item_desc: r.item_desc, cert_type: r.cert_type, rows: [], total: 0, nocert: 0, expired: 0, d30: 0, d60: 0, d90: 0, current: 0, soonest: null };
+    const g = map[r.itemcode];
+    g.rows.push(r); g.total++; g[r.status]++;
+    if (r.expiration && (!g.soonest || r.expiration < g.soonest)) g.soonest = r.expiration;
+  }
+  let arr = Object.values(map);
+  const sk = state.itemSort.key, dir = state.itemSort.dir === "asc" ? 1 : -1;
+  arr.sort((a, b) => {
+    let av = a[sk], bv = b[sk];
+    if (sk === "soonest") { av = av || "9999"; bv = bv || "9999"; }
+    if (typeof av === "string" || typeof bv === "string") return String(av).localeCompare(String(bv)) * dir;
+    return ((av || 0) - (bv || 0)) * dir;
+  });
+  return arr;
+}
+function cell(v, zeroMute) { return zeroMute && (!v || v === 0) ? `<span class="zero">0</span>` : v; }
+
+function renderItemTable() {
+  const head = document.getElementById("item-head");
+  head.innerHTML = ITEM_COLS.map(c => {
+    if (c.key === "expand") return `<th class="expand-cell"></th>`;
+    const s = state.itemSort.key === c.key ? (state.itemSort.dir === "asc" ? "sort-asc" : "sort-desc") : "";
+    return `<th class="${c.cls || ""} ${s}" data-sort="${c.key}">${c.label}<span class="sort-ind"></span></th>`;
+  }).join("");
+  head.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+    const k = th.dataset.sort;
+    if (state.itemSort.key === k) state.itemSort.dir = state.itemSort.dir === "asc" ? "desc" : "asc";
+    else { state.itemSort.key = k; state.itemSort.dir = (k === "itemcode" || k === "item_desc" || k === "cert_type" || k === "soonest") ? "asc" : "desc"; }
+    renderItemTable();
+  });
+
+  const groups = itemGroups();
+  const body = document.getElementById("item-body");
+  if (!groups.length) { body.innerHTML = `<tr><td colspan="${ITEM_COLS.length}" class="empty-state">No units match the current filters.</td></tr>`; return; }
+  let html = "";
+  const tot = { total: 0, nocert: 0, expired: 0, d30: 0, d60: 0, d90: 0, current: 0 };
+  for (const g of groups) {
+    ["total", "nocert", "expired", "d30", "d60", "d90", "current"].forEach(k => tot[k] += g[k]);
+    const open = !!state.expanded[g.itemcode];
+    html += `<tr class="item-row ${open ? "expanded" : ""}" data-item="${esc(g.itemcode)}">
+      <td class="expand-cell"><span class="chev ${open ? "open" : ""}"></span></td>
+      <td class="text-left item-code">${esc(g.itemcode)}</td>
+      <td class="text-left">${esc(g.item_desc)}</td>
+      <td class="text-left">${esc(g.cert_type || "—")}</td>
+      <td>${g.total}</td>
+      <td>${g.nocert ? `<span class="chip gray">${g.nocert}</span>` : cell(0, true)}</td>
+      <td>${g.expired ? `<span class="chip red">${g.expired}</span>` : cell(0, true)}</td>
+      <td>${g.d30 ? `<span class="chip red">${g.d30}</span>` : cell(0, true)}</td>
+      <td>${g.d60 ? `<span class="chip orange">${g.d60}</span>` : cell(0, true)}</td>
+      <td>${g.d90 ? `<span class="chip yellow">${g.d90}</span>` : cell(0, true)}</td>
+      <td>${g.current ? `<span class="chip green">${g.current}</span>` : cell(0, true)}</td>
+      <td class="text-left">${g.soonest ? fmtDate(g.soonest) : "—"}</td>
+    </tr>`;
+    if (open) html += `<tr class="detail-row"><td colspan="${ITEM_COLS.length}"><div class="detail-wrap">${detailTableHtml(g.rows)}</div></td></tr>`;
+  }
+  html += `<tr class="total-row">
+    <td></td><td class="text-left">TOTAL</td><td></td><td></td>
+    <td>${tot.total}</td><td>${tot.nocert}</td><td>${tot.expired}</td><td>${tot.d30}</td><td>${tot.d60}</td><td>${tot.d90}</td><td>${tot.current}</td><td></td></tr>`;
+  body.innerHTML = html;
+  body.querySelectorAll("tr.item-row").forEach(tr => tr.onclick = (e) => {
+    if (e.target.closest("a")) return;
+    const code = tr.dataset.item; state.expanded[code] = !state.expanded[code]; renderItemTable();
+  });
+}
+
+const DETAIL_COLS = [
+  { key: "barcode", label: "Barcode" },
+  { key: "site", label: "Site" },
+  { key: "serial", label: "Serial" },
+  { key: "status", label: "Status" },
+  { key: "cert_date", label: "Cert Date" },
+  { key: "expiration", label: "Cert Expiration" },
+  { key: "days", label: "Days", num: true },
+  { key: "inspector", label: "Inspector" },
+  { key: "test_tag", label: "Test Tag #" },
+  { key: "tag_created", label: "Tag Created" },
+  { key: "tag_user", label: "Tag User" },
+  { key: "last_order", label: "Last Rental Order" },
+  { key: "client", label: "Client" },
+];
+function sortDetail(rows, key, dir) {
+  const d = dir === "asc" ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    let av = a[key], bv = b[key];
+    if (key === "days") { av = av == null ? 1e9 : av; bv = bv == null ? 1e9 : bv; return (av - bv) * d; }
+    if (key === "barcode" || key === "test_tag" || key === "last_order") { return ((+av || 0) - (+bv || 0)) * d || String(av).localeCompare(String(bv)) * d; }
+    return String(av == null ? "" : av).localeCompare(String(bv == null ? "" : bv)) * d;
+  });
+}
+function detailTableHtml(rows, sortable) {
+  const sk = state.detailSort.key, dir = state.detailSort.dir;
+  const sorted = sortDetail(rows, sk, dir);
+  const head = DETAIL_COLS.map(c => {
+    const s = sortable ? (sk === c.key ? (dir === "asc" ? "▲" : "▼") : "") : "";
+    return `<th ${sortable ? `data-dsort="${c.key}"` : ""} class="${c.num ? "num" : ""}">${c.label} ${s}</th>`;
+  }).join("");
+  const bodyRows = sorted.map(r => `<tr>
+    <td><a class="bc-link" href="https://portal.mainlight.com/advantage/barcodes/view/${encodeURIComponent(r.barcode)}" target="_blank" rel="noopener">${esc(r.barcode)}</a></td>
+    <td>${SITES[r.site_id] || r.site_id}</td>
+    <td>${esc(r.serial) || "—"}</td>
+    <td>${statusChip(r.status)}</td>
+    <td>${r.cert_date ? fmtDate(r.cert_date) : "—"}</td>
+    <td>${r.expiration ? fmtDate(r.expiration) : "—"}</td>
+    <td class="num">${r.days == null ? "—" : r.days}</td>
+    <td>${esc(r.inspector) || "—"}</td>
+    <td>${esc(r.test_tag) || "—"}</td>
+    <td>${r.tag_created ? fmtDate(r.tag_created) : "—"}</td>
+    <td>${esc(r.tag_user) || "—"}</td>
+    <td>${esc(r.last_order) || "—"}</td>
+    <td>${esc(r.client) || "—"}</td>
+  </tr>`).join("");
+  return `<table class="detail"><thead><tr>${head}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+}
+
+/* ===================== TILE DETAIL MODAL ===================== */
+function openTileDetail(key) {
+  state.tileFilter = key;
+  renderTiles();
+  const all = visibleRows();
+  const rows = key === "total" ? all : all.filter(r => r.status === key);
+  const m = STATUS_META[key];
+  document.getElementById("detail-title").firstChild.textContent = m.label + " ";
+  document.getElementById("detail-sub").textContent = `${rows.length} unit${rows.length === 1 ? "" : "s"} · sites ${state.selectedSites.map(s => SITES[s]).join(", ")}`;
+  renderDetailModal(rows);
+  showModal("detail-modal");
+}
+function renderDetailModal(rows) {
+  const sk = state.detailSort.key, dir = state.detailSort.dir;
+  const sorted = sortDetail(rows, sk, dir);
+  document.getElementById("detail-head").innerHTML = DETAIL_COLS.map(c =>
+    `<th data-dsort="${c.key}" class="${c.num ? "num" : ""}">${c.label} ${sk === c.key ? (dir === "asc" ? "▲" : "▼") : ""}</th>`).join("");
+  document.getElementById("detail-body").innerHTML = sorted.length ? sorted.map(r => `<tr>
+    <td><a class="bc-link" href="https://portal.mainlight.com/advantage/barcodes/view/${encodeURIComponent(r.barcode)}" target="_blank" rel="noopener">${esc(r.barcode)}</a></td>
+    <td>${SITES[r.site_id] || r.site_id}</td><td>${esc(r.serial) || "—"}</td><td>${statusChip(r.status)}</td>
+    <td>${r.cert_date ? fmtDate(r.cert_date) : "—"}</td><td>${r.expiration ? fmtDate(r.expiration) : "—"}</td>
+    <td class="num">${r.days == null ? "—" : r.days}</td><td>${esc(r.inspector) || "—"}</td>
+    <td>${esc(r.test_tag) || "—"}</td><td>${r.tag_created ? fmtDate(r.tag_created) : "—"}</td><td>${esc(r.tag_user) || "—"}</td>
+    <td>${esc(r.last_order) || "—"}</td><td>${esc(r.client) || "—"}</td></tr>`).join("") :
+    `<tr><td colspan="${DETAIL_COLS.length}" class="empty-state">No units in this bucket.</td></tr>`;
+  document.querySelectorAll("#detail-head th").forEach(th => th.onclick = () => {
+    const k = th.dataset.dsort;
+    if (state.detailSort.key === k) state.detailSort.dir = state.detailSort.dir === "asc" ? "desc" : "asc";
+    else { state.detailSort.key = k; state.detailSort.dir = "asc"; }
+    renderDetailModal(rows);
+  });
+}
+
+/* ===================== HELPERS ===================== */
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function fmtDate(iso) { if (!iso) return "—"; const p = iso.split("-"); return p.length === 3 ? `${p[1]}/${p[2]}/${p[0]}` : iso; }
+function setLoading(msg) { const ov = document.getElementById("loading-overlay"); if (msg) { document.getElementById("progress-msg").textContent = msg; ov.classList.add("show"); } else ov.classList.remove("show"); }
+function setRefresh(on, label) { const b = document.getElementById("refresh-box"); b.classList.toggle("off", !on); document.getElementById("refresh-label").textContent = label; }
+let toastTimer = null;
+function toast(msg, kind) { const t = document.createElement("div"); t.className = "toast " + (kind || ""); t.textContent = msg; document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4200); }
+function showModal(id) { document.getElementById(id).classList.add("open"); }
+function hideModal(id) { document.getElementById(id).classList.remove("open"); }
+function dateStamp() { return new Date().toISOString().slice(0, 10); }
+
+/* ===================== EXPORT: CSV ===================== */
+function flatRows() {
+  return visibleRows().map(r => ({
+    Barcode: r.barcode, ItemCode: r.itemcode, Description: r.item_desc, Site: SITES[r.site_id] || r.site_id,
+    Serial: r.serial, "Cert Type": r.cert_type, Status: STATUS_META[r.status].label, "Cert Date": r.cert_date || "",
+    "Cert Expiration": r.expiration || "", "Days To Expiry": r.days == null ? "" : r.days, Inspector: r.inspector,
+    "Test Tag #": r.test_tag, "Tag Created": r.tag_created || "", "Tag User": r.tag_user,
+    "Last Rental Order": r.last_order, Client: r.client, "Last Scanned Out": r.last_out || "",
+  }));
+}
+function toCsv(objs) {
+  if (!objs.length) return "";
+  const cols = Object.keys(objs[0]);
+  const q = v => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [cols.join(","), ...objs.map(o => cols.map(c => q(o[c])).join(","))].join("\n");
+}
+/* Legacy anchor download — works when this file runs OUTSIDE the hosted
+   viewer (the offline interactive HTML snapshot); inert inside it. */
+function downloadBlob(content, filename, mime) {
+  try {
+    const blob = content instanceof Uint8Array ? new Blob([content], { type: mime }) : new Blob([content], { type: mime });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    Diag.info("export", "download issued", { filename });
+  } catch (e) { Diag.error("export", "download failed", { message: e.message }); toast("Download failed: " + e.message, "error"); }
+}
+/* Save through the downloads capability (viewer sees a confirm dialog).
+   Outside the hosted viewer (offline snapshot) falls back to a direct
+   download. Throws {code} on an extension refusal so callers can offer a
+   different format. */
+async function saveFile(filename, data, okMsg, mime) {
+  const dl = await getDownloads();
+  if (!dl) { downloadBlob(data, filename, mime || "application/octet-stream"); if (okMsg) toast(okMsg, "success"); return true; }
+  try {
+    await dl.save({ filename: filename, data: data });
+    Diag.info("export", "saved via downloads capability", { filename: filename });
+    if (okMsg) toast(okMsg, "success");
+    return true;
+  } catch (e) {
+    const code = e && e.code;
+    if (code === "declined") { toast("Save canceled", ""); return false; }
+    if (code === "rate_limited") { toast("Another save prompt is already open — dismiss it, then try again.", "error"); return false; }
+    if (code === "too_large") { toast("File is over the 16 MB save limit.", "error"); return false; }
+    if (code === "rejected_extension" || code === "extension_not_enabled") { Diag.warn("export", "extension refused", { filename: filename, code: code }); throw e; }
+    Diag.error("export", "save failed", { filename: filename, code: code || null, message: e.message });
+    toast("Save failed: " + (e.message || code || "unknown error"), "error");
+    return false;
+  }
+}
+async function saveHtmlFile(filename, html, okMsg) {
+  try { return await saveFile(filename, html, okMsg, "text/html"); }
+  catch (e) { return await saveFile(filename + ".txt", html, okMsg + " — saved as .txt (viewer refused .html); rename to .html to open", "text/plain").catch(() => false); }
+}
+async function exportCsv() {
+  const csv = toCsv(flatRows());
+  const base = `MLL Certification Report - ${dateStamp()}`;
+  try { await saveFile(base + ".csv", csv, "CSV saved", "text/csv"); }
+  catch (e) { await saveFile(base + ".csv.txt", csv, "Saved as .txt (viewer refused .csv); rename to .csv to open", "text/plain").catch(() => false); }
+}
+
+/* ===================== EXPORT: HTML / PDF ===================== */
+function reportHtml(autoPrint) {
+  const c = counts(visibleRows());
+  const groups = itemGroups();
+  const tileOrder = ["total", "nocert", "expired", "d30", "d60", "d90"];
+  const tilesHtml = tileOrder.map(k => `<div class="rtile"><div class="rl">${STATUS_META[k].label}</div><div class="rv">${c[k]}</div></div>`).join("");
+  const groupHtml = groups.map(g => {
+    const detail = g.rows.slice().sort((a, b) => (a.days == null ? 1e9 : a.days) - (b.days == null ? 1e9 : b.days)).map(r => `<tr>
+      <td><a href="https://portal.mainlight.com/advantage/barcodes/view/${encodeURIComponent(r.barcode)}">${esc(r.barcode)}</a></td>
+      <td>${SITES[r.site_id] || r.site_id}</td><td>${esc(r.serial)}</td><td>${STATUS_META[r.status].label}</td>
+      <td>${r.cert_date ? fmtDate(r.cert_date) : "—"}</td><td>${r.expiration ? fmtDate(r.expiration) : "—"}</td>
+      <td style="text-align:right;">${r.days == null ? "—" : r.days}</td><td>${esc(r.inspector)}</td>
+      <td>${esc(r.test_tag)}</td><td>${r.tag_created ? fmtDate(r.tag_created) : "—"}</td><td>${esc(r.tag_user)}</td>
+      <td>${esc(r.last_order)}</td><td>${esc(r.client)}</td></tr>`).join("");
+    return `<h3>${esc(g.itemcode)} — ${esc(g.item_desc)} <span style="font-weight:400;color:#666;">(${esc(g.cert_type)} · ${g.total} units)</span></h3>
+      <table class="rt"><thead><tr><th>Barcode</th><th>Site</th><th>Serial</th><th>Status</th><th>Cert Date</th><th>Cert Expiration</th><th>Days</th><th>Inspector</th><th>Test Tag #</th><th>Tag Created</th><th>Tag User</th><th>Last Rental Order</th><th>Client</th></tr></thead><tbody>${detail}</tbody></table>`;
+  }).join("");
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>MLL Certification Report — ${dateStamp()}</title>
+<style>
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1B1B1A;margin:30px;font-size:12px;}
+h1{font-size:20px;margin:0 0 2px;} .sub{color:#666;font-size:12px;margin-bottom:18px;}
+.brand{border-bottom:3px solid #E30613;padding-bottom:10px;margin-bottom:16px;}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+.rtile{border:1px solid #ddd;border-left:4px solid #E30613;border-radius:8px;padding:10px 14px;min-width:120px;}
+.rtile .rl{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#666;font-weight:600;}
+.rtile .rv{font-size:24px;font-weight:600;margin-top:4px;}
+h3{font-size:13px;margin:20px 0 6px;border-bottom:1px solid #eee;padding-bottom:4px;}
+table.rt{width:100%;border-collapse:collapse;font-size:10.5px;margin-bottom:10px;}
+table.rt th{background:#f2f2f0;text-align:left;padding:5px 7px;border:1px solid #e2e0da;font-size:9px;text-transform:uppercase;letter-spacing:.3px;color:#555;}
+table.rt td{padding:4px 7px;border:1px solid #ececec;}
+a{color:#E30613;text-decoration:none;}
+@media print{a{color:#1B1B1A;}}
+</style></head><body>
+<div class="brand"><h1>Main Light — Yearly Certification Report</h1>
+<div class="sub">Generated ${new Date().toLocaleString()} · Sites: ${state.selectedSites.map(s => SITE_NAMES[s]).join(", ")} · Data as of ${state.fetchedAt ? new Date(state.fetchedAt).toLocaleString() : "n/a"} · v${APP_VERSION}</div></div>
+<div class="tiles">${tilesHtml}</div>
+${groupHtml || "<p>No units match the current filters.</p>"}
+${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script>' : ""}
+</body></html>`;
+}
+/* Self-contained interactive snapshot: same markup + CSS + app JS, with the
+   loaded rows baked in as window.__EMBEDDED_DATA__. Opens offline as a fully
+   working dashboard (theme toggle, search, site filter, tile modals, sort,
+   expand/collapse, and re-export) — no MCP bridge required. */
+function buildStandaloneHtml() {
+  const dataJson = JSON.stringify(state.rows).replace(/</g, "\\u003c");
+  const src = (document.getElementById("app-js") || {}).textContent || "";
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>MLL Certification Report — ' + dateStamp() +
+    '</title><meta name="viewport" content="width=device-width, initial-scale=1">' + APP_STYLE + '</head><body>' + INITIAL_BODY +
+    '<script>window.__EMBEDDED_DATA__=JSON.parse(' + JSON.stringify(dataJson) + ');window.__EXPORT_TS__=' + (state.fetchedAt || Date.now()) + ';<\/script>' +
+    '<script id="app-js">' + src + '<\/script></body></html>';
+}
+async function exportHtml() { await saveHtmlFile(`MLL Certification Report - ${dateStamp()}.html`, buildStandaloneHtml(), "Interactive HTML saved"); }
+async function exportPdf() {
+  const html = reportHtml(true);
+  let w = null;
+  try { w = window.open("", "_blank"); } catch (e) { w = null; }
+  if (w && w.document) {
+    w.document.open(); w.document.write(html); w.document.close();
+    toast("Opened printable report — use your browser's Save as PDF", "success");
+    return;
+  }
+  await saveHtmlFile(`MLL Certification Report - ${dateStamp()} (printable).html`, html, "Printable HTML saved — open it and print to PDF");
+}
+
+/* ===================== EXPORT: XLSX (inline, no deps) ===================== */
+/* Minimal OOXML writer: STORE-method ZIP + CRC32, inlineStr cells.
+   Produces a real multi-tab .xlsx (summary + one tab per ItemCode). */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function cellXml(ref, val) {
+  if (val == null || val === "") return `<c r="${ref}"/>`;
+  if (typeof val === "number" && isFinite(val)) return `<c r="${ref}"><v>${val}</v></c>`;
+  const s = String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${s}</t></is></c>`;
+}
+function sheetXml(rows) {
+  let body = "";
+  for (let r = 0; r < rows.length; r++) {
+    let cells = "";
+    for (let cI = 0; cI < rows[r].length; cI++) cells += cellXml(colLetter(cI) + (r + 1), rows[r][cI]);
+    body += `<row r="${r + 1}">${cells}</row>`;
+  }
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+}
+function buildXlsx(sheets) {
+  // sheets: [{name, rows:[[...]]}]
+  const files = [];
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${String(s.name).replace(/[&<>"']/g, "_").slice(0, 31)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`) });
+  sheets.forEach((s, i) => files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(sheetXml(s.rows)) }));
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+async function exportXlsx() {
+  try {
+    const rows = visibleRows();
+    const c = counts(rows);
+    const groups = itemGroups();
+    // Summary sheet
+    const sum = [];
+    sum.push(["Main Light — Yearly Certification Report"]);
+    sum.push(["Generated", new Date().toLocaleString()]);
+    sum.push(["Sites", state.selectedSites.map(s => SITE_NAMES[s]).join(", ")]);
+    sum.push(["Data as of", state.fetchedAt ? new Date(state.fetchedAt).toLocaleString() : "n/a"]);
+    sum.push(["Version", APP_VERSION + " (" + MLL_ENV + ")"]);
+    sum.push([]);
+    sum.push(["Bucket", "Units"]);
+    ["total", "nocert", "expired", "d30", "d60", "d90", "current"].forEach(k => sum.push([STATUS_META[k].label, c[k]]));
+    sum.push([]);
+    sum.push(["ItemCode", "Description", "Cert Type", "Units", "No Cert", "Expired", "Due <=30", "Due 31-60", "Due 61-90", "Current", "Soonest Expiry"]);
+    groups.forEach(g => sum.push([g.itemcode, g.item_desc, g.cert_type, g.total, g.nocert, g.expired, g.d30, g.d60, g.d90, g.current, g.soonest || ""]));
+    const sheets = [{ name: "Summary", rows: sum }];
+    // Per-ItemCode sheets
+    const hdr = ["Barcode", "Site", "Serial", "Status", "Cert Date", "Cert Expiration", "Days To Expiry", "Inspector", "Test Tag #", "Tag Created", "Tag User", "Last Rental Order", "Client", "Last Scanned Out"];
+    const used = {};
+    groups.forEach(g => {
+      let nm = String(g.itemcode).replace(/[\\\/\?\*\[\]:]/g, "_").slice(0, 28);
+      let base = nm, n = 1; while (used[nm.toLowerCase()]) nm = (base.slice(0, 26) + "_" + (++n));
+      used[nm.toLowerCase()] = true;
+      const rws = [hdr];
+      g.rows.slice().sort((a, b) => (a.days == null ? 1e9 : a.days) - (b.days == null ? 1e9 : b.days)).forEach(r =>
+        rws.push([Number(r.barcode) || r.barcode, SITES[r.site_id] || r.site_id, r.serial, STATUS_META[r.status].label, r.cert_date || "", r.expiration || "", r.days == null ? "" : r.days, r.inspector, r.test_tag ? (Number(r.test_tag) || r.test_tag) : "", r.tag_created || "", r.tag_user, r.last_order ? (Number(r.last_order) || r.last_order) : "", r.client, r.last_out || ""]));
+      sheets.push({ name: nm, rows: rws });
+    });
+    const bytes = buildXlsx(sheets);
+    Diag.info("export", "XLSX built", { sheets: sheets.length, bytes: bytes.length });
+    try { await saveFile(`MLL Certification Report - ${dateStamp()}.xlsx`, bytes, "XLSX saved (" + sheets.length + " tabs)", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
+    catch (ext) {
+      toast("Viewer refused .xlsx — exporting the flat CSV instead", "error");
+      await exportCsv();
+    }
+  } catch (e) { Diag.error("export", "XLSX failed", { message: e.message, stack: e.stack }); toast("XLSX export failed: " + e.message, "error"); }
+}
+
+/* ===================== PROMOTE / SYNC (beta) ===================== */
+function verGt(a, b) {
+  if (String(a).toLowerCase().startsWith("beta")) return true;
+  const pa = String(a).split("."), pb = String(b).split(".");
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = parseInt(pa[i]) || 0, y = parseInt(pb[i]) || 0; if (x !== y) return x > y; }
+  return false;
+}
+function pendingChanges() { return CHANGELOG.filter(e => verGt(e.v, PROD_BASELINE_VERSION)); }
+function openPromote() {
+  document.getElementById("promote-prod-ver").textContent = "v" + PROD_BASELINE_VERSION;
+  document.getElementById("promote-confirm-note").style.display = "none";
+  const pend = pendingChanges(); const box = document.getElementById("promote-changes"); const ap = document.getElementById("promote-approve");
+  if (!pend.length) { box.innerHTML = `<div style="color:var(--muted);">✓ Beta is in sync with Production (v${PROD_BASELINE_VERSION}). Nothing to promote.</div>`; ap.disabled = true; ap.style.opacity = .5; }
+  else { box.innerHTML = `<div style="font-weight:700;margin-bottom:8px;">Pending changes (${pend.length}):</div><ul style="margin:0 0 4px 18px;padding:0;">` + pend.map(e => `<li style="margin-bottom:6px;"><strong>${e.v}</strong> <span style="color:var(--muted);">(${e.date})</span><br>${esc(e.desc)}</li>`).join("") + `</ul>`; ap.disabled = false; ap.style.opacity = 1; }
+  showModal("promote-modal");
+}
+function approvePromote() {
+  const pend = pendingChanges();
+  try { localStorage.setItem(KEY_NS + "promote_request_v1", JSON.stringify({ type: "promote", fromVersion: APP_VERSION, prodBaseline: PROD_BASELINE_VERSION, changes: pend, approvedAt: new Date().toISOString() })); } catch (e) {}
+  Diag.info("beta", "Promotion approved", { changes: pend.length });
+  const n = document.getElementById("promote-confirm-note"); n.innerHTML = `✓ <strong>Promotion approved</strong> — ${pend.length} change(s).<br>To execute, tell Claude: <strong>"promote cert beta to production"</strong>.`; n.style.display = "block";
+  const ap = document.getElementById("promote-approve"); ap.disabled = true; ap.style.opacity = .5; ap.textContent = "Approved ✓";
+}
+function openSync() { document.getElementById("sync-prod-ver").textContent = "v" + PROD_BASELINE_VERSION; document.getElementById("sync-confirm-note").style.display = "none"; const a = document.getElementById("sync-approve"); a.disabled = false; a.style.opacity = 1; a.textContent = "Approve Sync"; showModal("sync-modal"); }
+function approveSync() {
+  try { localStorage.setItem(KEY_NS + "sync_request_v1", JSON.stringify({ type: "sync", prodBaseline: PROD_BASELINE_VERSION, approvedAt: new Date().toISOString() })); } catch (e) {}
+  Diag.info("beta", "Sync approved", {});
+  const n = document.getElementById("sync-confirm-note"); n.innerHTML = `✓ <strong>Sync approved.</strong> Tell Claude: <strong>"sync cert beta from production"</strong>.`; n.style.display = "block";
+  const a = document.getElementById("sync-approve"); a.disabled = true; a.style.opacity = .5; a.textContent = "Approved ✓";
+}
+
+/* ===================== DIAGNOSTICS MODAL ===================== */
+function openDiag() {
+  document.getElementById("diag-ver").textContent = `v${APP_VERSION} (${APP_BUILD}) · ${MLL_ENV}`;
+  const c = counts(visibleRows());
+  document.getElementById("diag-kvs").innerHTML = [
+    ["Version", `${APP_VERSION} (${MLL_ENV})`], ["Rows loaded", state.rows.length], ["Visible units", c.total],
+    ["No cert / Expired", `${c.nocert} / ${c.expired}`], ["Due 30/60/90", `${c.d30} / ${c.d60} / ${c.d90}`],
+    ["Sites", state.selectedSites.map(s => SITES[s]).join(", ")], ["Fetched", state.fetchedAt ? new Date(state.fetchedAt).toLocaleString() : "n/a"],
+    ["Runtime", (window.claude && window.claude.use) ? "hosted artifact (claude.use)" : (window.cowork ? "cowork bridge (legacy)" : "standalone / offline snapshot")],
+  ].map(([k, v]) => `<div class="k">${k}</div><div>${esc(v)}</div>`).join("");
+  document.getElementById("diag-log").textContent = Diag.formatText();
+  showModal("diag-modal");
+}
+
+/* ===================== WIRE UP ===================== */
+function wire() {
+  document.getElementById("ver-label").textContent = "v" + APP_VERSION + (IS_BETA ? " · beta" : "");
+  if (IS_BETA && !IS_EXPORT) { document.getElementById("beta-badge").style.display = "inline-block"; document.querySelectorAll(".beta-only").forEach(b => b.style.display = "inline-block"); }
+  if (IS_EXPORT) {
+    ["reload-btn", "diag-btn"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    document.querySelectorAll(".beta-only, .export-menu").forEach(b => b.style.display = "none");
+  }
+  document.getElementById("reload-btn").onclick = () => loadData();
+  document.getElementById("theme-btn").onclick = () => { const cur = effectiveTheme() === "dark" ? "light" : "dark"; applyTheme(cur); setStoredTheme(cur); };
+  document.getElementById("search").oninput = (e) => { state.search = e.target.value; render(); };
+  document.querySelectorAll(".site-cb").forEach(cb => cb.onchange = () => {
+    state.selectedSites = Array.from(document.querySelectorAll(".site-cb:checked")).map(x => Number(x.value)); render();
+  });
+  document.getElementById("expand-all").onclick = () => { itemGroups().forEach(g => state.expanded[g.itemcode] = true); renderItemTable(); };
+  document.getElementById("collapse-all").onclick = () => { state.expanded = {}; renderItemTable(); };
+  // export menu
+  const em = document.getElementById("export-menu");
+  document.getElementById("export-btn").onclick = (e) => { e.stopPropagation(); em.classList.toggle("open"); };
+  document.addEventListener("click", () => em.classList.remove("open"));
+  em.querySelectorAll("button").forEach(b => b.onclick = () => {
+    em.classList.remove("open");
+    const k = b.dataset.export;
+    if (k === "csv") exportCsv(); else if (k === "html") exportHtml(); else if (k === "pdf") exportPdf(); else if (k === "xlsx") exportXlsx();
+  });
+  // diag
+  document.getElementById("diag-btn").onclick = openDiag;
+  document.getElementById("diag-copy").onclick = () => { navigator.clipboard.writeText(Diag.formatText()).then(() => toast("Diagnostics copied", "success"), () => toast("Copy failed", "error")); };
+  document.getElementById("diag-clear").onclick = () => { Diag.clear(); document.getElementById("diag-log").textContent = Diag.formatText(); };
+  document.getElementById("diag-test").onclick = async () => {
+    try { const out = await dbQuery("SELECT COUNT(*) n FROM mli_items WHERE is_certification_required=1"); const rows = parseMysqlResult(out); toast("DB OK — " + JSON.stringify(rows[0] || {}), "success"); Diag.info("diag", "Test query OK", rows[0]); }
+    catch (e) { toast("DB test failed: " + friendlyDbError(e), "error"); Diag.error("diag", "Test query failed", { code: (e && e.code) || null, message: e.message }); }
+    document.getElementById("diag-log").textContent = Diag.formatText();
+  };
+  document.getElementById("diag-conn").onclick = async () => {
+    const servers = await logConnectorInventory("manual check");
+    if (servers) toast(servers.length + " connector(s) listed — see log", "success");
+    else toast("Connector check failed — see log", "error");
+    document.getElementById("diag-log").textContent = Diag.formatText();
+  };
+  // promote/sync
+  document.getElementById("promote-btn").onclick = openPromote;
+  document.getElementById("sync-btn").onclick = openSync;
+  document.getElementById("promote-approve").onclick = approvePromote;
+  document.getElementById("sync-approve").onclick = approveSync;
+  // modal closers
+  document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => hideModal(b.dataset.close));
+  document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) hideModal(m.id); }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")); });
+}
+wire();
+if (!IS_EXPORT) {
+  getMcp().then(m => Diag.info("boot", m ? "mcp capability: available" : "mcp capability: UNAVAILABLE — no connector runtime in this view"));
+  getDownloads().then(d => Diag.info("boot", d ? "downloads capability: available" : "downloads capability: unavailable — exports fall back to direct download"));
+}
+loadData();
+</script>
+
+</body></html>

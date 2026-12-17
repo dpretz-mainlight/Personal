@@ -1,0 +1,785 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Capex Receiving Calendar",
+  "schemaVersion": 1,
+  "description": "CapEx Receiving Calendar — monthly calendar of open XASSET equipment POs by delivery-by date (PO header date), pulled live from Rental Advantage (mlidb). RA-style status-colored PO cards with hover detail popups, click for full PO modal, clickable date numbers for day detail, status filter tabs, site filter (DE/NJ/NV/MC), overdue and unscheduled/deferred tables.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<!-- v0.3.5: migrated to the Rental Advantage DB web connector (2026-07-30) --><html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CapEx Receiving Calendar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+:root { color-scheme: light; --ml-red:#E30613; --ml-red-dark:#c9050f; --bg:#F7F7F5; --surface:#FFFFFF; --surface-2:#FAFAF8; --surface-hover:#FAF8F4; --border:#E2E0DA; --border-strong:#C8C6BD; --text:#1B1B1A; --muted:#6E6D68; --header-text:#FFFFFF; --backdrop:rgba(0,0,0,0.30); --shadow:0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg:#1B1B1A; --tooltip-text:#FFFFFF; --input-bg:#FFFFFF; --cell-out:#F1F0EC;
+  --c-draft-bg:#F0F0EF; --c-draft-edge:#9A9994; --c-appr-bg:#E5EDF6; --c-appr-edge:#3D6FA8; --c-sent-bg:#E2F0EF; --c-sent-edge:#1F7A72; --c-ship-bg:#FCF0D8; --c-ship-edge:#C07E00; --c-part-bg:#EAF4E4; --c-part-edge:#4E8A2E; --c-over-bg:#FBE3E3; --c-over-edge:#C11B1B; --c-defer-bg:#F5EFE2; --c-defer-edge:#B08D46;
+}
+[data-theme="dark"] { color-scheme: dark; --ml-red:#f04347; --ml-red-dark:#E30613; --bg:#131312; --surface:#1E1E1C; --surface-2:#232321; --surface-hover:#2A2A27; --border:#353431; --border-strong:#4A4944; --text:#ECECE6; --muted:#9A9994; --backdrop:rgba(0,0,0,0.6); --shadow:0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg:#ECECE6; --tooltip-text:#1B1B1A; --input-bg:#2A2A27; --cell-out:#191918;
+  --c-draft-bg:#262624; --c-draft-edge:#7B7A75; --c-appr-bg:#1C2A3A; --c-appr-edge:#6FA3DC; --c-sent-bg:#15302D; --c-sent-edge:#4DB3A8; --c-ship-bg:#37290F; --c-ship-edge:#E8A93C; --c-part-bg:#1F3018; --c-part-edge:#7FC456; --c-over-bg:#3A1D1D; --c-over-edge:#F08484; --c-defer-bg:#2A2218; --c-defer-edge:#D2B06A;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; font-size:13px; line-height:1.4; }
+.topstick { position:sticky; top:0; z-index:60; background:var(--bg); box-shadow:0 2px 8px rgba(0,0,0,0.10); }
+header.appbar { background:#000; color:#FFF; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:3px solid var(--ml-red); flex-wrap:wrap; }
+.ml-brand { display:flex; align-items:center; gap:12px; }
+.ml-brand .logo { width:30px; height:30px; background:var(--ml-red); display:inline-flex; align-items:center; justify-content:center; font-weight:900; color:#fff; font-size:18px; border-radius:2px; }
+.ml-brand .wordmark { font-weight:800; font-size:15px; text-transform:uppercase; letter-spacing:0.15em; }
+.ml-brand .subtitle { font-size:11px; color:#bbb; text-transform:uppercase; letter-spacing:0.12em; margin-left:6px; }
+header.appbar .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+header.appbar .status { font-size:11px; color:#ccc; text-transform:uppercase; letter-spacing:0.08em; }
+.ver-badge { font-size:10px; font-weight:800; letter-spacing:0.08em; color:#fff; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:9px; padding:2px 8px; margin-left:8px; vertical-align:2px; }
+.refresh-box { display:inline-flex; align-items:center; gap:8px; padding:4px 10px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); border-radius:3px; font-size:11px; color:#ddd; text-transform:uppercase; letter-spacing:0.08em; }
+.refresh-box .dot { width:7px; height:7px; border-radius:50%; background:#10B981; box-shadow:0 0 0 0 rgba(16,185,129,0.6); animation:pulse 2s infinite; }
+.refresh-box.loading .dot { background:#F59E0B; animation:none; }
+.refresh-box.err .dot { background:#EF4444; animation:none; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow:0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow:0 0 0 0 rgba(16,185,129,0); } }
+.diag-kv { display:grid; grid-template-columns:190px 1fr; gap:4px 14px; font-size:12px; margin-bottom:14px; }
+.diag-kv .k { color:var(--muted); font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.08em; padding-top:2px; }
+.diag-kv .v { font-variant-numeric:tabular-nums; word-break:break-word; }
+.diag-sql { font-family:ui-monospace,Menlo,monospace; font-size:10.5px; color:var(--muted); word-break:break-all; }
+button { font-family:inherit; font-size:12px; padding:6px 12px; border-radius:3px; border:1px solid var(--border); cursor:pointer; background:var(--surface); color:var(--text); }
+button:hover { background:var(--surface-hover); }
+header.appbar button { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#FFF; }
+header.appbar button:hover { background:rgba(255,255,255,0.18); }
+button.primary { background:var(--ml-red); color:#FFF; border-color:var(--ml-red); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; font-size:11px; }
+button.primary:hover { background:var(--ml-red-dark); }
+
+.toolbar { background:var(--surface); border-bottom:1px solid var(--border); padding:10px 20px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+.monthnav { display:flex; align-items:center; gap:6px; }
+.monthnav .mlabel { font-size:17px; font-weight:800; min-width:170px; text-align:center; }
+.monthnav button { font-size:14px; padding:4px 10px; font-weight:700; }
+.toolbar .spacer { flex:1; }
+.toolbar input[type="search"] { font:inherit; font-size:12px; padding:6px 9px; border:1px solid var(--border); border-radius:4px; background:var(--input-bg); color:var(--text); min-width:190px; }
+.chip-group { display:inline-flex; gap:4px; flex-wrap:wrap; }
+.chip { font-size:11px; padding:4px 10px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; font-weight:700; user-select:none; }
+.chip.active { background:#111; color:#fff; border-color:#111; }
+[data-theme="dark"] .chip.active { background:#ECECE6; color:#131312; border-color:#ECECE6; }
+.lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); font-weight:700; margin-right:2px; }
+
+/* RA-style status tabs */
+.statustabs { display:flex; gap:6px; padding:10px 20px; flex-wrap:wrap; background:var(--bg); }
+.stab { flex:1 1 120px; text-align:center; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; padding:7px 8px; border-radius:3px; border:1px solid var(--border); cursor:pointer; user-select:none; opacity:0.38; background:var(--surface); }
+.stab.on { opacity:1; }
+.stab .cnt { font-weight:600; opacity:0.75; margin-left:4px; }
+.stab.t-draft.on { background:var(--c-draft-bg); border-color:var(--c-draft-edge); color:var(--c-draft-edge); }
+.stab.t-appr.on  { background:var(--c-appr-bg);  border-color:var(--c-appr-edge);  color:var(--c-appr-edge); }
+.stab.t-sent.on  { background:var(--c-sent-bg);  border-color:var(--c-sent-edge);  color:var(--c-sent-edge); }
+.stab.t-ship.on  { background:var(--c-ship-bg);  border-color:var(--c-ship-edge);  color:var(--c-ship-edge); }
+.stab.t-part.on  { background:var(--c-part-bg);  border-color:var(--c-part-edge);  color:var(--c-part-edge); }
+
+/* calendar */
+.calwrap { padding:0 20px 8px; }
+.monthband { background:var(--ml-red); color:#fff; font-weight:800; font-size:12px; letter-spacing:0.06em; padding:6px 12px; border-radius:3px 3px 0 0; display:flex; justify-content:space-between; }
+.cal { display:grid; grid-template-columns:repeat(7,1fr); border:1px solid var(--border-strong); border-top:0; background:var(--border); gap:1px; }
+.dow { background:var(--surface-2); font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); padding:6px 8px; }
+.day { background:var(--surface); min-height:110px; padding:4px; display:flex; flex-direction:column; gap:3px; }
+.day.out { background:var(--cell-out); }
+.day.today { outline:2px solid var(--ml-red); outline-offset:-2px; }
+.dayhead { display:flex; align-items:center; justify-content:space-between; padding:1px 3px; }
+.dnum { font-size:12px; font-weight:800; color:var(--text); background:none; border:none; padding:2px 6px; border-radius:10px; cursor:pointer; }
+.dnum:hover { background:var(--ml-red); color:#fff; }
+.day.out .dnum { color:var(--muted); }
+.dnum.has { color:var(--ml-red); }
+.dnum.has:hover { color:#fff; }
+.daytotal { font-size:10px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+/* PO cards — RA receiving-calendar anatomy */
+.card { border-radius:3px; padding:4px 6px; cursor:pointer; border:1px solid transparent; border-left-width:4px; font-size:11px; line-height:1.3; }
+.card .r1 { display:flex; justify-content:space-between; gap:6px; font-size:9.5px; text-transform:uppercase; letter-spacing:0.05em; opacity:0.85; }
+.card .r2 { display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+.card .ponum { font-weight:800; color:var(--ml-red); font-variant-numeric:tabular-nums; }
+.card .amt { font-weight:800; font-variant-numeric:tabular-nums; }
+.card .vend { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.card .desc { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-style:italic; }
+.card.s-draft { background:var(--c-draft-bg); border-color:var(--c-draft-edge); border-style:dashed; }
+.card.s-appr  { background:var(--c-appr-bg);  border-color:var(--c-appr-edge); }
+.card.s-sent  { background:var(--c-sent-bg);  border-color:var(--c-sent-edge); }
+.card.s-ship  { background:var(--c-ship-bg);  border-color:var(--c-ship-edge); }
+.card.s-part  { background:var(--c-part-bg);  border-color:var(--c-part-edge); }
+.card.overdue { background:var(--c-over-bg); border-color:var(--c-over-edge); }
+.card.overdue .ponum { color:var(--c-over-edge); }
+.card:hover { filter:brightness(0.96); }
+[data-theme="dark"] .card:hover { filter:brightness(1.15); }
+.more { font-size:10px; font-weight:700; color:var(--ml-red); background:none; border:none; text-align:left; padding:2px 4px; cursor:pointer; }
+.more:hover { text-decoration:underline; }
+
+/* bottom sections */
+.section { padding:10px 20px 20px; }
+.card-box { border:1px solid var(--border); border-radius:3px; background:var(--surface); overflow:hidden; }
+.card-head { padding:10px 14px; background:#111; color:#fff; display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--ml-red); }
+.card-head.brown { border-bottom-color:#D2B48C; }
+.card-head h3 { margin:0; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.1em; }
+.card-head .meta { font-size:11px; color:#bbb; }
+table.grid { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+table.grid th { background:var(--surface); color:var(--text); font-weight:800; text-align:left; padding:8px 10px; font-size:10px; text-transform:uppercase; letter-spacing:0.08em; border-bottom:2px solid var(--text); white-space:nowrap; }
+table.grid td { padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+table.grid tbody tr { cursor:pointer; }
+table.grid tbody tr:hover { background:var(--surface-hover); }
+table.grid .num { text-align:right; }
+table.grid td.po { color:var(--ml-red); font-weight:800; }
+.badge { display:inline-block; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; padding:2px 7px; border-radius:9px; }
+.badge.b-draft { background:var(--c-draft-bg); color:var(--c-draft-edge); }
+.badge.b-appr { background:var(--c-appr-bg); color:var(--c-appr-edge); }
+.badge.b-sent { background:var(--c-sent-bg); color:var(--c-sent-edge); }
+.badge.b-ship { background:var(--c-ship-bg); color:var(--c-ship-edge); }
+.badge.b-part { background:var(--c-part-bg); color:var(--c-part-edge); }
+.badge.b-over { background:var(--c-over-bg); color:var(--c-over-edge); }
+.badge.b-defer { background:var(--c-defer-bg); color:var(--c-defer-edge); }
+.empty { padding:16px; color:var(--muted); font-style:italic; }
+
+/* tooltip + modal */
+#tip { position:fixed; z-index:100; max-width:420px; background:var(--tooltip-bg); color:var(--tooltip-text); border-radius:6px; padding:10px 12px; font-size:11.5px; box-shadow:0 6px 24px rgba(0,0,0,0.35); pointer-events:none; display:none; }
+#tip .tt-title { font-weight:800; font-size:12.5px; margin-bottom:2px; }
+#tip table { border-collapse:collapse; margin-top:6px; width:100%; }
+#tip td, #tip th { padding:2px 6px; font-size:10.5px; text-align:left; border-bottom:1px solid rgba(128,128,128,0.3); }
+#tip .num { text-align:right; font-variant-numeric:tabular-nums; }
+.modal-bk { position:fixed; inset:0; background:var(--backdrop); z-index:90; display:none; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+.modal-bk.open { display:flex; }
+.modal { background:var(--surface); border-radius:6px; box-shadow:var(--shadow); max-width:880px; width:100%; border:1px solid var(--border-strong); }
+.modal .mhead { padding:12px 16px; background:#111; color:#fff; border-bottom:3px solid var(--ml-red); display:flex; justify-content:space-between; align-items:center; border-radius:6px 6px 0 0; position:sticky; top:0; }
+.modal .mhead h3 { margin:0; font-size:14px; font-weight:800; }
+.modal .mhead button { background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.25); }
+.modal .mbody { padding:14px 16px; }
+.pocard { border:1px solid var(--border); border-radius:4px; margin-bottom:12px; overflow:hidden; }
+.pocard .pch { padding:9px 12px; display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; }
+.pocard .pch .t { font-weight:800; font-size:13px; }
+.pocard .pch .t .pn { color:var(--ml-red); }
+.pocard .pcm { padding:0 12px 8px; color:var(--muted); font-size:11.5px; white-space:pre-line; }
+.kv { display:flex; flex-wrap:wrap; gap:6px 18px; padding:0 12px 8px; font-size:11.5px; }
+.kv span b { font-weight:700; }
+.loading { padding:40px; text-align:center; color:var(--muted); }
+.spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--ml-red); border-top-color:transparent; border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:-2px; margin-right:8px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.errbox { margin:14px 20px; padding:12px 14px; background:var(--c-over-bg); border:1px solid var(--c-over-edge); color:var(--c-over-edge); border-radius:4px; display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+<div class="topstick">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo">ML</span>
+    <span class="wordmark">Main Light</span>
+    <span class="subtitle">CapEx Receiving Calendar</span>
+    <span class="ver-badge" id="verbadge">v—</span>
+  </div>
+  <div class="actions">
+    <span class="refresh-box" id="refreshbox"><span class="dot"></span><span id="asof">Loading…</span></span>
+    <button id="diagBtn" title="Data diagnostics">Diagnostics</button>
+    <button id="themeBtn" title="Toggle light/dark">◐</button>
+    <button class="primary" id="refreshBtn">Refresh</button>
+  </div>
+</header>
+
+<div class="statustabs" id="statustabs"></div>
+
+<div class="toolbar">
+  <div class="monthnav">
+    <button id="prevBtn" title="Previous month">◀</button>
+    <span class="mlabel" id="mlabel">—</span>
+    <button id="nextBtn" title="Next month">▶</button>
+    <button id="todayBtn">Today</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="lbl">Site</span>
+  <div class="chip-group" id="sitechips"></div>
+  <input type="search" id="search" placeholder="Search vendor / PO # / description…" />
+</div>
+</div>
+
+<div class="errbox" id="errbox"></div>
+
+<div class="calwrap">
+  <div class="monthband"><span id="bandlabel">—</span><span id="bandtotal"></span></div>
+  <div class="cal" id="cal"><div class="loading" style="grid-column:1/-1;"><span class="spinner"></span>Loading open CapEx POs from Rental Advantage…</div></div>
+</div>
+
+<div class="section">
+  <div class="card-box">
+    <div class="card-head"><h3>Overdue — past delivery-by date, not received</h3><div class="meta" id="overdue-meta">—</div></div>
+    <div id="overdue-wrap"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+
+<div class="section" style="padding-top:0;">
+  <div class="card-box">
+    <div class="card-head brown"><h3>Unscheduled / TBD — line items with no delivery date</h3><div class="meta" id="unsched-meta">—</div></div>
+    <div id="unsched-wrap"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+
+<div id="tip"></div>
+<div class="modal-bk" id="modalbk"><div class="modal">
+  <div class="mhead"><h3 id="mtitle">—</h3><button id="mclose">Close ✕</button></div>
+  <div class="mbody" id="mbody"></div>
+</div></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- constants ---------- */
+var APP_VERSION = "1.1.0";
+/* v1.1.0 (2026-11-03) — Draft POs (status_id 1) excluded entirely: dropped from the SQL status list,
+   the Draft status tab/group, and guarded again in groupRows. */
+/* v1.0.0 (2026-08-27) — PORTED to claude.ai Code artifacts: transport rewritten from the
+   retired window.cowork bridge to the artifact runtime mcp capability (display-name
+   addressing). No query/math changes vs v0.3.5. */
+var MANUAL_EXCLUSIONS = { "729454": true };
+var SITES = { 1:"DE", 2:"FL", 3:"NV", 4:"TN", 5:"NJ", 7:"MC" };
+var SITE_CHOICES = ["ALL","DE","NJ","NV","MC"];
+var STATUS_LABELS = { 3:"APPROVED", 6:"SENT", 8:"CONFIRMED", 9:"PART-SHIPPED", 10:"SHIPPED", 11:"PART-RECEIVED" };
+/* status group: key, label, css class, member status_ids */
+var GROUPS = [
+  { key:"appr",  label:"Approved",      cls:"t-appr",  ids:[3] },
+  { key:"sent",  label:"Sent/Confirmed",cls:"t-sent",  ids:[6,8] },
+  { key:"ship",  label:"Shipped",       cls:"t-ship",  ids:[9,10] },
+  { key:"part",  label:"Part-Received", cls:"t-part",  ids:[11] }
+];
+var GROUP_OF = {}; GROUPS.forEach(function(g){ g.ids.forEach(function(id){ GROUP_OF[id]=g.key; }); });
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+var DOWS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var LS_KEY = "capex_recv_prefs_v1";
+
+/* ---------- state ---------- */
+var pos = [];            // grouped PO objects
+var state = { y:0, m:0, sites:{ALL:true}, groups:{appr:true,sent:true,ship:true,part:true}, q:"" };
+var todayStr = localISO(new Date());
+var DIAG = { queries:[], lastLoad:null, rawRows:0, excludedTax:0, excludedManual:0, loadCount:0 };
+
+/* ---------- utils ---------- */
+function $(s){ return document.querySelector(s); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function localISO(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function fmtUSD0(n){ if(n==null||isNaN(n)) return "—"; return n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}); }
+function fmtUSD2(n){ if(n==null||isNaN(n)) return "—"; return n.toLocaleString("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtCompact(n){ if(n==null||isNaN(n)) return "—"; if(Math.abs(n)>=1e6) return "$"+(n/1e6).toFixed(2)+"M"; if(Math.abs(n)>=1e3) return "$"+(n/1e3).toFixed(n>=1e5?0:1)+"K"; return "$"+Math.round(n); }
+function fmtDate(s){ if(!s) return "—"; var p=s.split("-"); return MONTHS[+p[1]-1].slice(0,3)+" "+(+p[2])+", "+p[0]; }
+function isTaxLine(d){ var t=(d||"").trim().toLowerCase(); return t==="tax"||t==="sales tax"||t==="taxes"||t.indexOf("tax -")===0||t.indexOf("tax:")===0; }
+function daysLate(dateStr){ var a=new Date(dateStr+"T00:00:00"), b=new Date(todayStr+"T00:00:00"); return Math.round((b-a)/86400000); }
+
+function savePrefs(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({sites:state.sites, groups:state.groups, theme:document.documentElement.getAttribute("data-theme")||"light"})); }catch(e){} }
+function loadPrefs(){ try{ var p=JSON.parse(localStorage.getItem(LS_KEY)||"{}"); if(p.sites) state.sites=p.sites; if(p.groups) state.groups=p.groups; if(p.theme==="dark") document.documentElement.setAttribute("data-theme","dark"); }catch(e){} }
+
+/* ---------- data ---------- */
+function parseMcpJson(res){
+  if(!res) return null;
+  if(res.isError) throw new Error((res.content&&res.content[0]&&res.content[0].text)||"MCP error");
+  var payload = null;
+  if(res.payload !== undefined && res.payload !== null){ payload = res.payload; }
+  else if(res.structuredContent){ payload = res.structuredContent; }
+  else {
+    var txt = res.content&&res.content[0]&&res.content[0].text;
+    if(!txt) return null;
+    try { payload = JSON.parse(txt); } catch(e){ var m=txt.match(/[\[{][\s\S]*[\]}]/); if(m) payload = JSON.parse(m[0]); else throw e; }
+  }
+  if(Array.isArray(payload)) return payload;
+  if(payload && Array.isArray(payload.rows)) return payload.rows;
+  return payload;
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+/* v2 PORT (2026-08-27) — claude.ai Code artifact runtime transport.
+   claude.use("mcp") -> callTool("Rental Advantage DB","mysql_query",{query},{cache:false}).
+   Connector addressed by DISPLAY NAME; fatal connector codes fail fast with a fixing hint.
+   Pattern: ARTIFACT_PORT_RUNBOOK / NAM Dashboard v2.0.1. */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const MCP_FATAL_CODES = ["needs_reauth","server_not_connected","selection_required","not_in_manifest","blocked_by_policy","approval_required","not_granted","capability_disabled","capability_removed"];
+let __mcpNs;
+async function getMcp() {
+  if (__mcpNs !== undefined) return __mcpNs;
+  try {
+    __mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null;
+  } catch (e) { __mcpNs = null; }
+  return __mcpNs;
+}
+function mcpErrorHint(code) {
+  if (code === "server_not_connected") return "Enable the Rental Advantage DB connector for your claude.ai account (Settings > Connectors), then reload.";
+  if (code === "needs_reauth") return "Re-authenticate the Rental Advantage DB connector in claude.ai Settings > Connectors, then reload.";
+  if (code === "not_granted" || code === "approval_required") return "Reload the page and approve the Rental Advantage DB connector prompt.";
+  if (code === "not_in_manifest") return "This page's connector manifest does not cover the call - the artifact needs a republish.";
+  if (code === "blocked_by_policy") return "Connector calls are blocked by organization policy for this artifact.";
+  return "";
+}
+function isFatalMcp(e) { return !!(e && (e.fatal || (e.code && MCP_FATAL_CODES.indexOf(String(e.code)) >= 0))); }
+function fatalMcpError(e) {
+  if (e && e.fatal) return e;
+  const hint = mcpErrorHint(String(e.code));
+  const err = new Error("Connector error (" + e.code + ")" + (hint ? " - " + hint : ""));
+  err.code = e.code; err.fatal = true;
+  return err;
+}
+async function callDb(q) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const err = new Error("This page is not running inside the claude.ai artifact viewer (or the mcp capability is unavailable) - live data cannot load.");
+    err.fatal = true;
+    throw err;
+  }
+  return mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, { cache: false });
+}
+var DB_CALL_TIMEOUT_MS = 30000, DB_MAX_ATTEMPTS = 3;
+function withTimeout(p, ms){
+  return new Promise(function(resolve, reject){
+    var t = setTimeout(function(){ reject(new Error("DB call timed out after "+ms+" ms")); }, ms);
+    p.then(function(v){ clearTimeout(t); resolve(v); }, function(e){ clearTimeout(t); reject(e); });
+  });
+}
+async function sqlOnce(q, attempt){
+  var t0 = performance.now();
+  var entry = { when:new Date().toLocaleTimeString(), sql:(attempt>1?"[retry "+attempt+"] ":"")+q.replace(/\s+/g," ").slice(0,160), ms:null, rows:null, error:null };
+  DIAG.queries.push(entry);
+  if(DIAG.queries.length>20) DIAG.queries.shift();
+  try{
+    var res = await withTimeout(callDb(q), DB_CALL_TIMEOUT_MS);
+    var out = parseMcpJson(res);
+    entry.ms = Math.round(performance.now()-t0);
+    entry.rows = Array.isArray(out)?out.length:0;
+    return out;
+  }catch(e){
+    entry.ms = Math.round(performance.now()-t0);
+    entry.error = String(e&&e.message||e).slice(0,200);
+    throw e;
+  }
+}
+/* Web connector standard: 30s client-side timeout + up to 3 attempts w/ 500ms x attempt backoff.
+   Retries append a SQL-comment nonce so the bridge payload cache cannot replay a poisoned response. */
+async function sql(q){
+  for(var a=1; a<=DB_MAX_ATTEMPTS; a++){
+    try{
+      return await sqlOnce(a===1 ? q : q+"\n-- retry:"+Date.now()+"-"+a, a);
+    }catch(e){
+      if (isFatalMcp(e)) throw fatalMcpError(e);
+      if(a===DB_MAX_ATTEMPTS) throw e;
+      var box = $("#refreshbox"); if(box){ box.className="refresh-box loading"; }
+      var asof = $("#asof"); if(asof){ asof.textContent = "Retrying ("+a+"/"+(DB_MAX_ATTEMPTS-1)+")…"; }
+      await sleep(500*a);
+    }
+  }
+}
+
+var Q = "SELECT po.id AS po_id, po.number AS po_number, DATE_FORMAT(po.date,'%Y-%m-%d') AS po_date," +
+" COALESCE(c.company, TRIM(CONCAT(COALESCE(c.first_name,''),' ',COALESCE(c.last_name,''))), CONCAT('[Vendor #',v.id,']')) AS vendor," +
+" s.title AS status, po.status_id AS status_id, LEFT(COALESCE(po.description,''),300) AS po_description," +
+" pt.title AS payment_terms, po.site_id AS site_id," +
+" poi.id AS line_id, poi.sort_order AS sort_order, i.title AS item_code, LEFT(COALESCE(poi.description,''),200) AS line_description," +
+" poi.quantity AS quantity, poi.quantity_received AS quantity_received, (poi.quantity - poi.quantity_received) AS qty_open," +
+" poi.amount AS unit_amount, ((poi.quantity - poi.quantity_received) * poi.amount) AS open_amount," +
+" DATE_FORMAT(poi.date_delivery_expected,'%Y-%m-%d') AS est_delivery, poi.site_id AS line_site_id" +
+" FROM mli_purchase_orders po" +
+" JOIN mli_purchase_order_items poi ON poi.purchase_order_id = po.id AND poi.is_active = 1" +
+" LEFT JOIN mli_items i ON i.id = poi.item_id" +
+" LEFT JOIN mli_vendors v ON v.id = po.vendor_id" +
+" LEFT JOIN mli_contacts c ON c.id = v.contact_id" +
+" LEFT JOIN mli_statuses s ON s.id = po.status_id" +
+" LEFT JOIN mli_payment_terms pt ON pt.id = COALESCE(po.payment_term_id, v.payment_term_id)" +
+" WHERE po.purchase_order_type_id = (SELECT id FROM mli_purchase_order_types WHERE title='XASSET' LIMIT 1)" +
+" AND po.status_id IN (3,6,8,9,10,11)" +
+" AND po.is_active = 1 AND poi.amount > 0.01 AND (poi.quantity - poi.quantity_received) > 0" +
+" ORDER BY po.date, po.number, poi.sort_order";
+
+function groupRows(rows){
+  var map = {};
+  var deferredPos = {};
+  DIAG.excludedTax = 0; DIAG.excludedManual = 0;
+  rows.forEach(function(r){
+    if(+r.status_id===1){ return; } /* draft POs never appear on this calendar */
+    if(MANUAL_EXCLUSIONS[String(r.po_number)]){ DIAG.excludedManual++; return; }
+    if(isTaxLine(r.line_description)){ DIAG.excludedTax++; return; }
+    /* NAM Dashboard deferral rule: PO description's first word starts with "defer"
+       (case-insensitive, typo-tolerant) → strike the PO from this report entirely */
+    var descD = (r.po_description||"").trim();
+    if(((descD.split(/\s+/)[0]||"").toLowerCase()).indexOf("defer")===0){ deferredPos[r.po_id]=1; return; }
+    var k = r.po_id;
+    if(!map[k]){
+      map[k] = {
+        id:r.po_id, number:String(r.po_number), date:r.po_date||null, vendor:r.vendor||"—",
+        status:r.status||("#"+r.status_id), status_id:+r.status_id, group:GROUP_OF[+r.status_id]||"appr",
+        desc:descD, terms:r.payment_terms||"", site:SITES[r.site_id]||(r.site_id?("Site "+r.site_id):"—"),
+        lines:[], openAmt:0, qtyOpen:0,
+        isDeferred:false
+      };
+    }
+    var openA = +r.open_amount||0;
+    var p0 = map[k];
+    /* effective date: line est_delivery first, else PO header date; effective site: line site first, else PO site */
+    var effDate = r.est_delivery || p0.date || null;
+    var effSite = r.line_site_id ? (SITES[r.line_site_id]||("Site "+r.line_site_id)) : p0.site;
+    p0.lines.push({ item:r.item_code||"", desc:(r.line_description||"").trim(), qty:+r.quantity||0, rec:+r.quantity_received||0, open:+r.qty_open||0, unit:+r.unit_amount||0, ext:openA, est:r.est_delivery||null, effDate:effDate, site:effSite, siteOverride:!!r.line_site_id && effSite!==p0.site });
+    p0.openAmt += openA;
+    p0.qtyOpen += (+r.qty_open||0);
+  });
+  var arr = Object.keys(map).map(function(k){ return map[k]; });
+  arr.forEach(function(p){
+    var dates = {}; var sites = {};
+    p.lines.forEach(function(l){ if(l.effDate) dates[l.effDate]=1; sites[l.site]=1; });
+    p.dateCount = Object.keys(dates).length;
+    p.sitesAll = Object.keys(sites);
+    p.multiDate = p.dateCount>1;
+    p.unscheduled = p.lines.some(function(l){ return !l.effDate; });
+    p.overdue = p.lines.some(function(l){ return l.effDate && l.effDate < todayStr; });
+  });
+  DIAG.excludedDeferred = Object.keys(deferredPos).length;
+  arr.sort(function(a,b){ return (a.date||"9999").localeCompare(b.date||"9999") || b.openAmt-a.openAmt; });
+  return arr;
+}
+
+async function load(){
+  $("#errbox").style.display="none";
+  $("#cal").innerHTML = '<div class="loading" style="grid-column:1/-1;"><span class="spinner"></span>Loading open CapEx POs from Rental Advantage…</div>';
+  var box = $("#refreshbox");
+  box.className = "refresh-box loading";
+  $("#asof").textContent = "Loading…";
+  var t0 = performance.now();
+  try{
+    var rows = await sql(Q);
+    DIAG.rawRows = (rows||[]).length;
+    pos = groupRows(rows||[]);
+    DIAG.loadCount++;
+    DIAG.lastLoad = { at:new Date(), ms:Math.round(performance.now()-t0), pos:pos.length,
+      overdue:pos.filter(function(p){return p.overdue;}).length,
+      unscheduled:pos.filter(function(p){return p.unscheduled;}).length };
+    box.className = "refresh-box";
+    $("#asof").textContent = "Live · "+DIAG.lastLoad.at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+    renderAll();
+  }catch(e){
+    box.className = "refresh-box err";
+    $("#asof").textContent = "Load failed";
+    $("#errbox").textContent = "Load failed: "+(e&&e.message?e.message:e)+" — click Refresh to retry.";
+    $("#errbox").style.display="block";
+    $("#cal").innerHTML = '<div class="loading" style="grid-column:1/-1;">Unable to load.</div>';
+  }
+}
+
+/* ---------- diagnostics ---------- */
+function openDiagnostics(){
+  var ll = DIAG.lastLoad;
+  var theme = document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";
+  var siteState = state.sites.ALL ? "ALL" : Object.keys(state.sites).filter(function(k){return state.sites[k];}).join("+");
+  var groupState = GROUPS.filter(function(g){return state.groups[g.key];}).map(function(g){return g.label;}).join(", ")||"none";
+  var lsBytes = 0; try{ lsBytes = (localStorage.getItem(LS_KEY)||"").length; }catch(e){}
+  var kv =
+    row("App version", "v"+APP_VERSION) +
+    row("Environment", "single artifact (concept phase — no Prod/Beta split)") +
+    row("Data source", "mlidb via Rental Advantage DB web connector · live, no cache") +
+    row("Last load", ll ? ll.at.toLocaleString()+" · "+ll.ms+" ms · load #"+DIAG.loadCount : "—") +
+    row("Raw lines fetched", DIAG.rawRows+" (excluded: "+(DIAG.excludedDeferred||0)+" deferred POs, "+DIAG.excludedTax+" tax lines, "+DIAG.excludedManual+" manual)") +
+    row("Open POs", ll ? ll.pos+" ("+ll.overdue+" overdue, "+ll.unscheduled+" unscheduled/deferred)" : "—") +
+    row("PO universe", "XASSET · statuses 3,6,8,9,10,11 (draft POs excluded) · line amt > $0.01 · qty_open > 0 · deferred POs (NAM rule: description starts \"defer\") struck entirely") +
+    row("Date basis", "Line est_delivery first, else PO header date — multi-date POs appear on each date") +
+    row("Site basis", "Line site_id first, else PO site — site filter applies per line") +
+    row("Filters", "Sites: "+siteState+" · Status: "+groupState+(state.q?" · Search: \""+state.q+"\"":"")) +
+    row("Viewing", MONTHS[state.m]+" "+state.y) +
+    row("Prefs storage", LS_KEY+" · "+lsBytes+" bytes · theme "+theme);
+  var qrows = DIAG.queries.slice().reverse().map(function(e){
+    return "<tr><td>"+esc(e.when)+'</td><td class="num">'+(e.ms==null?"—":e.ms+" ms")+'</td><td class="num">'+(e.error?"ERR":(e.rows==null?"—":e.rows))+'</td><td class="diag-sql">'+esc(e.error||e.sql)+"</td></tr>";
+  }).join("");
+  openModal("Diagnostics — CapEx Receiving Calendar",
+    '<div class="diag-kv">'+kv+"</div>" +
+    '<div class="card-box"><div class="card-head"><h3>Bridge query log (newest first)</h3><div class="meta">'+DIAG.queries.length+" logged</div></div>" +
+    '<table class="grid"><thead><tr><th>When</th><th class="num">Time</th><th class="num">Rows</th><th>SQL / Error</th></tr></thead><tbody>'+(qrows||'<tr><td colspan="4" class="empty">No queries yet.</td></tr>')+"</tbody></table></div>");
+  function row(k,v){ return '<div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+"</div>"; }
+}
+
+/* ---------- filtering ---------- */
+function passes(p){
+  if(!state.groups[p.group]) return false;
+  if(state.q){
+    var q = state.q.toLowerCase();
+    var hay = (p.vendor+" "+p.number+" "+p.desc+" "+p.lines.map(function(l){return l.item+" "+l.desc;}).join(" ")).toLowerCase();
+    if(hay.indexOf(q)===-1) return false;
+  }
+  return true;
+}
+/* site filter applies at LINE level (line site overrides PO site) */
+function siteOk(l){ return state.sites.ALL || !!state.sites[l.site]; }
+function visLines(p){ return p.lines.filter(siteOk); }
+/* POs passing group/search AND having at least one line at a selected site */
+function visible(){ return pos.filter(function(p){ return passes(p) && visLines(p).length>0; }); }
+/* occurrences: one entry per (PO, effective delivery date) over site-visible lines */
+function occurrencesFor(p){
+  var byD = {};
+  visLines(p).forEach(function(l){ if(l.effDate) (byD[l.effDate]=byD[l.effDate]||[]).push(l); });
+  return Object.keys(byD).map(function(ds){
+    var lines = byD[ds];
+    var sites = {}; lines.forEach(function(l){ sites[l.site]=1; });
+    return { p:p, date:ds, lines:lines,
+      amt:lines.reduce(function(s,l){ return s+l.ext; },0),
+      qty:lines.reduce(function(s,l){ return s+l.open; },0),
+      sites:Object.keys(sites).join("+"),
+      partial:lines.length<p.lines.length,
+      overdue:ds<todayStr };
+  });
+}
+function allOccurrences(){
+  var out = [];
+  visible().forEach(function(p){ occurrencesFor(p).forEach(function(o){ out.push(o); }); });
+  return out;
+}
+/* undated site-visible lines per PO, for the unscheduled tray */
+function undatedLines(p){
+  return visLines(p).filter(function(l){ return !l.effDate; });
+}
+
+/* ---------- render ---------- */
+function renderAll(){ renderTabs(); renderSiteChips(); renderCal(); renderOverdue(); renderUnsched(); }
+
+function renderTabs(){
+  var host = $("#statustabs"); host.innerHTML="";
+  GROUPS.forEach(function(g){
+    var n = pos.filter(function(p){ return p.group===g.key; }).length;
+    var el = document.createElement("div");
+    el.className = "stab "+g.cls+(state.groups[g.key]?" on":"");
+    el.innerHTML = esc(g.label)+'<span class="cnt">'+n+"</span>";
+    el.onclick = function(){ state.groups[g.key]=!state.groups[g.key]; savePrefs(); renderAll(); };
+    host.appendChild(el);
+  });
+}
+
+function renderSiteChips(){
+  var host = $("#sitechips"); host.innerHTML="";
+  SITE_CHOICES.forEach(function(sname){
+    var el = document.createElement("span");
+    el.className = "chip"+((sname==="ALL"?state.sites.ALL:(!state.sites.ALL&&state.sites[sname]))?" active":"");
+    el.textContent = sname;
+    el.onclick = function(){
+      if(sname==="ALL"){ state.sites={ALL:true}; }
+      else {
+        if(state.sites.ALL) state.sites={};
+        state.sites[sname]=!state.sites[sname];
+        var any=false; SITE_CHOICES.slice(1).forEach(function(s){ if(state.sites[s]) any=true; });
+        if(!any) state.sites={ALL:true};
+      }
+      savePrefs(); renderAll();
+    };
+    host.appendChild(el);
+  });
+}
+
+function renderCal(){
+  var y=state.y, m=state.m;
+  $("#mlabel").textContent = MONTHS[m]+" "+y;
+  var first = new Date(y,m,1), start = new Date(y,m,1-first.getDay());
+  var occ = allOccurrences();
+  var byDate = {};
+  occ.forEach(function(o){ (byDate[o.date]=byDate[o.date]||[]).push(o); });
+
+  var mPrefix = y+"-"+String(m+1).padStart(2,"0");
+  var monthTotal = occ.filter(function(o){ return o.date.indexOf(mPrefix)===0; }).reduce(function(s,o){ return s+o.amt; },0);
+  var last = new Date(y,m+1,0);
+  $("#bandlabel").textContent = MONTHS[m]+" 1 — "+MONTHS[m]+" "+last.getDate()+", "+y;
+  $("#bandtotal").textContent = fmtUSD0(monthTotal)+" due this month";
+
+  var host = $("#cal"); host.innerHTML="";
+  DOWS.forEach(function(d){ var el=document.createElement("div"); el.className="dow"; el.textContent=d; host.appendChild(el); });
+
+  var weeks = Math.ceil((first.getDay()+last.getDate())/7);
+  for(var i=0;i<weeks*7;i++){
+    var d = new Date(start); d.setDate(start.getDate()+i);
+    var ds = localISO(d);
+    var cell = document.createElement("div");
+    cell.className = "day"+(d.getMonth()!==m?" out":"")+(ds===todayStr?" today":"");
+    var items = (byDate[ds]||[]).slice().sort(function(a,b){ return b.amt-a.amt; });
+    var dayTotal = items.reduce(function(s,o){ return s+o.amt; },0);
+
+    var head = document.createElement("div"); head.className="dayhead";
+    var btn = document.createElement("button"); btn.className="dnum"+(items.length?" has":""); btn.textContent=d.getDate();
+    btn.title = items.length ? items.length+" PO(s) — click for day detail" : "No POs due";
+    (function(dsc,itemsc,dc){ btn.onclick=function(){ if(itemsc.length) openDayModal(dsc,dc); }; })(ds,items,new Date(d));
+    head.appendChild(btn);
+    if(items.length){ var tot=document.createElement("span"); tot.className="daytotal"; tot.textContent=fmtCompact(dayTotal); head.appendChild(tot); }
+    cell.appendChild(head);
+
+    var MAXC = 3;
+    items.slice(0,MAXC).forEach(function(o){ cell.appendChild(cardEl(o)); });
+    if(items.length>MAXC){
+      var more=document.createElement("button"); more.className="more";
+      var extra = items.slice(MAXC).reduce(function(s,o){ return s+o.amt; },0);
+      more.textContent = "+"+(items.length-MAXC)+" more · "+fmtCompact(extra);
+      (function(dsc,dc){ more.onclick=function(){ openDayModal(dsc,dc); }; })(ds,new Date(d));
+      cell.appendChild(more);
+    }
+    host.appendChild(cell);
+  }
+}
+
+function cardEl(o){
+  var p = o.p;
+  var el = document.createElement("div");
+  el.className = "card s-"+p.group+(o.overdue?" overdue":"");
+  el.innerHTML =
+    '<div class="r1"><span>'+esc(p.status)+(o.overdue?" · "+daysLate(o.date)+"d late":"")+(o.partial?" · ◐ "+o.lines.length+"/"+p.lines.length+" lines":"")+'</span><span>'+esc(o.sites)+"</span></div>" +
+    '<div class="r2"><span class="ponum">'+esc(p.number)+'</span><span class="amt">'+fmtCompact(o.amt)+"</span></div>" +
+    '<div class="vend">'+esc(p.vendor)+"</div>" +
+    '<div class="desc">'+esc(firstLine(p.desc)||o.lines.map(function(l){return l.item||l.desc;}).filter(Boolean)[0]||"")+"</div>";
+  el.onmouseenter = function(ev){ showTip(o,ev); };
+  el.onmousemove = function(ev){ moveTip(ev); };
+  el.onmouseleave = hideTip;
+  el.onclick = function(ev){ ev.stopPropagation(); hideTip(); openPoModal(p, o.date); };
+  return el;
+}
+function firstLine(s){ return (s||"").split("\n").map(function(x){return x.trim();}).filter(function(x){ return x && x.indexOf("*")!==0; })[0]||""; }
+
+/* ---------- tooltip ---------- */
+var tipEl = null;
+function showTip(o,ev){
+  var p = o.p;
+  tipEl = $("#tip");
+  var rows = o.lines.slice(0,8).map(function(l){
+    return "<tr><td>"+esc(l.item||l.desc.slice(0,40))+"</td><td>"+esc(l.site)+(l.siteOverride?" *":"")+'</td><td class="num">'+l.open+"/"+l.qty+'</td><td class="num">'+fmtUSD0(l.unit)+'</td><td class="num">'+fmtUSD0(l.ext)+"</td></tr>";
+  }).join("");
+  var moreN = o.lines.length>8 ? '<div style="opacity:0.7;margin-top:3px;">+'+(o.lines.length-8)+" more lines — click card</div>" : "";
+  tipEl.innerHTML =
+    '<div class="tt-title">PO '+esc(p.number)+" — "+esc(p.vendor)+"</div>" +
+    '<div>'+esc(p.status)+" · "+esc(o.sites)+" · Due "+fmtDate(o.date)+(p.terms&&p.terms.toUpperCase()!=="NET30"?" · "+esc(p.terms):"")+"</div>" +
+    (o.overdue?'<div style="color:#F08484;font-weight:700;">OVERDUE — '+daysLate(o.date)+" days</div>":"") +
+    (o.partial?'<div style="opacity:0.85;">◐ PO spans '+p.dateCount+" delivery dates — showing the "+o.lines.length+" line(s) due this date</div>":"") +
+    '<table><tr><th>Item</th><th>Site</th><th class="num">Open/Qty</th><th class="num">Unit</th><th class="num">Ext Open</th></tr>'+rows+"</table>" + moreN +
+    '<div style="margin-top:5px;font-weight:800;">Due this date: '+fmtUSD2(o.amt)+(o.partial?'  ·  PO open total: '+fmtUSD2(p.openAmt):"")+"</div>";
+  tipEl.style.display="block";
+  moveTip(ev);
+}
+function moveTip(ev){
+  if(!tipEl) return;
+  var pad=14, w=tipEl.offsetWidth, h=tipEl.offsetHeight;
+  var x=ev.clientX+pad, y=ev.clientY+pad;
+  if(x+w>window.innerWidth-8) x=ev.clientX-w-pad;
+  if(y+h>window.innerHeight-8) y=Math.max(8, ev.clientY-h-pad);
+  tipEl.style.left=x+"px"; tipEl.style.top=y+"px";
+}
+function hideTip(){ if(tipEl){ tipEl.style.display="none"; tipEl=null; } }
+
+/* ---------- modals ---------- */
+function openModal(title, bodyHtml){
+  $("#mtitle").textContent = title;
+  $("#mbody").innerHTML = bodyHtml;
+  $("#modalbk").classList.add("open");
+}
+function closeModal(){ $("#modalbk").classList.remove("open"); }
+
+/* onlyDate: when set, show ONLY the lines due that date (day-detail view); otherwise all lines */
+function poCardHtml(p, onlyDate){
+  var shown = onlyDate ? visLines(p).filter(function(l){ return l.effDate===onlyDate; }) : p.lines;
+  var hidden = p.lines.length - shown.length;
+  var lines = shown.map(function(l){
+    return "<tr><td>"+esc(l.item||"—")+"</td><td>"+esc(l.desc)+"</td><td>"+esc(l.site)+(l.siteOverride?" *":"")+"</td><td>"+(l.effDate?fmtDate(l.effDate):"TBD")+(l.est?"":(l.effDate?" (PO)":""))+'</td><td class="num">'+l.qty+'</td><td class="num">'+l.rec+'</td><td class="num">'+l.open+'</td><td class="num">'+fmtUSD2(l.unit)+'</td><td class="num"><b>'+fmtUSD2(l.ext)+"</b></td></tr>";
+  }).join("");
+  var dueQty = shown.reduce(function(s,l){ return s+l.open; },0);
+  var dueAmt = shown.reduce(function(s,l){ return s+l.ext; },0);
+  var badges = '<span class="badge b-'+p.group+'">'+esc(p.status)+"</span>" +
+    (p.overdue?' <span class="badge b-over">Overdue</span>':"") +
+    (p.multiDate?' <span class="badge b-ship">◐ '+p.dateCount+" dates</span>":"");
+  var kv = onlyDate
+    ? '<span><b>Due this date:</b> '+dueQty+" units · <b>"+fmtUSD2(dueAmt)+"</b></span><span><b>PO site:</b> "+esc(p.site)+"</span><span><b>Terms:</b> "+esc(p.terms||"—")+"</span><span><b>PO open total:</b> "+fmtUSD2(p.openAmt)+" ("+p.qtyOpen+" units)</span>"
+    : '<span><b>PO delivery by:</b> '+fmtDate(p.date)+"</span><span><b>PO site:</b> "+esc(p.site)+(p.sitesAll.length>1?" (lines: "+p.sitesAll.join(", ")+")":"")+"</span><span><b>Terms:</b> "+esc(p.terms||"—")+"</span><span><b>Open qty:</b> "+p.qtyOpen+"</span><span><b>Open total:</b> <b>"+fmtUSD2(p.openAmt)+"</b></span>";
+  return '<div class="pocard">' +
+    '<div class="pch"><span class="t"><span class="pn">PO '+esc(p.number)+"</span> — "+esc(p.vendor)+"</span><span>"+badges+"</span></div>" +
+    '<div class="kv">'+kv+"</div>" +
+    (p.desc?'<div class="pcm">'+esc(p.desc)+"</div>":"") +
+    '<table class="grid"><thead><tr><th>Item Code</th><th>Description</th><th>Site</th><th>Due</th><th class="num">Qty</th><th class="num">Rec’d</th><th class="num">Open</th><th class="num">Unit</th><th class="num">Ext Open</th></tr></thead><tbody>'+lines+"</tbody></table>" +
+    '<div style="padding:6px 12px;color:var(--muted);font-size:10.5px;">Due = line delivery date when set, else PO date ("(PO)"). Site * = line-level site override.' +
+    (onlyDate&&hidden>0?' <b>◐ '+hidden+" other line(s) on this PO are due on other dates or sites — <a href=\"#\" data-fullpo=\""+esc(p.id)+"\" style=\"color:var(--ml-red);\">view full PO</a>.</b>":"")+"</div></div>";
+}
+
+function openPoModal(p){ openModal("PO "+p.number+" — "+p.vendor, poCardHtml(p, null)); wireFullPoLinks(); }
+
+function openDayModal(ds, d){
+  var items = allOccurrences().filter(function(o){ return o.date===ds; }).sort(function(a,b){ return b.amt-a.amt; });
+  var total = items.reduce(function(s,o){ return s+o.amt; },0);
+  var title = DOWS[d.getDay()]+", "+fmtDate(ds)+" — "+items.length+" PO(s) · "+fmtUSD0(total);
+  openModal(title, items.map(function(o){ return poCardHtml(o.p, ds); }).join("")||'<div class="empty">No POs due this date under current filters.</div>');
+  wireFullPoLinks();
+}
+
+function wireFullPoLinks(){
+  document.querySelectorAll("#mbody a[data-fullpo]").forEach(function(a){
+    a.onclick = function(e){
+      e.preventDefault();
+      var p = pos.filter(function(x){ return x.id===a.getAttribute("data-fullpo"); })[0];
+      if(p) openPoModal(p);
+    };
+  });
+}
+
+/* ---------- bottom tables (rows are {p, date, lines, amt, qty, sites} entries) ---------- */
+function tableHtml(list, opts){
+  if(!list.length) return '<div class="empty">'+esc(opts.empty)+"</div>";
+  var rows = list.map(function(e,idx){
+    var p = e.p;
+    return '<tr data-i="'+idx+'"><td class="po">'+esc(p.number)+"</td><td>"+(e.date?fmtDate(e.date):"TBD")+"</td>" +
+      (opts.late?'<td class="num">'+(e.date?daysLate(e.date):"—")+"</td>":"") +
+      "<td>"+esc(p.vendor)+"</td><td>"+esc(firstLine(p.desc))+(e.partial?' <span class="badge b-ship">◐ partial</span>':"")+"</td>" +
+      '<td><span class="badge b-'+p.group+'">'+esc(p.status)+"</span></td>" +
+      "<td>"+esc(e.sites)+'</td><td class="num">'+e.qty+'</td><td class="num"><b>'+fmtUSD0(e.amt)+"</b></td></tr>";
+  }).join("");
+  return '<table class="grid"><thead><tr><th>PO #</th><th>Delivery By</th>'+(opts.late?'<th class="num">Days Late</th>':"")+'<th>Vendor</th><th>Description</th><th>Status</th><th>Site</th><th class="num">Open Qty</th><th class="num">Open $</th></tr></thead><tbody>'+rows+"</tbody></table>";
+}
+function wireRows(wrapSel, list){
+  document.querySelectorAll(wrapSel+" tbody tr").forEach(function(tr){
+    tr.onclick = function(){ var e = list[+tr.getAttribute("data-i")]; openPoModal(e.p, e.date||null); };
+  });
+}
+function renderOverdue(){
+  var list = allOccurrences().filter(function(o){ return o.overdue; }).sort(function(a,b){ return a.date.localeCompare(b.date); });
+  var total = list.reduce(function(s,o){ return s+o.amt; },0);
+  var nPos = {}; list.forEach(function(o){ nPos[o.p.id]=1; });
+  $("#overdue-meta").textContent = list.length+" deliveries / "+Object.keys(nPos).length+" POs · "+fmtUSD0(total);
+  $("#overdue-wrap").innerHTML = tableHtml(list,{late:true, empty:"Nothing overdue — clean board."});
+  wireRows("#overdue-wrap", list);
+}
+function renderUnsched(){
+  var list = [];
+  visible().forEach(function(p){
+    var ls = undatedLines(p);
+    if(!ls.length) return;
+    var sites = {}; ls.forEach(function(l){ sites[l.site]=1; });
+    list.push({ p:p, date:null, lines:ls, partial:ls.length<p.lines.length,
+      amt:ls.reduce(function(s,l){ return s+l.ext; },0),
+      qty:ls.reduce(function(s,l){ return s+l.open; },0),
+      sites:Object.keys(sites).join("+") });
+  });
+  list.sort(function(a,b){ return b.amt-a.amt; });
+  var total = list.reduce(function(s,e){ return s+e.amt; },0);
+  $("#unsched-meta").textContent = list.length+" POs · "+fmtUSD0(total);
+  $("#unsched-wrap").innerHTML = tableHtml(list,{late:false, empty:"Every open PO line has a delivery date."});
+  wireRows("#unsched-wrap", list);
+}
+
+/* ---------- wiring ---------- */
+$("#prevBtn").onclick = function(){ state.m--; if(state.m<0){ state.m=11; state.y--; } renderCal(); };
+$("#nextBtn").onclick = function(){ state.m++; if(state.m>11){ state.m=0; state.y++; } renderCal(); };
+$("#todayBtn").onclick = function(){ var n=new Date(); state.y=n.getFullYear(); state.m=n.getMonth(); renderCal(); };
+$("#refreshBtn").onclick = load;
+$("#diagBtn").onclick = openDiagnostics;
+$("#themeBtn").onclick = function(){
+  var cur = document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark";
+  if(cur==="dark") document.documentElement.setAttribute("data-theme","dark"); else document.documentElement.removeAttribute("data-theme");
+  savePrefs();
+};
+var qtimer=null;
+$("#search").oninput = function(){ clearTimeout(qtimer); var v=this.value; qtimer=setTimeout(function(){ state.q=v.trim(); renderAll(); },200); };
+$("#mclose").onclick = closeModal;
+$("#modalbk").onclick = function(e){ if(e.target===this) closeModal(); };
+document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
+
+/* ---------- boot ---------- */
+var now = new Date();
+state.y = now.getFullYear(); state.m = now.getMonth();
+$("#verbadge").textContent = "v"+APP_VERSION;
+loadPrefs();
+load();
+})();
+</script>
+</body>
+</html>
+
+</body></html>

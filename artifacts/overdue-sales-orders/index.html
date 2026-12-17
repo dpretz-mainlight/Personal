@@ -1,0 +1,1040 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Overdue Sales Orders",
+  "schemaVersion": 1,
+  "description": "Live dashboard of overdue sales orders from Rental Advantage mlidb — one expandable row per sales order with its purchase orders as indented child lines (ROR Report pattern), KPI tiles by urgency and site, filtering, sortable columns, and direct RA hyperlinks on Sales # and PO #. Export menu: Full Report XLSX (Summary + All Overdue + per-site tabs, RA hyperlinks), self-contained interactive HTML snapshot with data baked in, and a static Current View HTML.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<!-- migrated to RA DB web connector 2026-07-30 · v2.1.0 (2026-09-14): Export menu — XLSX + encapsulated static HTML, downloads capability · v2.2.0 (2026-09-16): one row per sales order, expandable PO child lines (ROR pattern), LOCATION_PALETTE site pills -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Overdue Sales Orders</title>
+<style id="mll-app-css">
+:root{ color-scheme: light; }
+*{ box-sizing: border-box; margin: 0; padding: 0; }
+body{ font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111; background: #ffffff; font-size: 14px; line-height: 1.45; }
+
+.ml-topbar{ background: #000; color: #fff; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid #E30613; flex-wrap: wrap; }
+.ml-brand{ display: flex; align-items: center; gap: 12px; letter-spacing: 0.02em; }
+.ml-brand .logo{ width: 28px; height: 28px; background: #E30613; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #fff; font-size: 18px; border-radius: 2px; }
+.ml-brand .wordmark{ font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.15em; }
+.ml-brand .subtitle{ font-size: 11px; color: #bbb; text-transform: uppercase; letter-spacing: 0.12em; margin-left: 6px; }
+.ml-status{ display: flex; align-items: center; gap: 12px; font-size: 11px; color: #ccc; text-transform: uppercase; letter-spacing: 0.1em; flex-wrap: wrap; }
+.ml-status .asof b{ color: #fff; font-weight: 700; margin-left: 6px; }
+.refresh-box{ display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; }
+.refresh-box .dot{ width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot{ background: #6B7280; animation: none; }
+@keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(16,185,129,0.6);}70%{box-shadow:0 0 0 6px rgba(16,185,129,0);}100%{box-shadow:0 0 0 0 rgba(16,185,129,0);} }
+.refresh-box .stamp{ color: #ddd; }
+.refresh-box select{ font: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; background: #111; color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; padding: 2px 4px; cursor: pointer; }
+.theme-toggle{ display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #ddd; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+.theme-toggle:hover{ background: rgba(255,255,255,0.15); }
+.save-btn{ display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #E30613; color: #fff; border: none; border-radius: 3px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; transition: background 0.15s; }
+.save-btn:hover{ background: #c9050f; }
+.save-btn:disabled{ cursor: progress; opacity: 0.85; }
+.save-btn.sent{ background: #1B7A2B; }
+.save-btn.sent:hover{ background: #1B7A2B; }
+.save-btn .icon{ font-size: 13px; line-height: 1; }
+
+/* ── Export menu (matches Open Repair Orders / ROR report) ── */
+.export-menu{ position: relative; }
+.export-btn{ display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #E30613; color: #fff; border: none; border-radius: 3px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; transition: background 0.15s ease; }
+.export-btn:hover{ background: #c9050f; }
+.export-menu .menu{ display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: #fff; color: #111; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); min-width: 300px; padding: 6px 0; z-index: 200; text-transform: none; letter-spacing: normal; }
+.export-menu .menu.open{ display: block; }
+.export-menu .menu button{ display: block; width: 100%; background: transparent; color: #111; text-align: left; padding: 9px 14px; border: none; font: inherit; font-size: 12px; cursor: pointer; }
+.export-menu .menu button:hover{ background: #f2f2f2; }
+.export-menu .menu button small{ display: block; color: #777; font-size: 10px; margin-top: 2px; font-weight: 400; }
+body.dark .export-menu .menu{ background: #161c24; color: #e5e7eb; border-color: #2d3748; }
+body.dark .export-menu .menu button{ color: #e5e7eb; }
+body.dark .export-menu .menu button:hover{ background: #1f2937; }
+body.dark .export-menu .menu button small{ color: #9ca3af; }
+.snapshot-badge{ display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; color: #ddd; font-size: 11px; }
+.snapshot-badge b{ color: #fff; }
+.ml-status .ver{ font-size: 10px; color: #888; letter-spacing: 0.08em; }
+
+.module-header{ padding: 22px 22px 10px; border-bottom: 1px solid #eee; }
+.module-header h2{ font-size: 11px; font-weight: 800; color: #E30613; text-transform: uppercase; letter-spacing: 0.18em; }
+.module-header h1{ font-size: 22px; font-weight: 800; color: #111; margin-top: 4px; }
+
+.section{ padding: 18px 22px; }
+.kpi-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 0; }
+.kpi{ padding: 14px 16px; background: #fff; border: 1px solid #e5e5e5; border-left: 4px solid #111; border-radius: 2px; }
+.kpi .label{ font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: #666; }
+.kpi .value{ font-size: 22px; font-weight: 800; color: #111; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.kpi .sub{ font-size: 11px; color: #777; margin-top: 2px; }
+.kpi.accent-red{ border-left-color: #E30613; } .kpi.accent-red .value{ color: #E30613; }
+.kpi.accent-green{ border-left-color: #1B7A2B; } .kpi.accent-green .value{ color: #1B7A2B; }
+.kpi.accent-amber{ border-left-color: #D98F00; } .kpi.accent-amber .value{ color: #D98F00; }
+.kpi.accent-orange{ border-left-color: #E06000; } .kpi.accent-orange .value{ color: #E06000; }
+.kpi.accent-brown{ border-left-color: #7B3F00; } .kpi.accent-brown .value{ color: #7B3F00; }
+.kpi.accent-blue{ border-left-color: #4b80b5; } .kpi.accent-blue .value{ color: #4b80b5; }
+
+.card{ border: 1px solid #e5e5e5; border-radius: 3px; background: #fff; margin-bottom: 0; overflow: hidden; }
+.card-head{ padding: 12px 16px; background: #111; color: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #E30613; }
+.card-head h3{ font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.card-head .meta{ font-size: 11px; color: #bbb; }
+.controls{ padding: 10px 16px; background: #fafafa; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.controls input[type="search"]{ font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid #ddd; border-radius: 2px; background: #fff; min-width: 200px; }
+.controls label{ font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+.chip-group{ display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.chip{ font-size: 11px; padding: 3px 8px; border-radius: 10px; border: 1px solid #ddd; background: #fff; color: #555; cursor: pointer; font-weight: 600; }
+.chip.active{ background: #111; color: #fff; border-color: #111; }
+.table-wrap{ overflow-x: auto; }
+table{ width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+thead th{ background: #fff; color: #111; font-weight: 800; text-align: left; padding: 9px 10px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; border-bottom: 2px solid #111; cursor: pointer; user-select: none; white-space: nowrap; }
+thead th.num{ text-align: right; }
+thead th .caret{ color: #E30613; margin-left: 2px; font-size: 9px; }
+tbody td{ padding: 7px 10px; border-bottom: 1px solid #f0f0f0; color: #222; vertical-align: middle; }
+tbody tr:nth-child(odd){ background: #fafafa; }
+tbody tr.row-21{ background: #FCE4E4 !important; }
+tbody tr.row-11{ background: #FFF0E0 !important; }
+tbody tr.row-1{ background: #FFFBE6 !important; }
+td.num{ text-align: right; }
+td.muted{ color: #888; }
+td.strong{ font-weight: 700; }
+tr.total-row td{ font-weight: 800; background: #111 !important; color: #fff; border-top: 2px solid #E30613; border-bottom: 2px solid #E30613; padding: 9px 10px; }
+
+/* ── v2.2.0 tree: one row per sales order, POs as indented child lines ── */
+tbody tr.order-row{ cursor: pointer; }
+tbody tr.order-row td.chev-cell{ width: 22px; padding-right: 0; color: #E30613; }
+.chev{ display: inline-block; width: 0; height: 0; border-left: 5px solid #E30613; border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: transform 0.15s; vertical-align: middle; }
+.chev.open{ transform: rotate(90deg); }
+.chev.none{ border-left-color: #ccc; opacity: 0.5; }
+tbody tr.order-row.expanded td{ box-shadow: inset 0 -1px 0 #E30613; }
+tbody tr.po-row td{ background: #fafafa !important; padding: 5px 10px 5px 0; border-bottom: 1px solid #f0f0f0; }
+tbody tr.po-row td.po-cell{ padding-left: 34px; }
+.po-line{ display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+.po-line .po-arrow{ color: #999; font-size: 12px; }
+.po-line .po-lbl{ font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; font-weight: 700; }
+.po-line .po-deliver.past{ color: #B91C1C; font-weight: 700; }
+.po-line .po-mod{ color: #888; }
+.po-summary{ display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.po-count{ display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; background: #eef2f7; color: #1a4d8c; font-variant-numeric: tabular-nums; }
+.po-count.zero{ background: #f0f0f0; color: #888; font-weight: 600; }
+.po-mini{ font-size: 10.5px; color: #666; }
+.expand-all-btn{ display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid #E30613; color: #E30613; background: transparent; border-radius: 12px; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; text-transform: uppercase; }
+.expand-all-btn:hover{ background: #E30613; color: #fff; }
+/* site pills — house LOCATION_PALETTE (DE green · NJ blue · NV purple · MC maroon · FL/TN gray) */
+.site-pill{ display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; border: 1px solid transparent; }
+.site-pill.DE{ color: #1F6B2A; background: #e2f7e2; border-color: #c3e3c4; }
+.site-pill.NJ{ color: #00588d; background: #dcf4ff; border-color: #b9dffa; }
+.site-pill.NV{ color: #7c08c3; background: #f5ebff; border-color: #e1d1f7; }
+.site-pill.MC{ color: #8f1d2b; background: #ffe7e7; border-color: #fccbcb; }
+.site-pill.other{ color: #6b7280; background: #f3f4f6; border-color: #e3e5e8; }
+body.dark tbody tr.po-row td{ background: #11161d !important; border-bottom-color: #1f2937; }
+body.dark .po-line .po-arrow, body.dark .po-line .po-lbl, body.dark .po-line .po-mod, body.dark .po-mini{ color: #9ca3af; }
+body.dark .po-count{ background: #1e2d45; color: #8bb6e8; }
+body.dark .po-count.zero{ background: #2d3441; color: #9ca3af; }
+body.dark .chev.none{ border-left-color: #555; }
+body.dark .site-pill.DE{ color: #8bd08f; background: #132915; border-color: #264729; }
+body.dark .site-pill.NJ{ color: #4b9bcf; background: #0b2536; border-color: #19435d; }
+body.dark .site-pill.NV{ color: #cba1fa; background: #281d34; border-color: #46355a; }
+body.dark .site-pill.MC{ color: #f0737f; background: #36191a; border-color: #5c2f31; }
+body.dark .site-pill.other{ color: #8b9199; background: #1f2226; border-color: #303439; }
+a.ra-link{ color: #1a4d8c; text-decoration: none; font-weight: 700; }
+a.ra-link:hover{ text-decoration: underline; color: #0d3a73; }
+
+.days-pill{ display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.days-21{ background: #FCE4E4; color: #B91C1C; }
+.days-11{ background: #FEE8D0; color: #C24E00; }
+.days-1{ background: #FEF9E0; color: #7B3F00; }
+.days-0{ background: #E6F4EA; color: #1B7A2B; }
+
+.status-pill{ display: inline-block; padding: 1px 7px; border-radius: 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; background: #111; color: #fff; text-transform: uppercase; white-space: nowrap; }
+.status-confirmed{ background: #4b80b5; }
+.status-part-ship{ background: #D98F00; }
+.status-other{ background: #555; }
+
+.po-status-pill{ display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; background: #eee; color: #444; text-transform: uppercase; white-space: nowrap; }
+.po-approved{ background: #E6F4EA; color: #1B7A2B; }
+.po-sent{ background: #4b80b5; color: #fff; }
+.po-shipped{ background: #E30613; color: #fff; }
+.po-part-recv{ background: #D98F00; color: #fff; }
+.po-received{ background: #888; color: #fff; }
+.po-draft{ background: #cbd5e1; color: #374151; }
+
+.inv-pill{ display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; }
+.inv-yes{ background: #E6F4EA; color: #1B7A2B; }
+.inv-no{ background: #f0f0f0; color: #666; }
+
+.type-used{ display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; background: #EDE9FE; color: #5B21B6; text-transform: uppercase; }
+.type-sale{ display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; background: #E0EAF5; color: #1a4d8c; text-transform: uppercase; }
+.type-other{ display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; background: #f0f0f0; color: #555; text-transform: uppercase; }
+
+.spinner{ display: inline-block; width: 14px; height: 14px; border: 2px solid #eee; border-top-color: #E30613; border-radius: 50%; animation: spin 0.9s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes spin{ to { transform: rotate(360deg); } }
+.loading, .error, .empty{ padding: 32px; text-align: center; color: #666; font-size: 13px; }
+.error{ color: #C11B1B; }
+
+.footer-note{ padding: 14px 22px; font-size: 11px; color: #888; border-top: 1px solid #eee; background: #fafafa; }
+.footer-note b{ color: #555; }
+
+/* ── DARK MODE ── */
+body.dark{ background: #0f1419; color: #e5e7eb; }
+body.dark .module-header{ border-bottom-color: #1f2937; }
+body.dark .module-header h1{ color: #f3f4f6; }
+body.dark .kpi{ background: #161c24; border-color: #1f2937; }
+body.dark .kpi .label{ color: #9ca3af; }
+body.dark .kpi .value{ color: #f3f4f6; }
+body.dark .kpi .sub{ color: #6b7280; }
+body.dark .kpi.accent-red .value{ color: #f87171; }
+body.dark .kpi.accent-green .value{ color: #4ade80; }
+body.dark .kpi.accent-amber .value{ color: #fbbf24; }
+body.dark .kpi.accent-orange .value{ color: #fb923c; }
+body.dark .kpi.accent-brown .value{ color: #d4a97a; }
+body.dark .kpi.accent-blue .value{ color: #60a5fa; }
+body.dark .card{ background: #161c24; border-color: #1f2937; }
+body.dark .card-head{ background: #0b0f14; }
+body.dark .card-head .meta{ color: #9ca3af; }
+body.dark .controls{ background: #0f1419; border-bottom-color: #1f2937; }
+body.dark .controls input[type="search"]{ background: #161c24; border-color: #2d3748; color: #e5e7eb; }
+body.dark .controls input[type="search"]::placeholder{ color: #6b7280; }
+body.dark .controls label{ color: #9ca3af; }
+body.dark .chip{ background: #1f2937; border-color: #2d3748; color: #cbd5e1; }
+body.dark .chip.active{ background: #f3f4f6; color: #0f1419; border-color: #f3f4f6; }
+body.dark thead th{ background: #0b0f14; color: #f3f4f6; border-bottom-color: #f3f4f6; }
+body.dark tbody td{ background: #161c24; color: #d1d5db; border-bottom-color: #1f2937; }
+body.dark tbody tr:nth-child(odd) td{ background: #1a212a; }
+body.dark tbody tr.row-21 td{ background: #3a1f1f !important; }
+body.dark tbody tr.row-11 td{ background: #3a2a10 !important; }
+body.dark tbody tr.row-1 td{ background: #2e2a10 !important; }
+body.dark td.muted{ color: #9ca3af; }
+body.dark td.strong{ color: #f3f4f6; }
+body.dark a.ra-link{ color: #60a5fa; }
+body.dark a.ra-link:hover{ color: #93c5fd; }
+body.dark .footer-note{ background: #0b0f14; border-top-color: #1f2937; color: #6b7280; }
+body.dark .footer-note b{ color: #9ca3af; }
+body.dark .inv-no{ background: #2d3441; color: #9ca3af; }
+body.dark .type-other{ background: #2d3441; color: #9ca3af; }
+body.dark .save-btn:hover{ background: #c9050f; }
+
+@media (max-width: 720px){ thead th, tbody td{ padding: 5px 7px; } .kpi .value{ font-size: 18px; } }
+</style>
+</head>
+<body>
+
+<div class="ml-topbar">
+  <div class="ml-brand">
+    <span class="logo">M</span>
+    <span class="wordmark">Main Light</span>
+    <span class="subtitle">National Asset Manager Dashboard</span>
+  </div>
+  <div class="ml-status">
+    <button class="theme-toggle" id="theme-toggle"><span id="theme-icon">☀</span> <span id="theme-label">Light</span></button>
+    <div class="export-menu" id="export-wrap">
+      <button class="export-btn" id="btn-export" title="Export this report">Export ▾</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx"><strong>Full Report — XLSX</strong><small>Multi-tab workbook: Summary, All Overdue, per-site tabs. Styled, filterable, RA links on Sales # and PO #.</small></button>
+        <button data-export="html-full"><strong>Full Report — Static HTML</strong><small>Self-contained interactive snapshot with data baked in — filters/sort/search work offline, opens anywhere, emails cleanly.</small></button>
+        <button data-export="html-view"><strong>Current View — HTML</strong><small>Static snapshot of the table exactly as filtered and sorted right now.</small></button>
+      </div>
+    </div>
+    <span class="ver" id="app-version">v2.2.0</span>
+    <div class="asof">As of <b id="asof-date">—</b></div>
+    <div class="refresh-box" id="refresh-box">
+      <span class="dot"></span>
+      <span class="stamp">Refreshed <b id="refresh-stamp">just now</b></span>
+      <select id="refresh-interval">
+        <option value="0">Off</option>
+        <option value="5">Every 5m</option>
+        <option value="15" selected>Every 15m</option>
+        <option value="30">Every 30m</option>
+        <option value="60">Every 60m</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="module-header">
+  <h2>Module 02 &nbsp;·&nbsp; Sales</h2>
+  <h1>Overdue Sales Orders</h1>
+</div>
+
+<div class="section">
+  <div class="kpi-grid" style="margin-bottom:10px;">
+    <div class="kpi accent-red" id="kpi-total"><div class="label">Total Overdue</div><div class="value"><span class="spinner"></span></div><div class="sub">Unique orders</div></div>
+    <div class="kpi accent-red" id="kpi-21"><div class="label">21+ Days</div><div class="value">—</div><div class="sub">Critical</div></div>
+    <div class="kpi accent-orange" id="kpi-11"><div class="label">11–20 Days</div><div class="value">—</div><div class="sub">Urgent</div></div>
+    <div class="kpi accent-brown" id="kpi-1"><div class="label">1–10 Days</div><div class="value">—</div><div class="sub">Watch</div></div>
+    <div class="kpi" id="kpi-0"><div class="label">Ship Past / Req OK</div><div class="value">—</div><div class="sub">Ship date past, req future</div></div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi accent-blue" id="kpi-de"><div class="label">Delaware</div><div class="value">—</div><div class="sub">DE orders</div></div>
+    <div class="kpi accent-blue" id="kpi-nj"><div class="label">New Jersey</div><div class="value">—</div><div class="sub">NJ orders</div></div>
+    <div class="kpi accent-blue" id="kpi-nv"><div class="label">Nevada</div><div class="value">—</div><div class="sub">NV orders</div></div>
+    <div class="kpi" id="kpi-confirmed"><div class="label">Confirmed</div><div class="value">—</div><div class="sub">Status: confirmed</div></div>
+    <div class="kpi accent-amber" id="kpi-partship"><div class="label">Part-Ship</div><div class="value">—</div><div class="sub">Status: part-ship</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="card">
+    <div class="card-head">
+      <h3>Overdue Orders</h3>
+      <div class="meta" id="table-meta">—</div>
+    </div>
+    <div class="controls">
+      <input type="search" id="search" placeholder="Filter by order name, customer, sales #, PO #…">
+      <label>Site:</label>
+      <div class="chip-group" id="site-filter">
+        <button class="chip active" data-val="all">All</button>
+        <button class="chip" data-val="DE">DE</button>
+        <button class="chip" data-val="NJ">NJ</button>
+        <button class="chip" data-val="NV">NV</button>
+      </div>
+      <label>Urgency:</label>
+      <div class="chip-group" id="urgency-filter">
+        <button class="chip active" data-val="all">All</button>
+        <button class="chip" data-val="21">21+ d</button>
+        <button class="chip" data-val="11">11–20 d</button>
+        <button class="chip" data-val="1">1–10 d</button>
+        <button class="chip" data-val="0">0 d</button>
+      </div>
+      <label>Status:</label>
+      <div class="chip-group" id="status-filter">
+        <button class="chip active" data-val="all">All</button>
+        <button class="chip" data-val="CONFIRMED">Confirmed</button>
+        <button class="chip" data-val="PART-SHIP">Part-Ship</button>
+      </div>
+      <button class="expand-all-btn" id="btn-expand-all" title="Show the purchase orders under every sales order">Expand all</button>
+      <button class="expand-all-btn" id="btn-collapse-all">Collapse all</button>
+    </div>
+    <div class="table-wrap" id="table-wrap">
+      <div class="loading"><span class="spinner"></span>Loading overdue orders from mlidb…</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  Live data · Rental Advantage <code>mlidb</code>. <b>Days Overdue</b> = days since required date (if past). <b>Rows:</b> one per sales order — click a row (or Expand all) to list its purchase orders underneath. <b>Row colors:</b> red = 21+ d, orange = 11–20 d, yellow = 1–10 d. <b>Site pills:</b> DE green · NJ blue · NV purple (house palette). <b>Filters:</b> active sale orders (status IN CONFIRMED, PART-SHIP) with ship date or required date ≤ today. Invoice 222814 excluded. <b>Export ▾:</b> Full Report XLSX (multi-tab workbook) · Full Report Static HTML (interactive, data baked in) · Current View HTML (static, as filtered). <b>Auto-refresh:</b> 15 min + tab-focus check.
+</div>
+
+<script id="app-js">
+(async function(){
+  "use strict";
+  const APP_VERSION = "2.2.1", APP_BUILD = "2026-11-25";
+
+  const RA_ORDER_URL = n => `https://portal.mainlight.com/advantage/sales/orders/view/${n}`;
+  const RA_PO_URL    = n => `https://portal.mainlight.com/advantage/purchase_orders/view/number:${n}`;
+  const EXCLUDE_INV  = new Set(["222814"]);
+  const $ = sel => document.querySelector(sel);
+
+  function esc(s){ return (s==null?"":String(s)).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  /* v2.1.0 — exports (Open Repair Orders pattern). A Full Report HTML export is a
+     de-contaminated clone of THIS document with the raw rows baked in; when such a
+     snapshot boots, IS_EXPORT is true and no connector call is made. */
+  const IS_EXPORT = Array.isArray(window.__EMBEDDED_DATA__);
+  const SNAPSHOT_TS = window.__SNAPSHOT_TS__ || null;
+  const MLL_OWN_IDS = { "mll-app-css": 1, "app-js": 1 };
+  const STYLE_PRISTINE = (function () { try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : null; } catch (e) { return null; } })();
+  /* "today" for the overdue math — frozen at export time inside a snapshot so the
+     day counts and row colours stay exactly as they were when the report was made */
+  function refToday(){ const d = (IS_EXPORT && SNAPSHOT_TS) ? new Date(SNAPSHOT_TS) : new Date(); d.setHours(0,0,0,0); return d; }
+  let rawRows = [];
+let __dlNs;
+async function getDownloads() {
+  if (__dlNs !== undefined) return __dlNs;
+  try { __dlNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { __dlNs = null; }
+  return __dlNs;
+}
+async function saveViaCapability(data, filename) {
+  const dl = await getDownloads();
+  if (!dl) return false;
+  try { await dl.save({ filename: filename, data: data }); return true; }
+  catch (e) {
+    const code = e && e.code ? String(e.code) : "";
+    if (code === "declined") return true;
+    if (code === "rate_limited") { alert("A save prompt is already open - answer it first, then try again."); return true; }
+    if (code === "extension_not_enabled" || code === "rejected_extension") { alert("This file type (" + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet."); return true; }
+    return false;
+  }
+}
+
+  function fileStamp() { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + d.getFullYear(); }
+  function wireExportMenu() {
+    const btn = document.getElementById('btn-export'), menu = document.getElementById('export-menu');
+    if (!btn || !menu) return;
+    btn.addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('open'); });
+    document.addEventListener('click', e => { if (!e.target.closest('.export-menu')) menu.classList.remove('open'); });
+    menu.addEventListener('click', e => {
+      const b = e.target.closest('button[data-export]'); if (!b) return;
+      menu.classList.remove('open');
+      if (!allRows.length) { alert('Data has not finished loading yet — try again in a moment.'); return; }
+      try {
+        if (b.dataset.export === 'xlsx') exportFullXlsx();
+        else if (b.dataset.export === 'html-full') exportFullHtml();
+        else if (b.dataset.export === 'html-view') exportCurrentViewHtml();
+      } catch (err) { console.error('Export failed:', err); alert('Export failed: ' + err.message); }
+    });
+  }
+/* ───────────────── Styled OOXML XLSX writer (STORE-method ZIP) ───────────────── */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {};
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({});
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) {
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+
+function sheetXml(sh) {
+  const links = [];
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) links.push({ ref, target: cell.link });
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => { rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`; });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+
+async function downloadBlob(data, filename, mime) {
+  if (await saveViaCapability(data, filename)) return;
+  const blob = new Blob([data], { type: mime || "application/octet-stream" });
+  const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+
+  /* ───────────────── Full Report XLSX ───────────────── */
+  function exportFullXlsx() {
+    const rows = [...allRows].sort((a, b) => b._days - a._days || Number(a.sale_invoice_number) - Number(b.sale_invoice_number));
+    const reg = StyleReg();
+    const stTitle   = reg.xf({ b: true, color: "FF1F4E79", sz: 15, h: "left", v: "center" });
+    const stSub     = reg.xf({ i: true, color: "FF666666", sz: 10, h: "left" });
+    const stHeader  = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+    const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+    const stSection = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "E30613", h: "left", v: "center", indent: 1, border: true });
+    const stKvLbl   = reg.xf({ b: true, color: "FF333333", sz: 11, fill: "D6E4F0", h: "left", v: "center", indent: 1, border: true });
+    const stKvVal   = reg.xf({ b: true, color: "FF1F4E79", sz: 11, h: "center", v: "center", border: true, fmt: "#,##0" });
+    function cellXf(o) { return reg.xf(Object.assign({ sz: 10, border: true, v: "top" }, o)); }
+    const styleCache = {};
+    function dXf(alt, opts) {
+      const key = JSON.stringify([alt, opts || null]);
+      if (styleCache[key] != null) return styleCache[key];
+      return (styleCache[key] = cellXf(Object.assign({ color: "FF333333", fill: alt ? "F2F2F2" : null, h: "left" }, opts || {})));
+    }
+    const urgFill = d => d >= 21 ? "FCE4E4" : d >= 11 ? "FFF0E0" : d >= 1 ? "FFFBE6" : null;
+    const COLS = [
+      { label: "Sales #",       w: 10, get: r => r.sale_invoice_number, link: r => r.sale_invoice_number ? RA_ORDER_URL(r.sale_invoice_number) : null },
+      { label: "Days Overdue",  w: 9,  get: r => r._days, num: true },
+      { label: "Sale Date",     w: 11, get: r => fmtDate(r.date_sales_ship) },
+      { label: "Req. Date",     w: 11, get: r => fmtDate(r.date_sales_required) },
+      { label: "Order Name",    w: 34, get: r => r.order_name, wrap: true },
+      { label: "Type",          w: 8,  get: r => r.order_type },
+      { label: "Status",        w: 12, get: r => r.order_status },
+      { label: "Site",          w: 6,  get: r => r.site },
+      { label: "Customer",      w: 30, get: r => r.customer_company, wrap: true },
+      { label: "Salesperson",   w: 18, get: r => r.salesperson },
+      { label: "Invoiced",      w: 9,  get: r => r.is_invoiced ? "Yes" : "No" },
+      { label: "PO #",          w: 10, get: r => r.po_number, link: r => r.po_number ? RA_PO_URL(r.po_number) : null },
+      { label: "PO Status",     w: 14, get: r => r.po_status },
+      { label: "PO Deliver By", w: 12, get: r => fmtDate(r.po_deliver_by) },
+    ];
+    function dataSheet(name, tabColor, subset) {
+      const sh = Sheet(name, tabColor), nC = COLS.length;
+      sh.set(1, 1, `Main Light — Overdue Sales Orders — ${name}`, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 24);
+      const uniq = new Set(subset.map(r => r.sale_invoice_number)).size;
+      sh.set(2, 1, `Generated ${new Date().toLocaleString()}  ·  ${subset.length} row${subset.length !== 1 ? "s" : ""} / ${uniq} unique order${uniq !== 1 ? "s" : ""}  ·  Days Overdue = days past the required date  ·  Invoice 222814 excluded`, stSub); sh.merge(2, 1, 2, nC);
+      const hr = 4;
+      COLS.forEach((col, i) => sh.set(hr, i + 1, col.label, col.wrap ? stHeaderL : stHeader)); sh.rowH(hr, 30);
+      COLS.forEach((col, i) => sh.setCol(i + 1, col.w));
+      let r = hr + 1;
+      subset.forEach((row, ri) => {
+        const alt = ri % 2 === 1, fill = urgFill(row._days);
+        COLS.forEach((col, i) => {
+          const v = col.get(row); let xf;
+          if (col.link && col.link(row)) xf = dXf(alt, { b: true, u: true, color: "FF0563C1", fill });
+          else if (col.num) xf = dXf(alt, { h: "center", b: row._days >= 21, color: row._days >= 21 ? "FFB91C1C" : "FF333333", fill });
+          else xf = dXf(alt, { wrap: !!col.wrap, fill });
+          sh.set(r, i + 1, col.num ? Number(v) || 0 : (v == null ? "" : v), xf, col.link ? col.link(row) : null);
+        });
+        r++;
+      });
+      sh.setFreeze(hr, 1); sh.setFilter(hr, 1, Math.max(hr, r - 1), nC);
+      return sh;
+    }
+    const orders = [...new Map(rows.map(r => [r.sale_invoice_number, r])).values()];
+    const sum = Sheet("Summary", "1F4E79");
+    sum.set(1, 1, "Main Light — Overdue Sales Orders Report", stTitle); sum.merge(1, 1, 1, 4); sum.rowH(1, 26);
+    sum.set(2, 1, `Generated ${new Date().toLocaleString()}${IS_EXPORT && SNAPSHOT_TS ? "  ·  Data snapshot " + new Date(SNAPSHOT_TS).toLocaleString() : ""}`, stSub); sum.merge(2, 1, 2, 4);
+    let r = 4;
+    sum.set(r, 1, "KEY METRICS (unique orders)", stSection); sum.merge(r, 1, r, 4); sum.rowH(r, 20); r++;
+    const kv = [
+      ["Total Overdue Orders", orders.length],
+      ["21+ Days (Critical)", orders.filter(x => x._days >= 21).length],
+      ["11–20 Days (Urgent)", orders.filter(x => x._days >= 11 && x._days < 21).length],
+      ["1–10 Days (Watch)", orders.filter(x => x._days >= 1 && x._days < 11).length],
+      ["Ship Past / Required Not Yet Due", orders.filter(x => x._days === 0).length],
+      ["Delaware (DE)", orders.filter(x => x.site === "DE").length],
+      ["New Jersey (NJ)", orders.filter(x => x.site === "NJ").length],
+      ["Nevada (NV)", orders.filter(x => x.site === "NV").length],
+      ["Status: CONFIRMED", orders.filter(x => x.order_status === "CONFIRMED").length],
+      ["Status: PART-SHIP", orders.filter(x => x.order_status === "PART-SHIP").length],
+    ];
+    kv.forEach(([k, v]) => { sum.set(r, 1, k, stKvLbl); sum.merge(r, 1, r, 3); sum.set(r, 4, v, stKvVal); r++; });
+    r++;
+    sum.set(r, 1, "BY SALESPERSON", stSection); sum.merge(r, 1, r, 4); sum.rowH(r, 20); r++;
+    sum.set(r, 1, "Salesperson", stHeaderL); sum.merge(r, 1, r, 2); sum.set(r, 3, "Orders", stHeader); sum.set(r, 4, "Max Days Overdue", stHeader); r++;
+    const bySp = {};
+    orders.forEach(x => { const k = x.salesperson || "—"; (bySp[k] = bySp[k] || []).push(x); });
+    Object.keys(bySp).sort((a, b) => bySp[b].length - bySp[a].length).forEach((k, i) => {
+      const alt = i % 2 === 1;
+      sum.set(r, 1, k, dXf(alt)); sum.merge(r, 1, r, 2);
+      sum.set(r, 3, bySp[k].length, dXf(alt, { h: "center" }));
+      sum.set(r, 4, Math.max(...bySp[k].map(x => x._days)), dXf(alt, { h: "center" }));
+      r++;
+    });
+    sum.setCol(1, 34); sum.setCol(2, 18); sum.setCol(3, 14); sum.setCol(4, 18);
+    const sheets = [
+      sum,
+      dataSheet("All Overdue", "E30613", rows),
+      dataSheet("DE", "4B80B5", rows.filter(x => x.site === "DE")),
+      dataSheet("NJ", "1B7A2B", rows.filter(x => x.site === "NJ")),
+      dataSheet("NV", "D98F00", rows.filter(x => x.site === "NV")),
+    ];
+    downloadBlob(buildWorkbook(sheets, reg.xml()), `Overdue Sales Orders ${fileStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
+
+  /* ───────────────── Full Report — static encapsulated HTML (self-clone + baked data) ───────────────── */
+  function exportFullHtml() {
+    const clone = document.documentElement.cloneNode(true);
+    clone.removeAttribute("data-theme"); clone.removeAttribute("style"); clone.removeAttribute("class");
+    clone.querySelectorAll("style, link, base, script").forEach(n => { if (!MLL_OWN_IDS[n.id]) n.remove(); });
+    const cbody = clone.querySelector("body");
+    if (cbody) { cbody.removeAttribute("style"); Array.from(cbody.attributes).forEach(at => { if (at.name.indexOf("data-") === 0) cbody.removeAttribute(at.name); }); }
+    clone.querySelectorAll("[data-id]").forEach(n => n.removeAttribute("data-id"));
+    if (STYLE_PRISTINE != null) { const ce = clone.querySelector("#mll-app-css"); if (ce) ce.textContent = STYLE_PRISTINE; }
+    const m = clone.querySelector("#export-menu"); if (m) m.classList.remove("open");
+    const dataJson = JSON.stringify(rawRows).replace(/<\//g, '<\\/').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const ts = IS_EXPORT && SNAPSHOT_TS ? SNAPSHOT_TS : new Date().toISOString();
+    const inject = '<script id="embedded-data">window.__EMBEDDED_DATA__=' + dataJson + ';window.__SNAPSHOT_TS__=' + JSON.stringify(ts) + ';<' + '/script>';
+    let html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    html = html.replace('<script id="app-js">', inject + '\n<script id="app-js">');
+    downloadBlob(strBytes(html), `Overdue Sales Orders ${fileStamp()} (Full Snapshot).html`, 'text/html');
+  }
+
+  /* ───────────────── Current View — static HTML ───────────────── */
+  function exportCurrentViewHtml() {
+    const now = new Date();
+    const styles = STYLE_PRISTINE != null ? STYLE_PRISTINE : (document.getElementById('mll-app-css') || document.querySelector('style')).textContent;
+    const isDark = document.body.classList.contains('dark');
+    const kpis = Array.from(document.querySelectorAll('.kpi-grid')).map(g => g.cloneNode(true).outerHTML).join('');
+    const table = document.querySelector('#table-wrap table');
+    const tableHtml = table ? table.cloneNode(true).outerHTML : '<div class="empty">No rows.</div>';
+    const filters = [];
+    if (filterSite !== 'all') filters.push('Site: ' + filterSite);
+    if (filterUrgency !== 'all') filters.push('Urgency: ' + ({ "21": "21+ d", "11": "11–20 d", "1": "1–10 d", "0": "0 d" })[filterUrgency]);
+    if (filterStatus !== 'all') filters.push('Status: ' + filterStatus);
+    if (filterSearch.trim()) filters.push('Search: “' + filterSearch.trim() + '”');
+    const vis = visibleRows(); const grp = groupOrders(vis); const nPO = grp.reduce((n, g) => n + g.pos.length, 0);
+    const meta = grp.length + ' order' + (grp.length !== 1 ? 's' : '') + ' · ' + nPO + ' purchase order' + (nPO !== 1 ? 's' : '') + ' (as expanded at export)' + (filters.length ? '  ·  Filters — ' + filters.join(' · ') : '  ·  No filters applied');
+    const html = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><title>Overdue Sales Orders — Current View ' + fileStamp() + '</title><style>' + styles + '\nbody{padding-bottom:24px;} thead th{cursor:default;} tbody tr.order-row{cursor:default;}</style></head>'
+      + '<body class="' + (isDark ? 'dark' : '') + '">'
+      + '<div class="ml-topbar"><div class="ml-brand"><span class="logo">M</span><span class="wordmark">Main Light</span><span class="subtitle">National Asset Manager Dashboard</span></div>'
+      + '<div class="ml-status"><div class="asof">Snapshot <b>' + esc(now.toLocaleString()) + '</b></div></div></div>'
+      + '<div class="module-header"><h2>Module 02 &nbsp;·&nbsp; Sales</h2><h1>Overdue Sales Orders — Current View</h1></div>'
+      + '<div class="section">' + kpis + '</div>'
+      + '<div class="section"><div class="card"><div class="card-head"><h3>Overdue Orders</h3><div class="meta">' + esc(meta) + '</div></div>'
+      + '<div class="table-wrap">' + tableHtml + '</div></div></div>'
+      + '<div class="footer-note">Static snapshot of the Overdue Sales Orders artifact — table shown exactly as filtered and sorted at export time. Sales # and PO # link to the RA portal.</div>'
+      + '</body></html>';
+    downloadBlob(strBytes(html), `Overdue Sales Orders ${fileStamp()} (Current View).html`, 'text/html');
+  }
+
+  /* v2 PORT (2026-08-27) — claude.ai Code artifact runtime transport.
+   claude.use("mcp") -> callTool("Rental Advantage DB","mysql_query",{query},{cache:false}).
+   Connector addressed by DISPLAY NAME; fatal connector codes fail fast with a fixing hint.
+   Pattern: ARTIFACT_PORT_RUNBOOK / NAM Dashboard v2.0.1. */
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const MCP_FATAL_CODES = ["needs_reauth","server_not_connected","selection_required","not_in_manifest","blocked_by_policy","approval_required","not_granted","capability_disabled","capability_removed"];
+let __mcpNs;
+async function getMcp() {
+  if (__mcpNs !== undefined) return __mcpNs;
+  try {
+    __mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null;
+  } catch (e) { __mcpNs = null; }
+  return __mcpNs;
+}
+function mcpErrorHint(code) {
+  if (code === "server_not_connected") return "Enable the Rental Advantage DB connector for your claude.ai account (Settings > Connectors), then reload.";
+  if (code === "needs_reauth") return "Re-authenticate the Rental Advantage DB connector in claude.ai Settings > Connectors, then reload.";
+  if (code === "not_granted" || code === "approval_required") return "Reload the page and approve the Rental Advantage DB connector prompt.";
+  if (code === "not_in_manifest") return "This page's connector manifest does not cover the call - the artifact needs a republish.";
+  if (code === "blocked_by_policy") return "Connector calls are blocked by organization policy for this artifact.";
+  return "";
+}
+function isFatalMcp(e) { return !!(e && (e.fatal || (e.code && MCP_FATAL_CODES.indexOf(String(e.code)) >= 0))); }
+function fatalMcpError(e) {
+  if (e && e.fatal) return e;
+  const hint = mcpErrorHint(String(e.code));
+  const err = new Error("Connector error (" + e.code + ")" + (hint ? " - " + hint : ""));
+  err.code = e.code; err.fatal = true;
+  return err;
+}
+async function callDb(q) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const err = new Error("This page is not running inside the claude.ai artifact viewer (or the mcp capability is unavailable) - live data cannot load.");
+    err.fatal = true;
+    throw err;
+  }
+  return mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, { cache: false });
+}
+  const DB_CALL_TIMEOUT_MS = 30000, DB_MAX_ATTEMPTS = 3;
+
+  function withTimeout(promise, ms){
+    return Promise.race([promise, new Promise((_,rej)=>setTimeout(()=>rej(new Error("DB call timed out after "+ms+"ms")), ms))]);
+  }
+
+  function parseMcpJson(res){
+    if (!res) return null;
+    if (res.isError) throw new Error((res.content&&res.content[0]&&res.content[0].text)||"MCP error");
+    let payload = (res.payload !== undefined && res.payload !== null) ? res.payload : res.structuredContent;
+    if (payload == null){
+      const txt = res.content&&res.content[0]&&res.content[0].text;
+      if (!txt) return null;
+      try{ payload = JSON.parse(txt); } catch(e){
+        const m = txt.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+        if (m) payload = JSON.parse(m[0]); else throw e;
+      }
+    }
+    if (Array.isArray(payload)) return payload;
+    if (payload && Array.isArray(payload.rows)) return payload.rows;
+    return payload;
+  }
+
+  async function sql(query){
+    let lastErr = null;
+    for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++){
+      const q = attempt === 1 ? query : query + "\n-- retry:" + Date.now();
+      try{
+        const res = await withTimeout(callDb(q), DB_CALL_TIMEOUT_MS);
+        return parseMcpJson(res);
+      } catch(e){
+        lastErr = e;
+        if (isFatalMcp(e)) throw fatalMcpError(e);
+        if (attempt < DB_MAX_ATTEMPTS) await new Promise(r=>setTimeout(r, 500*attempt));
+      }
+    }
+    throw lastErr;
+  }
+
+  const Q = `
+    SELECT
+      o.sale_invoice_number, o.name AS order_name,
+      ot.title AS order_type, os2.title AS order_status,
+      s.title AS site, u.full_name AS salesperson,
+      c.company AS customer_company,
+      o.date_sales_ship, o.date_sales_required, o.date_confirmed,
+      o.is_invoiced, o.created AS order_created, o.modified AS order_modified,
+      po.number AS po_number,
+      /* v2.2.1: po.status_id is an mli_statuses id. It was read through
+         mli_purchase_order_statuses, a different numbering, so SENT showed as
+         CONFIRMED, CONFIRMED as SHIPPED, SHIPPED as RECEIVED, and so on. */
+      st.title AS po_status,
+      po.modified AS po_last_modified,
+      po.date AS po_deliver_by
+    FROM mli_orders o
+    JOIN mli_order_types ot     ON o.order_type_id = ot.id
+    JOIN mli_order_statuses os2 ON o.order_status_id = os2.id
+    JOIN mli_sites s             ON o.site_id = s.id
+    LEFT JOIN mli_users u        ON o.salesperson_user_id = u.id
+    LEFT JOIN mli_customers cust ON o.customer_id = cust.id
+    LEFT JOIN mli_contacts c     ON cust.contact_id = c.id
+    LEFT JOIN mli_purchase_orders po ON po.order_id = o.id AND po.is_active = 1
+    LEFT JOIN mli_statuses st    ON st.id = po.status_id
+    WHERE (ot.is_sale = 1 OR ot.title = 'USED')
+      AND o.is_active = 1
+      AND o.order_status_id IN (3, 6)
+      AND (
+        (o.date_sales_ship IS NOT NULL AND DATE(o.date_sales_ship) <= CURDATE())
+        OR (o.date_sales_required IS NOT NULL AND DATE(o.date_sales_required) <= CURDATE())
+      )
+    ORDER BY o.date_sales_ship ASC, o.id ASC, po.number ASC`;
+
+  // ── State ──────────────────────────────────────────────────────────────
+  let allRows = [];
+  let filterSite = "all", filterUrgency = "all", filterStatus = "all", filterSearch = "";
+  let sortKey = "days", sortDir = -1;
+  /* v2.2.0 — expansion state per sales order (ROR Report pattern) */
+  const expanded = new Set();
+  let expandAllMode = false;
+  const LOAD_AT = Date.now();
+  let refreshIntervalMin = 15, refreshTimer = null;
+
+  // ── Helpers ────────────────────────────────────────────────────────────
+  function parseDate(s){ if(!s)return null; const d=new Date(s); return isNaN(d)?null:d; }
+  function fmtDate(s){ const d=parseDate(s); if(!d)return"—"; return `${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`; }
+
+  function daysOverdue(reqStr){
+    const today=refToday();
+    const req=parseDate(reqStr);
+    if(req&&req<today)return Math.floor((today-req)/86400000);
+    return 0;
+  }
+
+  function urgencyBucket(days){ if(days>=21)return"21"; if(days>=11)return"11"; if(days>=1)return"1"; return"0"; }
+
+  function daysPill(days){
+    if(days>=21)return`<span class="days-pill days-21">${days}d</span>`;
+    if(days>=11)return`<span class="days-pill days-11">${days}d</span>`;
+    if(days>=1) return`<span class="days-pill days-1">${days}d</span>`;
+    return`<span class="days-pill days-0">—</span>`;
+  }
+  function rowClass(days){ if(days>=21)return"row-21"; if(days>=11)return"row-11"; if(days>=1)return"row-1"; return""; }
+
+  function statusPill(s){
+    const cls=s==="CONFIRMED"?"status-confirmed":s==="PART-SHIP"?"status-part-ship":"status-other";
+    return`<span class="status-pill ${cls}">${esc(s||"—")}</span>`;
+  }
+  function poStatusPill(s){
+    if(!s)return'<span class="muted">—</span>';
+    const cls=s==="APPROVED"?"po-approved":(s==="SENT"||s==="CONFIRMED")?"po-sent":(s==="SHIPPED"||s==="PART-SHIPPED")?"po-shipped":s==="PART-RECEIVED"?"po-part-recv":s==="RECEIVED"?"po-received":s==="DRAFT"?"po-draft":"";
+    return`<span class="po-status-pill ${cls}">${esc(s)}</span>`;
+  }
+  function typePill(t){
+    if(!t)return"—";
+    const cls=t==="USED"?"type-used":t==="SALE"?"type-sale":"type-other";
+    return`<span class="${cls}">${esc(t)}</span>`;
+  }
+  function invPill(v){ return v?'<span class="inv-pill inv-yes">Yes</span>':'<span class="inv-pill inv-no">No</span>'; }
+  function orderLink(inv){ if(!inv)return"—"; return`<a class="ra-link" href="${esc(RA_ORDER_URL(inv))}" target="_blank" rel="noopener">${esc(inv)}</a>`; }
+  function poLink(po){ if(!po)return'<span class="muted">—</span>'; return`<a class="ra-link" href="${esc(RA_PO_URL(po))}" target="_blank" rel="noopener">${esc(po)}</a>`; }
+
+  // ── Filter + sort (v2.2.0: rows are order × PO; the table is grouped per ORDER) ──
+  function visibleRows(){
+    const q=filterSearch.trim().toLowerCase();
+    return allRows.filter(r=>{
+      if(filterSite!=="all"&&r.site!==filterSite)return false;
+      if(filterStatus!=="all"&&r.order_status!==filterStatus)return false;
+      if(filterUrgency!=="all"&&urgencyBucket(r._days)!==filterUrgency)return false;
+      if(q){const hay=[r.sale_invoice_number,r.order_name,r.customer_company,r.salesperson,r.po_number,r.order_type,r.po_status].map(x=>(x||"").toLowerCase()).join(" ");if(!hay.includes(q))return false;}
+      return true;
+    });
+  }
+  /* one group per sales order; the order's header fields come from its first row,
+     its POs are every row that carries a po_number (deduped), sorted by PO # */
+  function groupOrders(rows){
+    const m=new Map();
+    for(const r of rows){
+      const k=String(r.sale_invoice_number);
+      if(!m.has(k)) m.set(k,{key:k,order:r,pos:[],seen:new Set()});
+      const g=m.get(k);
+      if(r.po_number&&!g.seen.has(r.po_number)){ g.seen.add(r.po_number); g.pos.push(r); }
+    }
+    const groups=[...m.values()];
+    for(const g of groups) g.pos.sort((a,b)=>(Number(a.po_number)||0)-(Number(b.po_number)||0));
+    return groups.sort((A,B)=>{
+      const a=A.order,b=B.order; let av,bv;
+      switch(sortKey){
+        case"days":  av=a._days;bv=b._days;break;
+        case"inv":   av=Number(a.sale_invoice_number)||0;bv=Number(b.sale_invoice_number)||0;break;
+        case"ship":  av=a.date_sales_ship||"";bv=b.date_sales_ship||"";break;
+        case"req":   av=a.date_sales_required||"";bv=b.date_sales_required||"";break;
+        case"name":  av=(a.order_name||"").toLowerCase();bv=(b.order_name||"").toLowerCase();break;
+        case"cust":  av=(a.customer_company||"").toLowerCase();bv=(b.customer_company||"").toLowerCase();break;
+        case"site":  av=a.site||"";bv=b.site||"";break;
+        case"status":av=a.order_status||"";bv=b.order_status||"";break;
+        case"pos":   av=A.pos.length;bv=B.pos.length;break;
+        default:     av=a._days;bv=b._days;
+      }
+      if(av<bv)return-1*sortDir; if(av>bv)return 1*sortDir;
+      /* stable tiebreak so equal keys keep a fixed order */
+      return (Number(a.sale_invoice_number)||0)-(Number(b.sale_invoice_number)||0);
+    });
+  }
+  function isOpen(k){ return expandAllMode ? !expanded.has(k) : expanded.has(k); }
+  function toggleOrder(k){ if(expanded.has(k)) expanded.delete(k); else expanded.add(k); renderTable(); }
+  function setAll(open){ expandAllMode=open; expanded.clear(); renderTable(); }
+  function sitePill(code){
+    const c=String(code||"").toUpperCase();
+    const cls=["DE","NJ","NV","MC"].includes(c)?c:"other";
+    return `<span class="site-pill ${cls}">${esc(c||"—")}</span>`;
+  }
+  function poSummary(g){
+    const n=g.pos.length;
+    if(!n) return `<span class="po-summary"><span class="po-count zero">0 POs</span></span>`;
+    const st={}; g.pos.forEach(p=>{ const k=p.po_status||"—"; st[k]=(st[k]||0)+1; });
+    const mini=Object.keys(st).sort().map(k=>`${st[k]} ${k.toLowerCase()}`).join(" · ");
+    const today=refToday(); const late=g.pos.filter(p=>{ const d=parseDate(p.po_deliver_by); return d&&d<today; }).length;
+    return `<span class="po-summary"><span class="po-count">${n} PO${n===1?"":"s"}</span><span class="po-mini">${esc(mini)}${late?` · <b style="color:#B91C1C">${late} past deliver-by</b>`:""}</span></span>`;
+  }
+
+  // ── KPIs ───────────────────────────────────────────────────────────────
+  function renderKpis(){
+    const unique=new Map();
+    for(const r of allRows) if(!unique.has(r.sale_invoice_number)) unique.set(r.sale_invoice_number,r);
+    const orders=[...unique.values()];
+    const total=orders.length;
+    const n21=orders.filter(r=>r._days>=21).length;
+    const n11=orders.filter(r=>r._days>=11&&r._days<21).length;
+    const n1=orders.filter(r=>r._days>=1&&r._days<11).length;
+    const n0=orders.filter(r=>r._days===0).length;
+    const nDE=orders.filter(r=>r.site==="DE").length;
+    const nNJ=orders.filter(r=>r.site==="NJ").length;
+    const nNV=orders.filter(r=>r.site==="NV").length;
+    const nConf=orders.filter(r=>r.order_status==="CONFIRMED").length;
+    const nPart=orders.filter(r=>r.order_status==="PART-SHIP").length;
+    function set(id,val,sub){ const el=document.getElementById(id); if(!el)return; el.querySelector(".value").textContent=val; if(sub!==undefined)el.querySelector(".sub").textContent=sub; }
+    set("kpi-total",total,`${total===1?"order":"orders"} overdue`);
+    set("kpi-21",n21,`${total?Math.round(n21/total*100):0}% of total`);
+    set("kpi-11",n11,`${total?Math.round(n11/total*100):0}% of total`);
+    set("kpi-1", n1, `${total?Math.round(n1/total*100):0}% of total`);
+    set("kpi-0", n0, "ship past, req not yet due");
+    set("kpi-de",nDE,`${nDE} orders`);
+    set("kpi-nj",nNJ,`${nNJ} orders`);
+    set("kpi-nv",nNV,`${nNV} orders`);
+    set("kpi-confirmed",nConf,`${nConf} orders`);
+    set("kpi-partship", nPart,`${nPart} orders`);
+  }
+
+  // ── Table (v2.2.0 tree) ─────────────────────────────────────────────────
+  const NCOLS = 13;
+  function renderTable(){
+    const rows=visibleRows(); const groups=groupOrders(rows);
+    const cf=k=>sortKey===k?`<span class="caret">${sortDir>0?"▲":"▼"}</span>`:"";
+    let html=`<table><thead><tr>`;
+    html+=`<th style="width:22px"></th>`;
+    html+=`<th data-k="inv">Sales #${cf("inv")}</th>`;
+    html+=`<th class="num" data-k="days">Days${cf("days")}</th>`;
+    html+=`<th data-k="ship">Sale Date${cf("ship")}</th>`;
+    html+=`<th data-k="req">Req. Date${cf("req")}</th>`;
+    html+=`<th data-k="name">Order Name${cf("name")}</th>`;
+    html+=`<th>Type</th><th data-k="status">Status${cf("status")}</th>`;
+    html+=`<th data-k="site">Site${cf("site")}</th>`;
+    html+=`<th data-k="cust">Customer${cf("cust")}</th>`;
+    html+=`<th>Salesperson</th><th>Invoiced</th>`;
+    html+=`<th data-k="pos">Purchase Orders${cf("pos")}</th>`;
+    html+=`</tr></thead><tbody>`;
+    if(!groups.length){
+      html+=`<tr><td colspan="${NCOLS}" class="empty">No orders match current filters.</td></tr>`;
+    } else {
+      const today=refToday();
+      for(const g of groups){
+        const r=g.order, rc=rowClass(r._days), open=isOpen(g.key)&&g.pos.length>0;
+        html+=`<tr class="order-row ${rc}${open?" expanded":""}" data-key="${esc(g.key)}" title="${g.pos.length?"Click to show/hide purchase orders":"No purchase orders on this order"}">`;
+        html+=`<td class="chev-cell"><span class="chev${open?" open":""}${g.pos.length?"":" none"}"></span></td>`;
+        html+=`<td class="strong">${orderLink(r.sale_invoice_number)}</td>`;
+        html+=`<td class="num">${daysPill(r._days)}</td>`;
+        html+=`<td class="muted">${esc(fmtDate(r.date_sales_ship))}</td>`;
+        html+=`<td class="muted">${esc(fmtDate(r.date_sales_required))}</td>`;
+        html+=`<td>${esc(r.order_name||"—")}</td>`;
+        html+=`<td>${typePill(r.order_type)}</td>`;
+        html+=`<td>${statusPill(r.order_status)}</td>`;
+        html+=`<td>${sitePill(r.site)}</td>`;
+        html+=`<td>${esc(r.customer_company||"—")}</td>`;
+        html+=`<td class="muted">${esc(r.salesperson||"—")}</td>`;
+        html+=`<td>${invPill(r.is_invoiced)}</td>`;
+        html+=`<td>${poSummary(g)}</td>`;
+        html+=`</tr>`;
+        if(open){
+          for(const p of g.pos){
+            const d=parseDate(p.po_deliver_by), past=d&&d<today;
+            html+=`<tr class="po-row" data-parent="${esc(g.key)}"><td></td><td class="po-cell" colspan="${NCOLS-1}"><div class="po-line">`;
+            html+=`<span class="po-arrow">↳</span><span class="po-lbl">PO</span>${poLink(p.po_number)}${poStatusPill(p.po_status)}`;
+            html+=`<span class="po-lbl">Deliver by</span><span class="po-deliver${past?" past":""}">${esc(fmtDate(p.po_deliver_by))}</span>`;
+            if(p.po_last_modified) html+=`<span class="po-mod">modified ${esc(fmtDate(p.po_last_modified))}</span>`;
+            html+=`</div></td></tr>`;
+          }
+        }
+      }
+      const nPO=groups.reduce((n,g)=>n+g.pos.length,0);
+      html+=`<tr class="total-row"><td colspan="${NCOLS}">${groups.length.toLocaleString()} order${groups.length===1?"":"s"} shown · ${nPO.toLocaleString()} purchase order${nPO===1?"":"s"}</td></tr>`;
+    }
+    html+=`</tbody></table>`;
+    document.getElementById("table-wrap").innerHTML=html;
+    const nPO2=groups.reduce((n,g)=>n+g.pos.length,0);
+    document.getElementById("table-meta").textContent=`${groups.length} order${groups.length===1?"":"s"} · ${nPO2} purchase order${nPO2===1?"":"s"}`;
+    document.querySelectorAll("#table-wrap thead th[data-k]").forEach(th=>{
+      th.addEventListener("click",()=>{ const k=th.getAttribute("data-k"); if(sortKey===k)sortDir=-sortDir; else{sortKey=k;sortDir=(k==="days"||k==="pos")?-1:1;} renderTable(); });
+    });
+    /* row click toggles; clicks on links inside the row are left alone */
+    document.querySelectorAll("#table-wrap tbody tr.order-row").forEach(tr=>{
+      tr.addEventListener("click",e=>{ if(e.target.closest("a")) return; toggleOrder(tr.getAttribute("data-key")); });
+    });
+  }
+
+  // ── Controls ───────────────────────────────────────────────────────────
+  function wireControls(){
+    document.getElementById("search").addEventListener("input",e=>{ filterSearch=e.target.value; renderTable(); });
+    document.getElementById("btn-expand-all").addEventListener("click",()=>setAll(true));
+    document.getElementById("btn-collapse-all").addEventListener("click",()=>setAll(false));
+    document.querySelectorAll("#site-filter .chip").forEach(b=>{ b.addEventListener("click",()=>{ document.querySelectorAll("#site-filter .chip").forEach(x=>x.classList.remove("active")); b.classList.add("active"); filterSite=b.dataset.val; renderTable(); }); });
+    document.querySelectorAll("#urgency-filter .chip").forEach(b=>{ b.addEventListener("click",()=>{ document.querySelectorAll("#urgency-filter .chip").forEach(x=>x.classList.remove("active")); b.classList.add("active"); filterUrgency=b.dataset.val; renderTable(); }); });
+    document.querySelectorAll("#status-filter .chip").forEach(b=>{ b.addEventListener("click",()=>{ document.querySelectorAll("#status-filter .chip").forEach(x=>x.classList.remove("active")); b.classList.add("active"); filterStatus=b.dataset.val; renderTable(); }); });
+  }
+
+  // ── Refresh ────────────────────────────────────────────────────────────
+  function relativeStamp(ms){ if(ms<45000)return"just now"; const m=Math.round(ms/60000); if(m<60)return m+"m ago"; const h=Math.floor(m/60); return h+"h "+(m%60)+"m ago"; }
+  function tickStamp(){ const el=document.getElementById("refresh-stamp"); if(el)el.textContent=relativeStamp(Date.now()-LOAD_AT); }
+  function schedRefresh(){ if(refreshTimer){clearTimeout(refreshTimer);refreshTimer=null;} if(!refreshIntervalMin)return; const delay=Math.max(0,refreshIntervalMin*60*1000-(Date.now()-LOAD_AT)); refreshTimer=setTimeout(()=>location.reload(),delay); }
+  function wireRefresh(){
+    const sel=document.getElementById("refresh-interval");
+    const box=document.getElementById("refresh-box");
+    sel.addEventListener("change",()=>{ refreshIntervalMin=Number(sel.value)||0; box.classList.toggle("off",!refreshIntervalMin); schedRefresh(); });
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&refreshIntervalMin&&(Date.now()-LOAD_AT)>=refreshIntervalMin*60*1000)location.reload(); });
+    setInterval(tickStamp,30000); tickStamp(); schedRefresh();
+  }
+
+  // ── Dark mode ──────────────────────────────────────────────────────────
+  function applyTheme(dark){ document.body.classList.toggle("dark",dark); const icon=document.getElementById("theme-icon"); const lbl=document.getElementById("theme-label"); if(icon)icon.textContent=dark?"☾":"☀"; if(lbl)lbl.textContent=dark?"Dark":"Light"; }
+  const prefersDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches;
+  applyTheme(prefersDark);
+  document.getElementById("theme-toggle").addEventListener("click",()=>applyTheme(!document.body.classList.contains("dark")));
+
+  // ── Boot ───────────────────────────────────────────────────────────────
+  document.getElementById("asof-date").textContent=new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"});
+  wireControls();
+  wireExportMenu();
+  if (IS_EXPORT) {
+    /* static snapshot: no timers, no reloads — say when the data is from */
+    const box = document.getElementById("refresh-box");
+    if (box) { const badge = document.createElement("div"); badge.className = "snapshot-badge"; badge.innerHTML = 'Static snapshot · data as of <b>' + esc(SNAPSHOT_TS ? new Date(SNAPSHOT_TS).toLocaleString() : '—') + '</b>'; box.replaceWith(badge); }
+    if (SNAPSHOT_TS) document.getElementById("asof-date").textContent = new Date(SNAPSHOT_TS).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"});
+  } else {
+    wireRefresh();
+  }
+
+  try{
+    const rows=IS_EXPORT ? window.__EMBEDDED_DATA__.slice() : await sql(Q);
+    rawRows=Array.isArray(rows)?rows:[];
+    allRows=rawRows
+      .filter(r=>!EXCLUDE_INV.has(String(r.sale_invoice_number)))
+      .map(r=>({...r,is_invoiced:Number(r.is_invoiced),_days:daysOverdue(r.date_sales_required)}));
+    renderKpis();
+    renderTable();
+  } catch(err){
+    document.getElementById("table-wrap").innerHTML=`<div class="error">Failed to load: ${esc(err&&err.message||String(err))}</div>`;
+    document.querySelector("#kpi-total .value").textContent="—";
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>
+</body></html>

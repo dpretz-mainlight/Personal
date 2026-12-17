@@ -1,0 +1,1732 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MLL UES Aging Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style id="app-css">
+/* Layout: black hub bar over one scrolling stage; Aging Report is a run card, a result card and the long-term list.
+   Tokens are the Main Light hub palette (red #E30613, black bar, warm neutrals) so this reads as a sibling of the hubs. */
+:root {
+  --ml-red: #E30613; --ml-red-dark: #c9050f;
+  --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8;
+  --border: #E2E0DA; --border-strong: #C8C6BD;
+  --text: #1B1B1A; --muted: #6E6D68;
+  --bar-bg: #000000; --bar-text: #FFFFFF; --bar-muted: #9a9a96;
+  --tab-idle: #cfcfcb; --tab-hover-bg: rgba(255,255,255,0.08);
+  --ok-fill: #DFF3E0; --ok-text: #1F6B2A;
+  --warn-fill: #FCEFC8; --warn-text: #8C5800;
+  --bad-fill: #F8D7D7; --bad-text: #9C1F1F;
+  --ues-fill: #FFC7CE; --ues-text: #9C0006;
+  --beta-bg: #F59E0B; --beta-text: #000000;
+  --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06);
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ml-red: #f04347; --ml-red-dark: #E30613;
+    --bg: #131312; --surface: #1E1E1C; --surface-2: #232321;
+    --border: #353431; --border-strong: #4A4944;
+    --text: #ECECE6; --muted: #9A9994;
+    --bar-bg: #000000; --bar-text: #ECECE6; --bar-muted: #85847f;
+    --tab-idle: #8f8f8a; --tab-hover-bg: rgba(255,255,255,0.07);
+    --ok-fill: #1F3A26; --ok-text: #86d192;
+    --warn-fill: #3a3010; --warn-text: #e3b74e;
+    --bad-fill: #3f1d1d; --bad-text: #f09a9a;
+    --ues-fill: #4a2227; --ues-text: #ffb3ba;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ml-red: #f04347; --ml-red-dark: #E30613;
+  --bg: #131312; --surface: #1E1E1C; --surface-2: #232321;
+  --border: #353431; --border-strong: #4A4944;
+  --text: #ECECE6; --muted: #9A9994;
+  --bar-bg: #000000; --bar-text: #ECECE6; --bar-muted: #85847f;
+  --tab-idle: #8f8f8a; --tab-hover-bg: rgba(255,255,255,0.07);
+  --ok-fill: #1F3A26; --ok-text: #86d192;
+  --warn-fill: #3a3010; --warn-text: #e3b74e;
+  --bad-fill: #3f1d1d; --bad-text: #f09a9a;
+  --ues-fill: #4a2227; --ues-text: #ffb3ba;
+  --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; overflow: hidden; }
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* ============ Top bar ============ */
+#bar { background: var(--bar-bg); color: var(--bar-text); border-bottom: 3px solid #E30613; flex: none;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding-block: 7px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
+.brand .logo { width: 30px; height: 30px; display: inline-flex; flex: none; }
+.brand .logo svg { width: 100%; height: 100%; display: block; }
+.app-title { font-weight: 800; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.badge-beta { background: var(--beta-bg); color: var(--beta-text); font-size: 10px; font-weight: 800; letter-spacing: 1.4px;
+  text-transform: uppercase; padding: 2px 9px; border-radius: 10px; }
+.build-stamp { font-size: 10px; color: var(--bar-muted); letter-spacing: 0.08em; white-space: nowrap; }
+#tabs { display: flex; align-items: stretch; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.tab { appearance: none; background: none; border: none; cursor: pointer; color: var(--tab-idle); font: inherit; font-size: 12.5px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 6px; position: relative; white-space: nowrap; }
+.tab:hover { background: var(--tab-hover-bg); color: var(--bar-text); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.45; flex: none; }
+.tab.active { color: #fff; }
+.tab.active .dot { background: #E30613; opacity: 1; }
+.tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: #E30613; border-radius: 1px; }
+.tab:focus-visible, #theme-btn:focus-visible { outline: 2px solid #E30613; outline-offset: 2px; }
+.bar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+#theme-btn { appearance: none; background: none; border: 1px solid #3a3a38; color: var(--bar-text); border-radius: 6px; cursor: pointer;
+  font-size: 13px; line-height: 1; padding: 6px 9px; }
+#theme-btn:hover { border-color: #E30613; }
+
+/* ============ Stage ============ */
+#stage { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.pane { padding-block: 22px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.inner { max-width: 1040px; margin: 0 auto; }
+.inner h1 { font-size: 17px; margin: 0 0 4px; }
+.sub { font-size: 12px; color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); margin-bottom: 16px; overflow: hidden; }
+.card > h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0; padding: 10px 16px;
+  border-bottom: 1px solid var(--border); background: var(--surface-2); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card-body { padding: 16px; }
+.note { font-size: 11.5px; color: var(--muted); line-height: 1.55; margin: 10px 0 0; }
+.card > .note { padding: 0 16px 14px; margin-top: 0; }
+
+/* ============ Forms ============ */
+.entry { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.entry .field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 260px; min-width: 0; max-width: 420px; }
+.entry label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.entry input[type="text"] { font: inherit; font-size: 15px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 7px 10px; height: 38px; width: 100%; font-variant-numeric: tabular-nums; }
+.entry input[type="text"]:focus-visible { outline: 2px solid var(--ml-red); outline-offset: 1px; border-color: var(--ml-red); }
+.entry input[type="text"]:disabled { opacity: 0.6; background: var(--surface-2); }
+.btn { appearance: none; font: inherit; font-size: 13px; font-weight: 600; background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 0 16px; height: 38px; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--ml-red); color: var(--ml-red); }
+.btn.primary { background: var(--ml-red); color: #fff; border-color: var(--ml-red); }
+.btn.primary:hover:not(:disabled) { background: var(--ml-red-dark); border-color: var(--ml-red-dark); color: #fff; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--ml-red); outline-offset: 2px; }
+.btn.small { height: 28px; font-size: 12px; padding: 0 10px; }
+
+/* ============ Run status + result ============ */
+.runstate { margin-top: 14px; font-size: 12.5px; }
+.runstate .line { display: flex; align-items: center; gap: 10px; }
+.prog { height: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-top: 8px; max-width: 560px; }
+.prog > div { height: 100%; background: var(--ml-red); width: 0; transition: width .25s ease; }
+.msg { margin-top: 12px; padding: 9px 12px; border-radius: 6px; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.msg.bad { background: var(--bad-fill); color: var(--bad-text); }
+.msg.warn { background: var(--warn-fill); color: var(--warn-text); }
+.msg.ok { background: var(--ok-fill); color: var(--ok-text); }
+.msg.info { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.so-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+.so-head .so-num { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.so-head .so-name { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
+.tile .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.tile .v { font-size: 22px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.tile.lt .v { color: var(--warn-text); }
+.tile.ues { background: var(--ues-fill); border-color: transparent; }
+.tile.ues .k, .tile.ues .v, .tile.ues .s { color: var(--ues-text); }
+.tabs-line { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; align-items: center; }
+.tabs-line .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-right: 4px; }
+.xtab { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface); }
+.xtab.lt { background: var(--warn-fill); color: var(--warn-text); border-color: transparent; }
+.xtab.ues { background: var(--ues-fill); color: var(--ues-text); border-color: transparent; }
+.sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 18px 0 8px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); background: var(--surface-2);
+  padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.code { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+td.desc { min-width: 180px; overflow-wrap: anywhere; }
+tr.total td { font-weight: 700; background: var(--surface-2); }
+.dim { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 9px; border-radius: 9px; flex: none; white-space: nowrap; }
+.chip.pending { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.chip.ok { background: var(--ok-fill); color: var(--ok-text); }
+.chip.warn { background: var(--warn-fill); color: var(--warn-text); }
+.chip.bad { background: var(--bad-fill); color: var(--bad-text); }
+.result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+
+/* ============ Exclusions ============ */
+.excl-empty { padding: 18px 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.rm { display: inline-flex; gap: 6px; }
+td.cust { min-width: 150px; overflow-wrap: anywhere; }
+
+/* ============ Diagnostics ============ */
+.drow { display: flex; align-items: baseline; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.drow:last-child { border-bottom: none; }
+.drow .name { flex: 0 0 220px; font-weight: 600; }
+.drow .detail { color: var(--muted); font-size: 12px; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { appearance: none; font: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 11px; cursor: pointer; background: var(--surface); color: var(--text); border: none; border-right: 1px solid var(--border); }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--ml-red); color: #fff; }
+.logbox { max-height: 280px; overflow: auto; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; padding: 10px 16px; }
+.logbox div { overflow-wrap: anywhere; }
+.logbox .warn { color: var(--warn-text); } .logbox .error { color: var(--bad-text); }
+.clog > div { margin-bottom: 8px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.clog strong { color: var(--text); }
+
+/* ============ Toasts ============ */
+#toasts { position: fixed; bottom: max(16px, env(safe-area-inset-bottom, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 300;
+  display: flex; flex-direction: column; gap: 8px; max-width: min(520px, 92vw); }
+.toast { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-left: 4px solid var(--ml-red); border-radius: 8px;
+  box-shadow: var(--shadow); padding: 10px 12px; font-size: 12.5px; line-height: 1.45; display: flex; align-items: flex-start; gap: 10px; }
+.toast.ok { border-left-color: var(--ok-text); }
+.toast span { flex: 1 1 auto; overflow-wrap: anywhere; }
+.toast button { appearance: none; font: inherit; font-size: 11.5px; font-weight: 600; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 5px; padding: 3px 8px; cursor: pointer; flex: none; }
+
+@media (max-width: 640px) {
+  #bar { gap: 4px 8px; }
+  .build-stamp { display: none; }
+  .drow { flex-wrap: wrap; gap: 6px 10px; }
+  .drow .name { flex: 1 1 100%; }
+  .entry .field { max-width: none; }
+  .entry .btn { flex: 1 1 100%; }
+  td.desc { min-width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+#card-item { overflow: visible; }
+.suggest-host { position: relative; }
+.suggest { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; z-index: 20; background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 340px; overflow-y: auto; }
+.suggest li { padding: 7px 10px; border-radius: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.suggest li .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; }
+.suggest li .d { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest li .n { font-size: 11px; color: var(--muted); }
+.suggest li.on, .suggest li:hover { background: var(--surface-2); outline: 1px solid var(--border-strong); }
+.suggest li mark { background: transparent; color: var(--ml-red); font-weight: 800; }
+.suggest .none { padding: 8px 10px; font-size: 12px; color: var(--muted); cursor: default; }
+[hidden]{display:none!important}
+</style>
+
+<div id="app">
+  <header id="bar">
+    <div class="brand">
+      <span class="logo" aria-label="Main Light">
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+          <rect width="200" height="200" fill="#000"/>
+          <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+          <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+          <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+        </svg>
+      </span>
+      <span class="app-title">UES Aging Report</span>
+      <span class="badge-beta" id="env-badge">Beta</span>
+      <span class="build-stamp" id="build-stamp" title="Version · build date">v—</span>
+    </div>
+    <nav id="tabs" aria-label="Sections">
+      <button class="tab" data-tab="run" type="button"><span class="dot"></span>Aging Report</button>
+      <button class="tab" data-tab="diag" type="button"><span class="dot"></span>Diagnostics</button>
+    </nav>
+    <div class="bar-actions">
+      <button id="theme-btn" type="button" title="Toggle light/dark" aria-label="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <section class="pane" id="pane-run">
+      <div class="inner">
+        <h1>UES Aging Report</h1>
+        <p class="sub">Enter a Used Sales order. The report runs on every item on that order that has barcodes, using live Rental Advantage data, and hands you one workbook with a tab per item.</p>
+
+        <div class="card" id="card-run">
+          <h3>Run a report</h3>
+          <div class="card-body">
+            <form class="entry" id="run-form" autocomplete="off">
+              <div class="field">
+                <label for="so-input">Used Sales Order:</label>
+                <input type="text" id="so-input" inputmode="numeric" placeholder="e.g. 229766" maxlength="12" spellcheck="false">
+              </div>
+              <button class="btn primary" id="run-btn" type="submit" disabled>Run report</button>
+            </form>
+            <div class="runstate" id="runstate" hidden>
+              <div class="line"><span id="run-stage"></span></div>
+              <div class="prog"><div id="prog-fill"></div></div>
+            </div>
+            <div id="run-msgs"></div>
+          </div>
+        </div>
+
+        <div class="card" id="card-item">
+          <h3>Run by item code</h3>
+          <div class="card-body">
+            <p class="note" style="margin-top:0">Same report straight from item codes, without a sales order: every active barcode of each item, with the same long-term and used-sale handling. Separate several codes with commas; you get one workbook with a tab per item.</p>
+            <form class="entry" id="item-form" autocomplete="off">
+              <div class="field suggest-host">
+                <label for="item-input">Item codes:</label>
+                <input type="text" id="item-input" placeholder="e.g. XDLT36, XDLT50" maxlength="400" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="item-suggest">
+                <ul class="suggest" id="item-suggest" role="listbox" hidden></ul>
+              </div>
+              <button class="btn primary" id="item-btn" type="submit" disabled>Run report</button>
+            </form>
+            <div class="runstate" id="item-runstate" hidden>
+              <div class="line"><span id="item-stage"></span></div>
+              <div class="prog"><div id="item-fill"></div></div>
+            </div>
+            <div id="item-msgs"></div>
+          </div>
+        </div>
+
+        <div class="card" id="card-result" hidden>
+          <h3>Result <span class="dim" id="result-when"></span></h3>
+          <div class="card-body" id="result-body"></div>
+        </div>
+
+        <div class="card" id="card-excl">
+          <h3>Long-term exclusions <button class="btn small" id="excl-refresh" type="button">Refresh from RA</button></h3>
+          <div class="card-body">
+            <form class="entry" id="excl-form" autocomplete="off">
+              <div class="field">
+                <label for="lt-input">Long-term exclusion order:</label>
+                <input type="text" id="lt-input" inputmode="numeric" placeholder="Order number, e.g. 166439" spellcheck="false">
+              </div>
+              <button class="btn" id="lt-add" type="submit" disabled>Add</button>
+            </form>
+            <p class="note" id="excl-note">Any report line whose Order (column D) is one of these moves off the main tab onto ITEMCODE-LNGTRM, at the far right of the workbook. Use the order number shown in column D, not the internal id. An order comes off this list on its own once it is canceled, or past its end date and returned or closed. You can enter several at once, separated by commas or spaces.</p>
+            <div id="excl-msgs"></div>
+          </div>
+          <div id="excl-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-diag" hidden>
+      <div class="inner">
+        <h1>Diagnostics</h1>
+        <p class="sub" id="diag-envline">—</p>
+
+        <div class="card">
+          <h3>Platform checks <button class="btn small primary" id="diag-run" type="button">Run checks</button></h3>
+          <div id="diag-checks"></div>
+          <p class="note">The <strong>DB round-trip</strong> check runs <code>SELECT 1</code> through the Rental Advantage DB connector with your credentials, the same path the report uses. <strong>Exclusion list</strong> reads the shared list and tells you whether you can change it.</p>
+        </div>
+
+        <div class="card">
+          <h3>Connector keep-alive <button class="btn small" id="diag-ka-ping" type="button">Ping now</button></h3>
+          <div id="diag-keepalive"></div>
+          <p class="note">Rental Advantage closes any database connection that has sat idle for 10 minutes. While this page is open it sends <code>SELECT 1</code> every 7 minutes so the next report does not hit a dead connection. It cannot revive an expired connector session; if that happens this card says so and the fix is to reconnect &ldquo;Rental Advantage DB&rdquo; in Settings &rsaquo; Connectors.</p>
+        </div>
+
+        <div class="card">
+          <h3>Run log <button class="btn small" id="diag-log-copy" type="button">Copy</button></h3>
+          <div class="logbox" id="diag-log"></div>
+        </div>
+
+        <div class="card">
+          <h3>Changelog</h3>
+          <div class="card-body clog" id="diag-changelog"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+
+<script>
+/* ============================ CORE (pure, no DOM) ============================
+   Everything between the core markers is tested in Node against the skill's own
+   Python scripts, so it must not touch the DOM, window or the capabilities. */
+
+/* ---------- book-value math, ported verbatim from the skill's build_report.py ----------
+   Iterative float subtraction, then HALF_DOWN over the SHORTEST-REPR digit string
+   (Decimal(str(x)), never Decimal.from_float). JavaScript's Number->String is also
+   shortest-round-trip, which is what makes this port exact. Do not "optimize". */
+function uesRoundHalfDown(x) {
+  if (!isFinite(x)) return 0;
+  var s = String(x), neg = false;
+  if (s[0] === "-") { neg = true; s = s.slice(1); }
+  var e = s.indexOf("e") >= 0 ? s.indexOf("e") : s.indexOf("E");
+  if (e >= 0) {
+    var exp = parseInt(s.slice(e + 1), 10), mant = s.slice(0, e), dot0 = mant.indexOf(".");
+    var digits0 = dot0 < 0 ? mant : mant.slice(0, dot0) + mant.slice(dot0 + 1);
+    var pt = (dot0 < 0 ? mant.length : dot0) + exp;
+    if (pt <= 0) s = "0." + "0".repeat(-pt) + digits0;
+    else if (pt >= digits0.length) s = digits0 + "0".repeat(pt - digits0.length);
+    else s = digits0.slice(0, pt) + "." + digits0.slice(pt);
+  }
+  var dot = s.indexOf("."), ip = dot < 0 ? s : s.slice(0, dot), fp = dot < 0 ? "" : s.slice(dot + 1);
+  var keep = (fp + "00").slice(0, 2), rest = fp.slice(2).replace(/0+$/, ""), up = false;
+  if (rest.length) up = rest === "5" ? false : rest[0] >= "5";   // exact tie -> toward zero
+  var digits = ip + keep;
+  if (up) {
+    var arr = digits.split(""), i = arr.length - 1;
+    for (;;) {
+      if (i < 0) { arr.unshift("1"); break; }
+      if (arr[i] === "9") { arr[i] = "0"; i--; } else { arr[i] = String(+arr[i] + 1); break; }
+    }
+    digits = arr.join("");
+  }
+  var cents = digits.replace(/^0+(?=\d)/, ""), whole = cents.length > 2 ? cents.slice(0, -2) : "0", frac = ("00" + cents).slice(-2);
+  return (neg ? -1 : 1) * Number(whole + "." + frac);
+}
+function uesBvMonthly(base, ageMonths) {
+  base = Number(base) || 0;
+  if (ageMonths < 12) return base;
+  if (ageMonths >= 60) return base * 0.00001;
+  var md = base / 60.0, bv = base;
+  for (var i = 0; i < ageMonths; i++) bv -= md;
+  return bv;
+}
+function uesBvAnnualDeprec(ageDays) {
+  if (ageDays < 365) return 0.0;
+  if (ageDays < 730) return 0.20;
+  if (ageDays < 1095) return 0.40;
+  if (ageDays < 1460) return 0.60;
+  if (ageDays < 1825) return 0.80;
+  return 0.99999;
+}
+function uesAgeMonths(ageDays) { return Math.floor((ageDays * 12) / 365); }
+
+/* ---------- SQL ---------- */
+function digitsOnly(s) { return String(s == null ? "" : s).trim(); }
+function isDigits(v) { return /^\d+$/.test(String(v == null ? "" : v).trim()); }
+function sqlIds(list) { return list.map(function (n) { return String(parseInt(n, 10)); }).join(","); }
+
+/* The sales order and its lines. One row per order line, in the order they were added. */
+function soLinesSql(so) {
+  if (!isDigits(so)) throw new Error("Sales order numbers are digits only.");
+  return "SELECT o.id AS order_id, o.sale_invoice_number, o.name, o.order_status_id, o.order_type_id, " +
+    "si.id AS line_id, i.id AS item_id, i.title, i.description, si.quantity, " +
+    "(SELECT COUNT(*) FROM mli_barcodes b WHERE b.item_id = i.id AND b.is_active = 1) AS active_barcodes " +
+    "FROM mli_orders o JOIN mli_order_sale_items si ON si.order_id = o.id JOIN mli_items i ON i.id = si.item_id " +
+    "WHERE o.sale_invoice_number = '" + String(so).trim() + "' ORDER BY si.id";
+}
+
+/* The canonical SQL, from the base skill's scripts/query.sql, unchanged except for the two
+   placeholders. The comments in the skill are load-bearing warnings: do not drop the
+   b2.item_id pre-filters (the unfiltered UNION times out), do not swap MAX(created) for MAX(id)
+   (scan_out ids are UUIDs), and do not drop the repair_completed = 0 guard. */
+function mainSql(itemId, lastBc) {
+  itemId = parseInt(itemId, 10); lastBc = parseInt(lastBc, 10) || 0;
+  return `
+SELECT b.id AS barcode, DATE(b.created) AS b_created, b.serialnum,
+  latest_order.rental_contract_number AS order_num,
+  DATE(latest_order.date_receive) AS returns,
+  i.description,
+  CASE COALESCE(s.title,'')
+    WHEN 'NJ' THEN 'New Jersey' WHEN 'NV' THEN 'Nevada' WHEN 'DE' THEN 'Delaware'
+    ELSE COALESCE(s.title,'') END AS site,
+  base.cost_per_unit AS base_cost, i.purchase_cost, i.useful_life_months,
+  DATEDIFF(CURDATE(), DATE(b.created)) AS age_days,
+  CASE latest_ev.event_type
+    WHEN 'scan_out' THEN 'Shipped' WHEN 'scan_in' THEN 'Returned'
+    WHEN 'tested' THEN 'Tested' WHEN 'repair_open' THEN 'Repairing'
+    WHEN 'repair_complete' THEN 'Repaired' ELSE 'Created' END AS status
+FROM mli_barcodes b
+JOIN mli_items i ON i.id = b.item_id
+LEFT JOIN mli_sites s ON s.id = b.site_id
+LEFT JOIN (
+  SELECT itb.barcode_id, t.cost_per_unit
+  FROM mli_item_transaction_barcodes itb
+  JOIN mli_item_transactions t ON t.id = itb.item_transaction_id
+  JOIN mli_barcodes b2 ON b2.id = itb.barcode_id
+  WHERE b2.item_id = ${itemId} AND t.cost_per_unit > 0
+    AND itb.id = (
+      SELECT MIN(itb2.id) FROM mli_item_transaction_barcodes itb2
+      JOIN mli_item_transactions t2 ON t2.id = itb2.item_transaction_id
+      WHERE itb2.barcode_id = itb.barcode_id AND t2.cost_per_unit > 0
+    )
+) base ON base.barcode_id = b.id
+LEFT JOIN (
+  SELECT ev.barcode_id, ev.event_type, ev.evt_time
+  FROM (
+    SELECT so.barcode_id, 'scan_out' AS event_type, so.created AS evt_time
+      FROM mli_scan_outs so JOIN mli_barcodes b2 ON b2.id = so.barcode_id
+      WHERE b2.item_id = ${itemId} AND so.is_active = 1
+    UNION ALL SELECT si.barcode_id, 'scan_in', si.created
+      FROM mli_scan_ins si JOIN mli_barcodes b2 ON b2.id = si.barcode_id
+      WHERE b2.item_id = ${itemId} AND si.is_active = 1
+    UNION ALL SELECT ti.barcode_id, 'tested', ti.created
+      FROM mli_tested_items ti JOIN mli_barcodes b2 ON b2.id = ti.barcode_id
+      WHERE b2.item_id = ${itemId}
+    UNION ALL SELECT ri.barcode_id, 'repair_open', ri.created
+      FROM mli_repair_items ri JOIN mli_repairs r2 ON r2.id = ri.repair_id
+      JOIN mli_barcodes b2 ON b2.id = ri.barcode_id
+      WHERE b2.item_id = ${itemId} AND r2.repair_completed = 0
+    UNION ALL SELECT ri.barcode_id, 'repair_complete', COALESCE(r.repair_completed_date, r.modified)
+      FROM mli_repair_items ri JOIN mli_repairs r ON r.id = ri.repair_id
+      JOIN mli_barcodes b2 ON b2.id = ri.barcode_id
+      WHERE b2.item_id = ${itemId} AND r.repair_completed = 1
+  ) ev
+  WHERE (ev.barcode_id, ev.evt_time) IN (
+    SELECT barcode_id, MAX(evt_time) FROM (
+      SELECT so.barcode_id, so.created AS evt_time
+        FROM mli_scan_outs so JOIN mli_barcodes b2 ON b2.id = so.barcode_id
+        WHERE b2.item_id = ${itemId} AND so.is_active = 1
+      UNION ALL SELECT si.barcode_id, si.created
+        FROM mli_scan_ins si JOIN mli_barcodes b2 ON b2.id = si.barcode_id
+        WHERE b2.item_id = ${itemId} AND si.is_active = 1
+      UNION ALL SELECT ti.barcode_id, ti.created
+        FROM mli_tested_items ti JOIN mli_barcodes b2 ON b2.id = ti.barcode_id
+        WHERE b2.item_id = ${itemId}
+      UNION ALL SELECT ri.barcode_id, ri.created
+        FROM mli_repair_items ri JOIN mli_repairs r2 ON r2.id = ri.repair_id
+        JOIN mli_barcodes b2 ON b2.id = ri.barcode_id
+        WHERE b2.item_id = ${itemId} AND r2.repair_completed = 0
+      UNION ALL SELECT ri.barcode_id, COALESCE(r.repair_completed_date, r.modified)
+        FROM mli_repair_items ri JOIN mli_repairs r ON r.id = ri.repair_id
+        JOIN mli_barcodes b2 ON b2.id = ri.barcode_id
+        WHERE b2.item_id = ${itemId} AND r.repair_completed = 1
+    ) allev GROUP BY barcode_id
+  )
+) latest_ev ON latest_ev.barcode_id = b.id
+LEFT JOIN (
+  SELECT so.barcode_id, o.rental_contract_number, o.date_receive
+  FROM mli_scan_outs so
+  JOIN mli_orders o ON o.id = so.order_id
+  JOIN mli_barcodes b2 ON b2.id = so.barcode_id
+  WHERE b2.item_id = ${itemId} AND so.is_active = 1
+    AND so.created = (
+      SELECT MAX(so3.created) FROM mli_scan_outs so3
+      WHERE so3.barcode_id = so.barcode_id AND so3.is_active = 1
+    )
+) latest_order ON latest_order.barcode_id = b.id
+WHERE b.item_id = ${itemId} AND b.is_active = 1 AND b.id > ${lastBc}
+ORDER BY b.id
+LIMIT 500`;
+}
+/* Current case: the container pack of each barcode's most recent active test, only for barcodes
+   still sitting on that test (nothing scanned out or in since). The NOT EXISTS guards are the
+   safeguard against the 10/13/2026 bug where a unit was tested and then scanned to an order
+   minutes later. All of the order's items in one pass. */
+function caseSql(itemIds) {
+  var ids = sqlIds(itemIds);
+  return `
+SELECT b.item_id AS item_id, ti.barcode_id AS barcode, cp.barcode_id AS case_barcode, cp.item_id AS case_item_id
+FROM mli_tested_items ti
+JOIN mli_testings t ON t.id = ti.testing_id
+JOIN mli_barcodes b ON b.id = ti.barcode_id
+LEFT JOIN mli_container_packs cp ON cp.id = t.container_pack_id
+WHERE b.item_id IN (${ids}) AND b.is_active = 1
+  AND ti.is_active = 1 AND t.is_active = 1
+  AND ti.id = (
+    SELECT MAX(ti2.id) FROM mli_tested_items ti2
+    JOIN mli_testings t2 ON t2.id = ti2.testing_id
+    WHERE ti2.barcode_id = ti.barcode_id AND ti2.is_active = 1 AND t2.is_active = 1
+  )
+  AND NOT EXISTS (SELECT 1 FROM mli_scan_outs so
+                  WHERE so.barcode_id = ti.barcode_id AND so.is_active = 1 AND so.created > ti.created)
+  AND NOT EXISTS (SELECT 1 FROM mli_scan_ins si
+                  WHERE si.barcode_id = ti.barcode_id AND si.is_active = 1 AND si.created > ti.created)
+ORDER BY ti.barcode_id`;
+}
+/* Barcodes scanned onto an UNSHIPPED used sale. order_type_id 9 = USED; the excluded statuses are
+   CANCELED / CLOSED / RETURNED / SHIPPED / SHIP-RET, so an already-shipped used sale is NOT flagged. */
+function usedSql(itemIds) {
+  var ids = sqlIds(itemIds);
+  return `
+SELECT b.item_id, so.barcode_id AS barcode, o.id AS order_id,
+       o.sale_invoice_number AS used_so, o.order_status_id, o.name, so.created
+FROM mli_scan_outs so
+JOIN mli_orders o ON o.id = so.order_id
+JOIN mli_barcodes b ON b.id = so.barcode_id
+WHERE b.item_id IN (${ids}) AND b.is_active = 1 AND so.is_active = 1
+  AND o.order_type_id = 9 AND o.order_status_id NOT IN (1,2,8,9,11)
+  AND so.created = (SELECT MAX(so2.created) FROM mli_scan_outs so2
+                    WHERE so2.barcode_id = so.barcode_id AND so2.is_active = 1)
+  AND NOT EXISTS (SELECT 1 FROM mli_scan_ins si
+                  WHERE si.barcode_id = so.barcode_id AND si.is_active = 1 AND si.created > so.created)
+ORDER BY b.item_id, so.barcode_id`;
+}
+/* Reference list: customer name and order description for each long-term order number.
+   Matched on the RENTAL CONTRACT NUMBER (what column D of the report shows), never on the
+   internal id (for 178580 the internal id is 181514). The customer name lives on the contact
+   record; mli_customers has no name column of its own. */
+function orderInfoSql(orderNums) {
+  var list = orderNums.map(function (n) {
+    if (!isDigits(n)) throw new Error("Order numbers are digits only.");
+    return "'" + String(n).trim() + "'";
+  }).join(",");
+  return "SELECT o.rental_contract_number AS order_num, o.id AS order_id, o.name AS order_name, " +
+    "o.order_status_id, o.order_type_id, DATE(o.date_receive) AS end_date, " +
+    "TRIM(COALESCE(NULLIF(ct.company,''), CONCAT_WS(' ', ct.first_name, ct.last_name))) AS customer " +
+    "FROM mli_orders o LEFT JOIN mli_customers cu ON cu.id = o.customer_id " +
+    "LEFT JOIN mli_contacts ct ON ct.id = cu.contact_id " +
+    "WHERE o.rental_contract_number IN (" + list + ") ORDER BY o.rental_contract_number";
+}
+var ORDER_STATUS = { 1: "CANCELED", 2: "CLOSED", 3: "CONFIRMED", 4: "MIXED", 5: "PART-RET", 6: "PART-SHIP", 7: "QUOTE",
+  8: "RETURNED", 9: "SHIPPED", 10: "PENCIL", 11: "SHIP-RET", 12: "PART-STAGED", 13: "STAGED", 14: "PART-STAGED-RET", 15: "STAGED-RET" };
+var ORDER_TYPE = { 1: "RENT", 2: "SALE", 4: "SERV", 5: "INST", 6: "PROD", 7: "EXTR", 8: "XFER", 9: "USED", 10: "MISSING",
+  11: "SUBRENT", 12: "LTRENT", 13: "XFERS", 14: "SERVICE" };
+
+/* Split a typed or pasted list of order numbers ("166439, 178580 180642") into a clean list. */
+function parseOrderNumbers(text) {
+  var parts = String(text || "").split(/[\s,;]+/).filter(Boolean), good = [], bad = [], seen = {};
+  parts.forEach(function (p) {
+    if (!/^\d{3,10}$/.test(p)) { bad.push(p); return; }
+    var n = String(parseInt(p, 10));
+    if (!seen[n]) { seen[n] = 1; good.push(n); }
+  });
+  return { good: good, bad: bad };
+}
+
+/* ---------- result handling ---------- */
+function normalizeRows(res) {
+  /* the connector answers either {columns, rows, rowCount} or a bare list of row objects */
+  var p = res;
+  if (res && res.payload !== undefined && res.payload !== null) p = res.payload;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { return []; } }
+  if (Array.isArray(p)) return p;
+  if (p && Array.isArray(p.rows)) return p.rows;
+  return [];
+}
+
+/* ---------- report rows ---------- */
+function excelDate(s) {
+  if (!s) return null;
+  var m = String(s).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000);
+}
+var HEADERS = ["Barcode", "Created", "Serial Number", "Order", "Returns", "Description", "Site", "Status",
+               "BV Monthly", "BV Annual", "Purchase Cost", "Current Case"];
+var COL_W = [12.16, 11.0, 26.83, 12.0, 13.16, 30.0, 12.66, 11.83, 10.66, 10.83, 12.0, 16.0];
+
+/* One logical report row, carrying everything the sheet needs.
+   caseRows / usedRows are already filtered to this item by the caller. */
+function buildRows(rawRows, caseRows, usedRows) {
+  var caseByBc = {}, usedByBc = {};
+  (caseRows || []).forEach(function (r) { if (r.case_barcode) caseByBc[String(r.barcode)] = String(r.case_barcode); });
+  (usedRows || []).forEach(function (r) { usedByBc[String(r.barcode)] = String(r.used_so); });
+  var rows = (rawRows || []).slice();
+  rows.sort(function (a, b) {
+    var ka = a.b_created || "", kb = b.b_created || "";
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    var na = isDigits(a.barcode) ? Number(a.barcode) : null, nb = isDigits(b.barcode) ? Number(b.barcode) : null;
+    if (na != null && nb != null) return na - nb;
+    return String(a.barcode) < String(b.barcode) ? -1 : String(a.barcode) > String(b.barcode) ? 1 : 0;
+  });
+  return rows.map(function (r) {
+    var base = r.base_cost ? Number(r.base_cost) : 0;
+    var ageD = r.age_days == null ? 0 : parseInt(r.age_days, 10);
+    var ageM = uesAgeMonths(ageD), status = r.status, bc = String(r.barcode);
+    /* Order and Returns only for Shipped barcodes. */
+    var order = null, returns = null;
+    if (status === "Shipped") {
+      order = r.order_num ? (isDigits(r.order_num) ? parseInt(r.order_num, 10) : r.order_num) : null;
+      returns = excelDate(r.returns);
+    }
+    /* Unshipped used sale: order number + "UES" + the red row. Status stays as it is (Shipped). */
+    var ues = Object.prototype.hasOwnProperty.call(usedByBc, bc);
+    if (ues) { var so = usedByBc[bc]; order = isDigits(so) ? parseInt(so, 10) : so; returns = "UES"; }
+    /* Current Case only for Tested barcodes: once a unit is scanned to an order it shows no case. */
+    var curCase = status === "Tested" ? (caseByBc[bc] || null) : null;
+    return {
+      barcode: isDigits(bc) ? parseInt(bc, 10) : bc,
+      created: excelDate(r.b_created),
+      serial: (r.serialnum == null || String(r.serialnum).trim() === "") ? null : String(r.serialnum).trim(),
+      order: order, returns: returns,
+      description: r.description || "", site: r.site || "", status: status,
+      bvMonthly: uesRoundHalfDown(uesBvMonthly(base, ageM)),
+      bvAnnual: uesRoundHalfDown(base * (1 - uesBvAnnualDeprec(ageD))),
+      purchase: r.purchase_cost ? Number(r.purchase_cost) : 0,
+      curCase: curCase, _ues: ues, _lt: false
+    };
+  });
+}
+
+/* Sheet names: 31 characters at most, none of  [ ] : * ? / \ , and unique ignoring case. */
+function cleanSheetName(s) { return String(s).replace(/[\[\]:*?\/\\]/g, "-").replace(/'/g, "").trim() || "Sheet"; }
+function suffixed(code, suf) { return cleanSheetName(code).slice(0, 31 - suf.length) + suf; }
+function uniqueName(name, used) {
+  var n = name, k = 2;
+  while (used[n.toLowerCase()]) { var tail = "~" + k++; n = name.slice(0, 31 - tail.length) + tail; }
+  used[n.toLowerCase()] = 1; return n;
+}
+
+/* Lay the tabs out the way the skill's split step does:
+     ITEMCODE            main tab, in order of appearance on the sales order
+     ITEMCODE-LNGTRM     far right, after every main tab (in item order): rows whose column D is a long-term order
+     ITEMCODE-UESCONFRMD     red rows (already on an unshipped used sale), after the LNGTRM tabs at the very far right, in item order.
+   A red row is never also long-term (its column D is the used-sale number). */
+function planTabs(items, longterm, ltInfo) {
+  var lt = {}; (longterm || []).forEach(function (n) { lt[String(n)] = 1; });
+  var used = {}, main = [], ltTabs = [], uesTabs = [], per = [];
+  items.forEach(function (it) {
+    var all = buildRows(it.rawRows, it.caseRows, it.usedRows), m = [], l = [], u = [];
+    all.forEach(function (r) {
+      if (r._ues) u.push(r);
+      else if (r.order != null && lt[String(r.order)]) { r._lt = true; l.push(r); }
+      else m.push(r);
+    });
+    var names = { main: uniqueName(cleanSheetName(it.title).slice(0, 31), used) };
+    main.push({ name: names.main, rows: m, kind: "main", item: it.title });
+    if (l.length) { names.lt = uniqueName(suffixed(it.title, "-LNGTRM"), used); ltTabs.push({ name: names.lt, rows: l, kind: "lngtrm", item: it.title }); }
+    if (u.length) { names.ues = uniqueName(suffixed(it.title, "-UESCONFRMD"), used); uesTabs.push({ name: names.ues, rows: u, kind: "ues", item: it.title }); }
+    var st = {}, sites = {}, cased = 0, ltOrders = {};
+    m.forEach(function (r) { st[r.status] = (st[r.status] || 0) + 1; if (r.site) sites[r.site] = 1; if (r.curCase) cased++; });
+    l.forEach(function (r) { ltOrders[String(r.order)] = (ltOrders[String(r.order)] || 0) + 1; });
+    per.push({ title: it.title, description: it.description, itemId: it.itemId, names: names, total: all.length,
+      main: m.length, lngtrm: l.length, ues: u.length, statuses: st, sites: Object.keys(sites).sort(), cased: cased, ltOrders: ltOrders });
+  });
+  return { tabs: main.concat(ltTabs, uesTabs), per: per, ltInfo: ltInfo || {} };
+}
+
+/* ---------- OOXML writer (inline strings, STORE zip, no dependencies) ---------- */
+function xe(s) {
+  return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function colLetter(n) { var s = ""; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function StyleReg() {
+  var fonts = [], fills = [], fmts = [], xfs = [], fk = {}, flk = {}, mk = {}, xk = {};
+  function font(o) {
+    var x = '<font>' + (o.b ? '<b/>' : '') + '<sz val="' + (o.sz || 11) + '"/><color rgb="' + (o.color || "FF000000") + '"/><name val="' + (o.name || "Calibri") + '"/><family val="2"/></font>';
+    if (fk[x] == null) { fk[x] = fonts.length; fonts.push(x); } return fk[x];
+  }
+  function fill(c) {
+    if (!c) return 0;
+    var rgb = String(c).length === 8 ? String(c) : "FF" + String(c);
+    var x = '<fill><patternFill patternType="solid"><fgColor rgb="' + rgb + '"/><bgColor rgb="' + rgb + '"/></patternFill></fill>';
+    if (flk[x] == null) { flk[x] = fills.length; fills.push(x); } return flk[x];
+  }
+  function numFmt(f) {
+    if (!f) return 0;
+    if (f === "mm-dd-yy") return 14;
+    if (mk[f] == null) { mk[f] = 164 + fmts.length; fmts.push('<numFmt numFmtId="' + mk[f] + '" formatCode="' + xe(f) + '"/>'); }
+    return mk[f];
+  }
+  fills.push('<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>');
+  font({});
+  function xf(o) {
+    o = o || {};
+    var fo = font(o), fi = fill(o.fill), nf = numFmt(o.fmt);
+    var x = '<xf numFmtId="' + nf + '" fontId="' + fo + '" fillId="' + fi + '" borderId="0" xfId="0"' +
+      (nf ? ' applyNumberFormat="1"' : '') + ' applyFont="1"' + (fi ? ' applyFill="1"' : '') + '/>';
+    if (xk[x] == null) { xk[x] = xfs.length; xfs.push(x); } return xk[x];
+  }
+  xf({});
+  return {
+    xf: xf,
+    xml: function () {
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        (fmts.length ? '<numFmts count="' + fmts.length + '">' + fmts.join("") + '</numFmts>' : '') +
+        '<fonts count="' + fonts.length + '">' + fonts.join("") + '</fonts>' +
+        '<fills count="' + fills.length + '">' + fills.join("") + '</fills>' +
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="' + xfs.length + '">' + xfs.join("") + '</cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    }
+  };
+}
+function Sheet(name) {
+  var cells = {}, cols = {}, maxR = 0, maxC = 0;
+  return {
+    name: name,
+    set: function (r, c, v, s) {
+      (cells[r] = cells[r] || {})[c] = { v: v, s: s || 0 };
+      if (r > maxR) maxR = r; if (c > maxC) maxC = c;
+    },
+    setCol: function (c, w) { cols[c] = w; },
+    xml: function (first) {
+      var o = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'];
+      o.push('<dimension ref="A1:' + colLetter(Math.max(maxC, 1)) + Math.max(maxR, 1) + '"/>');
+      o.push('<sheetViews><sheetView ' + (first ? 'tabSelected="1" ' : '') + 'workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>');
+      var ck = Object.keys(cols).map(Number).sort(function (a, b) { return a - b; });
+      if (ck.length) o.push("<cols>" + ck.map(function (c) { return '<col min="' + c + '" max="' + c + '" width="' + cols[c] + '" customWidth="1"/>'; }).join("") + "</cols>");
+      o.push("<sheetData>");
+      Object.keys(cells).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+        var row = cells[r], rc = Object.keys(row).map(Number).sort(function (a, b) { return a - b; });
+        o.push('<row r="' + r + '">');
+        rc.forEach(function (c) {
+          var cell = row[c], ref = colLetter(c) + r, s = cell.s ? ' s="' + cell.s + '"' : "", v = cell.v;
+          if (v === null || v === undefined || v === "") o.push('<c r="' + ref + '"' + s + '/>');
+          else if (typeof v === "number") o.push('<c r="' + ref + '"' + s + '><v>' + String(v) + '</v></c>');
+          else o.push('<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + xe(v) + '</t></is></c>');
+        });
+        o.push("</row>");
+      });
+      o.push("</sheetData></worksheet>");
+      return o.join("");
+    }
+  };
+}
+var CRC_T = null;
+function crc32(b) {
+  if (!CRC_T) { CRC_T = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+  var crc = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) crc = CRC_T[(crc ^ b[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files) {
+  var enc = new TextEncoder(), parts = [], central = [], offset = 0, d = new Date();
+  var dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  var tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  function u16(v) { return [v & 255, (v >> 8) & 255]; }
+  function u32(v) { return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]; }
+  files.forEach(function (f) {
+    var name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    var head = [0x50, 0x4B, 3, 4].concat(u16(20), u16(0x0800), u16(0), u16(tm), u16(dt), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+    parts.push(new Uint8Array(head), name, data);
+    central.push(new Uint8Array([0x50, 0x4B, 1, 2].concat(u16(20), u16(20), u16(0x0800), u16(0), u16(tm), u16(dt), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), name);
+    offset += head.length + name.length + data.length;
+  });
+  var cdSize = 0; central.forEach(function (p) { cdSize += p.length; });
+  var end = new Uint8Array([0x50, 0x4B, 5, 6].concat(u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0)));
+  var all = parts.concat(central, [end]), total = 0; all.forEach(function (p) { total += p.length; });
+  var out = new Uint8Array(total), pos = 0; all.forEach(function (p) { out.set(p, pos); pos += p.length; });
+  return out;
+}
+function buildWorkbook(sheets, stylesXml) {
+  var ns = "http://schemas.openxmlformats.org/", files = [];
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="' + ns + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+  sheets.forEach(function (s, i) { ct += '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; });
+  files.push({ name: "[Content_Types].xml", text: ct + "</Types>" });
+  files.push({ name: "_rels/.rels", text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="' + ns + 'package/2006/relationships"><Relationship Id="rId1" Type="' + ns + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' });
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + ns + 'spreadsheetml/2006/main" xmlns:r="' + ns + 'officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>';
+  var rel = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="' + ns + 'package/2006/relationships">';
+  sheets.forEach(function (s, i) {
+    wb += '<sheet name="' + xe(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+    rel += '<Relationship Id="rId' + (i + 1) + '" Type="' + ns + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+    files.push({ name: "xl/worksheets/sheet" + (i + 1) + ".xml", text: s.xml(i === 0) });
+  });
+  rel += '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + ns + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  files.push({ name: "xl/workbook.xml", text: wb + "</sheets></workbook>" });
+  files.push({ name: "xl/_rels/workbook.xml.rels", text: rel });
+  files.push({ name: "xl/styles.xml", text: stylesXml });
+  return zipStore(files);
+}
+
+/* ---------- the report workbook ---------- */
+/* kind "lngtrm" tabs get two extra columns after Current Case: the customer and the description of the long-term order
+   named in column D, looked up in RA by the caller (ltInfo[order] = {customer, name}). */
+var LT_HEADERS = ["Customer", "Order Description"], LT_COL_W = [30.0, 45.0];
+function fillSheet(sh, rows, S, kind, ltInfo) {
+  var sHdr = S.xf({});   /* the skill's header row is plain, not bold */
+  var plain = S.xf({}), sDate = S.xf({ fmt: "mm-dd-yy" }), sMoney = S.xf({ fmt: '"$"#,##0.00' });
+  /* Excel's "Bad" style, the red Dave marked used-sale rows with. */
+  var R = { fill: "FFC7CE", color: "FF9C0006" };
+  var rPlain = S.xf({ color: R.color, fill: R.fill }), rDate = S.xf({ color: R.color, fill: R.fill, fmt: "mm-dd-yy" }),
+      rMoney = S.xf({ color: R.color, fill: R.fill, fmt: '"$"#,##0.00' });
+  HEADERS.forEach(function (h, i) { sh.set(1, i + 1, h, sHdr); });
+  COL_W.forEach(function (w, i) { sh.setCol(i + 1, w); });
+  rows.forEach(function (r, i) {
+    var row = i + 2, red = r._ues, p = red ? rPlain : plain, d = red ? rDate : sDate, m = red ? rMoney : sMoney;
+    sh.set(row, 1, r.barcode, p);
+    sh.set(row, 2, r.created, d);
+    sh.set(row, 3, r.serial, p);                                   // General text, verbatim
+    sh.set(row, 4, r.order, p);
+    sh.set(row, 5, r.returns, r.returns === "UES" ? p : d);        // a date, or the text "UES" on a red row
+    sh.set(row, 6, r.description, p);
+    sh.set(row, 7, r.site, p);
+    sh.set(row, 8, r.status, p);
+    sh.set(row, 9, r.bvMonthly, m);
+    sh.set(row, 10, r.bvAnnual, m);
+    sh.set(row, 11, r.purchase, m);
+    sh.set(row, 12, r.curCase, p);                                 // General text
+    if (kind === "lngtrm") {
+      var inf = (ltInfo || {})[String(r.order)] || {};
+      sh.set(row, 13, inf.customer || "", p);
+      sh.set(row, 14, (inf.name || "").trim(), p);
+    }
+  });
+  if (kind === "lngtrm") LT_HEADERS.forEach(function (h, i) { sh.set(1, 13 + i, h, sHdr); sh.setCol(13 + i, LT_COL_W[i]); });
+  return sh;
+}
+function buildReportFile(plan) {
+  var S = StyleReg();
+  var sheets = plan.tabs.map(function (t) { return fillSheet(Sheet(t.name), t.rows, S, t.kind, plan.ltInfo); });
+  return buildWorkbook(sheets, S.xml());
+}
+function reportFileName(so) { return String(so).trim().replace(/[\\\/:*?"<>|]+/g, "-") + ".xlsx"; }
+/* An exclusion is finished when its order has passed its end date (date_receive, the scheduled return, the
+   same date the RA Returns column shows) AND is RETURNED (8) or CLOSED (2). Both conditions are required for those two; a CANCELED (1) order is finished at once. Both are required for returned or closed: a
+   returned order whose end date is still ahead, or an overdue order still out, stays on the list. Returns the
+   reason text, or "" when the order stays. todayStr is YYYY-MM-DD in the viewer's local time. */
+function exclusionExpired(info, todayStr) {
+  if (!info || !info.found) return "";
+  var sid = Number(info.statusId);
+  if (sid === 1) return "canceled";       // a canceled order is never long-term, whatever its dates
+  if (sid !== 8 && sid !== 2) return "";
+  var end = String(info.end || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || !(end < todayStr)) return "";
+  return (sid === 8 ? "returned" : "closed") + ", ended " + end;
+}
+/* Item lookup by item code (mli_items.title is the item code). Exact matches sort first, then codes that start with
+   the term, then anything containing it in the code or description. */
+function sqlStr(v) { return "'" + String(v).replace(/\\/g, "\\\\").replace(/'/g, "''") + "'"; }
+function likeEsc(v) { return String(v).replace(/\\/g, "\\\\").replace(/[%_]/g, function (c) { return "\\" + c; }).replace(/'/g, "''"); }
+function itemLookupSql(term) {
+  var t = String(term == null ? "" : term).trim();
+  if (!t || t.length > 60 || /[\u0000-\u001f\\]/.test(t)) throw new Error("Enter an item code of up to 60 characters, without backslashes.");
+  var le = likeEsc(t);
+  return "SELECT i.id AS item_id, i.title, i.description, i.is_rent_item, " +
+    "(i.title = " + sqlStr(t) + ") AS exact_match, " +
+    "(SELECT COUNT(*) FROM mli_barcodes b WHERE b.item_id = i.id AND b.is_active = 1) AS active_barcodes " +
+    "FROM mli_items i WHERE i.title = " + sqlStr(t) + " OR i.title LIKE '" + le + "%' OR i.title LIKE '%" + le + "%' OR i.description LIKE '%" + le + "%' " +
+    "ORDER BY (i.title = " + sqlStr(t) + ") DESC, (i.title LIKE '" + le + "%') DESC, active_barcodes DESC, i.title LIMIT 12";
+}
+/* Type-ahead for the item box: codes with active barcodes only, starts-with first, then contains, then description. */
+function itemSuggestSql(term) {
+  var t = String(term == null ? "" : term).trim();
+  if (t.length < 2 || t.length > 60 || /[\u0000-\u001f\\]/.test(t)) throw new Error("Type at least two characters of an item code.");
+  var le = likeEsc(t);
+  return "SELECT i.id AS item_id, i.title, i.description, " +
+    "(SELECT COUNT(*) FROM mli_barcodes b WHERE b.item_id = i.id AND b.is_active = 1) AS active_barcodes " +
+    "FROM mli_items i WHERE EXISTS (SELECT 1 FROM mli_barcodes b2 WHERE b2.item_id = i.id AND b2.is_active = 1) " +
+    "AND (i.title LIKE '" + le + "%' OR i.title LIKE '%" + le + "%' OR i.description LIKE '%" + le + "%') " +
+    "ORDER BY (i.title = " + sqlStr(t) + ") DESC, (i.title LIKE '" + le + "%') DESC, (i.title LIKE '%" + le + "%') DESC, i.title LIMIT 8";
+}
+/* Several item codes in one request. Separators: comma, semicolon or a new line (not spaces, since a code may contain one).
+   Duplicates (any case) are dropped, order is kept. */
+var MAX_ITEM_CODES = 30;
+function parseItemCodes(text) {
+  var seen = {}, codes = [], bad = [];
+  String(text == null ? "" : text).split(/[,;\n\r]+/).forEach(function (t) {
+    t = t.trim(); if (!t) return;
+    if (t.length > 60 || /[\u0000-\u001f\\]/.test(t)) { bad.push(t); return; }
+    var k = t.toLowerCase(); if (seen[k]) return; seen[k] = 1; codes.push(t);
+  });
+  return { codes: codes, bad: bad };
+}
+/* Exact matches for a list of codes (case-insensitive under the table's collation). */
+function itemExactSql(codes) {
+  if (!codes.length) throw new Error("Enter at least one item code.");
+  return "SELECT i.id AS item_id, i.title, i.description, " +
+    "(SELECT COUNT(*) FROM mli_barcodes b WHERE b.item_id = i.id AND b.is_active = 1) AS active_barcodes " +
+    "FROM mli_items i WHERE i.title IN (" + codes.map(sqlStr).join(",") + ") ORDER BY i.title";
+}
+/* The workbook name for a multi-item request: the codes joined, or the first two and a count when that gets long. */
+function itemsFileKey(codes) {
+  var joined = codes.join("_");
+  return codes.length <= 3 && joined.length <= 60 ? joined : codes.slice(0, 2).join("_") + "_plus_" + (codes.length - 2) + "_more";
+}
+/*<end-core>*/
+
+</script>
+<script>
+/* ============================ APP ============================ */
+"use strict";
+var APP_VERSION = "0.5.2";
+var APP_BUILD = "2026-10-22";
+var MLL_ENV = "beta";                    // "beta" | "production"
+var IS_BETA = MLL_ENV === "beta";
+var PROD_BASELINE_VERSION = "0.0.0";     // version currently live in Production
+var CHANGELOG = [
+  { v: "0.5.2", date: "2026-10-22", desc: "The Used Sales Order and Item codes boxes now start empty every time the page is opened or refreshed (the page no longer remembers the last entries), and both are cleared 5 minutes after a report finishes. The clear waits if another report is running, and each new report restarts the 5 minutes. The report result and the file you saved are not affected." },
+  { v: "0.5.1", date: "2026-10-22", desc: "In the Excel export the -LNGTRM tabs now sit at the far right, after all the item tabs, instead of beside their main tab. Tab order is now: every main tab in item order, then every LNGTRM tab in item order, then every UESCONFRMD tab in item order." },
+  { v: "0.5.0", date: "2026-10-22", desc: "Run by item code now takes several item codes at once, separated by commas, semicolons or new lines (up to 30). One workbook comes back with a tab per item, in the order you typed them, each with its own LNGTRM and UESCONFRMD tabs as needed. Every code is checked first; if any is not an exact match nothing runs and each unknown code shows clickable close matches that replace it. Codes with no active barcodes are skipped and listed. Type-ahead works on the code you are typing, and picking a suggestion adds a comma ready for the next one. Duplicates are ignored. The file is named for the codes (or the first two plus a count when there are more than three)." },
+  { v: "0.4.1", date: "2026-10-22", desc: "A CANCELED order is now removed from the long-term exclusion list as soon as it is seen, with no end-date test. Returned and closed orders still need to be past their end date. Adding an order that is already canceled is refused." },
+  { v: "0.4.0", date: "2026-10-22", desc: "ITEMCODE-LNGTRM tabs now carry two extra columns after Current Case: Customer and Order Description, looked up live from Rental Advantage for the long-term order in column D. The used-sale tab tag is now -UESCONFRMD (was -UESCONFIRMED), so the tab is ITEMCODE-UESCONFRMD." },
+  { v: "0.3.1", date: "2026-10-22", desc: "The item code box now suggests matching codes as you type. From two characters it lists up to eight items that have active barcodes (codes starting with what you typed first, then codes or descriptions containing it) with their description and barcode count. Arrow keys and Enter pick one, Escape closes the list, and a click runs the choice\u2019s code into the box. Suggestions pause while a report is running." },
+  { v: "0.3.0", date: "2026-10-22", desc: "New Run by item code section under the sales-order box. Type an item code (the RA item title, any case) and it builds the same workbook for that one item without needing a sales order: every active barcode, Current Case for Tested barcodes, long-term rows moved to ITEMCODE-LNGTRM, and used-sale rows in red on an ITEMCODE-UESCONFIRMED tab. If the code is not an exact match it lists close matches to click. The file is named for the item code." },
+  { v: "0.2.0", date: "2026-10-22", desc: "Finished long-term orders now drop off the exclusion list by themselves. An order is removed once it is past its end date (the RA return date) AND its status is RETURNED or CLOSED; both must be true. The check runs whenever an editor or the owner has the page open, after the customer lookup, and shows a notice naming each order it removed. Viewers see these orders flagged instead, since they cannot change the list. Adding an order that already qualifies is refused. The list now shows each order\u2019s end date." },
+  { v: "0.1.0", date: "2026-10-22", desc: "First build. The UES aging report as a standalone page, for Dave and anyone he shares it with. Type a Used Sales order and it runs the same pipeline as the UES aging skill on every item on that order that has barcodes: live RA barcode status and book value, serials as plain text, a Current Case for Tested barcodes, and red rows for barcodes already scanned onto an unshipped used sale. Lines on a long-term order move to ITEMCODE-LNGTRM right after the main tab; red rows move to ITEMCODE-UESCONFIRMED tabs at the far right. The result is summarised on screen and offered as an .xlsx named for the order number. The long-term exclusion list is shared (166439, 178580 and 180642 to start): only editors and the owner can change it, and everyone sees each order's customer and description from Rental Advantage. Checked against the skill: all 6,420 cells of a 7-tab workbook for order 229766 match." }
+];
+var THEME_KEY = "mll_uesaging_theme_v1";
+var LAST_TAB_KEY = "mll_uesaging_last_tab_v1";
+var LAST_SO_KEY = "mll_uesaging_last_so_v1";
+var LAST_ITEM_KEY = "mll_uesaging_last_item_v1";
+var KEEPALIVE_KEY = "mll_uesaging_keepalive_v1";   // "off" disables; absent = on
+var RA_SERVER = "Rental Advantage DB";
+
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+function errText(e) { if (!e) return "unknown error"; return (e.code ? e.code + ": " : "") + (e.message || String(e)); }
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function stamp() { var d = new Date(); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()); }
+function when(iso) {
+  var t = Date.parse(iso); if (!t) return "";
+  var d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate() + "/" + d.getFullYear();
+}
+
+/* ---------- diagnostics log ---------- */
+var Diag = {
+  entries: [],
+  add: function (level, area, msg, extra) {
+    var line = stamp() + "  " + level.toUpperCase() + "  [" + area + "] " + msg;
+    if (extra !== undefined) { try { line += "  " + JSON.stringify(extra); } catch (e) {} }
+    Diag.entries.push({ level: level, text: line });
+    if (Diag.entries.length > 300) Diag.entries.shift();
+    try { console[level === "error" ? "error" : level === "warn" ? "warn" : "log"]("[ues] " + line); } catch (e) {}
+    renderLog();
+  },
+  info: function (a, m, x) { Diag.add("info", a, m, x); },
+  warn: function (a, m, x) { Diag.add("warn", a, m, x); },
+  error: function (a, m, x) { Diag.add("error", a, m, x); }
+};
+function renderLog() {
+  var box = $("diag-log"); if (!box) return;
+  box.textContent = "";
+  Diag.entries.slice(-120).forEach(function (e) { box.appendChild(el("div", e.level, e.text)); });
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, kind, ms) {
+  var host = $("toasts"), t = el("div", "toast" + (kind ? " " + kind : ""));
+  t.appendChild(el("span", "", msg));
+  var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Dismiss");
+  x.addEventListener("click", function () { try { t.remove(); } catch (e) {} });
+  t.appendChild(x); host.appendChild(t);
+  setTimeout(function () { try { t.remove(); } catch (e) {} }, ms || 7000);
+}
+
+/* ---------- theme ---------- */
+function effectiveTheme() {
+  var a = document.documentElement.getAttribute("data-theme");
+  if (a === "dark" || a === "light") return a;
+  try { if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark"; } catch (e) {}
+  return "light";
+}
+function applyTheme(t, persist) {
+  document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+  $("theme-icon").textContent = t === "dark" ? "☾" : "☀";
+  if (persist) lsSet(THEME_KEY, t);
+}
+$("theme-btn").addEventListener("click", function () { applyTheme(effectiveTheme() === "dark" ? "light" : "dark", true); });
+
+/* ---------- tabs ---------- */
+var activeTab = null;
+function activate(key) {
+  if (key !== "run" && key !== "diag") key = "run";
+  activeTab = key;
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs .tab"), function (t) { t.classList.toggle("active", t.getAttribute("data-tab") === key); });
+  $("pane-run").hidden = key !== "run";
+  $("pane-diag").hidden = key !== "diag";
+  lsSet(LAST_TAB_KEY, key);
+  if (key === "diag") renderDiag();
+}
+$("tabs").addEventListener("click", function (ev) {
+  var b = ev.target.closest ? ev.target.closest(".tab") : null;
+  if (b) activate(b.getAttribute("data-tab"));
+});
+
+/* ============================ capabilities ============================ */
+var caps = { mcp: null, db: null, dl: null, user: null, ready: false, canEdit: null, uid: null };
+
+/* One connector call at a time. Several overlapping first calls are how a server that mishandles racing
+   requests poisons its own session; the hubs serialise for the same reason. */
+var mcpQ = { chain: Promise.resolve(), inFlight: 0, total: 0, queuedBehind: 0 };
+function serialise(run) {
+  if (mcpQ.inFlight > 0) mcpQ.queuedBehind++;
+  var started = mcpQ.chain.then(function () { mcpQ.inFlight++; mcpQ.total++; return run(); });
+  var settled = started.then(function (v) { mcpQ.inFlight--; return v; }, function (e) { mcpQ.inFlight--; throw e; });
+  mcpQ.chain = settled.then(function () {}, function () {});
+  return settled;
+}
+var SESSION_RE = /invalid or missing session|session (?:not found|expired|is invalid)|mcp-session-id|no valid session/i;
+function friendlyConnectorError(e) {
+  var code = e && e.code, msg = (e && e.message) || "";
+  if (SESSION_RE.test(msg + " " + (code || ""))) return "The Rental Advantage connector session has expired. Reconnect “Rental Advantage DB” in Settings › Connectors, then run again. Reloading this page will not fix it.";
+  if (code === "needs_reauth") return "Your Rental Advantage connection needs to be reconnected (Settings › Connectors).";
+  if (code === "server_not_connected" || code === "selection_required") return "The Rental Advantage DB connector is not connected for your account. Add it in Settings › Connectors.";
+  if (code === "not_in_manifest" || code === "approval_required" || code === "consent_required") return "This page has not been allowed to use the Rental Advantage DB connector. Allow it when Claude asks, or open the page’s Permissions menu.";
+  if (code === "blocked_by_policy") return "Your organization blocks this connector tool.";
+  if (code === "server_unavailable" || code === "upstream_error") return "Rental Advantage did not answer (" + errText(e) + "). Try again in a moment.";
+  return errText(e);
+}
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+/* Run one SQL statement. Reads only, so a retryable failure is tried once more. */
+async function query(sql) {
+  if (!caps.mcp) throw { code: "capability_disabled", message: "the connector capability is not available in this view" };
+  var attempt = 0;
+  for (;;) {
+    try {
+      var res = await serialise(function () { return caps.mcp.callTool(RA_SERVER, "mysql_query", { query: sql }, { cache: false }); });
+      return normalizeRows(res);
+    } catch (e) {
+      if (attempt === 0 && e && e.retryable) { attempt++; Diag.warn("db", "retrying after " + errText(e)); await sleep(e.retryAfterMs ? Math.min(e.retryAfterMs, 5000) : 800 + Math.random() * 700); continue; }
+      throw e;
+    }
+  }
+}
+
+async function initCaps() {
+  var c = window.claude;
+  if (!c || typeof c.use !== "function") { Diag.warn("caps", "window.claude is missing: this page is not running inside the claude.ai viewer"); caps.ready = true; refreshControls(); return; }
+  var names = ["mcp", "downloads", "db", "user"];
+  var got = await Promise.all(names.map(function (n) { return c.use(n).catch(function (e) { Diag.warn("caps", "use(" + n + ") rejected", errText(e)); return null; }); }));
+  caps.mcp = got[0]; caps.dl = got[1]; caps.db = got[2]; caps.user = got[3];
+  Diag.info("caps", "connector " + (caps.mcp ? "yes" : "NO") + ", downloads " + (caps.dl ? "yes" : "NO") + ", shared list " + (caps.db ? "yes" : "NO") + ", user " + (caps.user ? "yes" : "NO"));
+  if (caps.user) {
+    try {
+      var isOwner = await caps.user.isOwner(), canEdit = await caps.user.canEdit();
+      caps.canEdit = !!(isOwner || canEdit);
+      try { caps.uid = await caps.user.id(); } catch (e) {}
+    } catch (e) { Diag.warn("caps", "could not read your edit level", errText(e)); }
+  }
+  caps.ready = true;
+  startExclusions();
+  refreshControls();
+  setTimeout(function () { kaPing(false); }, 4000);
+}
+
+/* ============================ long-term exclusions (shared list) ============================ */
+var excl = { loaded: false, error: "", docs: {}, info: {}, loading: false, unsub: null, names: {} };
+var emptyList = [];
+function exclOrders() { return Object.keys(excl.docs).sort(function (a, b) { return Number(a) - Number(b); }); }
+
+function startExclusions() {
+  if (!caps.db) { excl.error = "The shared exclusion list is not available in this view (are you signed in?)."; renderExcl(); return; }
+  try {
+    excl.unsub = caps.db.collection("exclusions").onSnapshot(function (snap) {
+      var docs = {};
+      snap.docs.forEach(function (d) { var v = d.data() || {}; docs[d.id] = { order: String(v.order || d.id), added: v.added || "", by: v.by || "" }; });
+      excl.docs = docs; excl.loaded = true; excl.error = "";
+      Diag.info("list", "exclusion list: " + Object.keys(docs).length + " order(s)");
+      renderExcl(); refreshControls();
+      lookupMissing(false);
+      resolveNames();
+    }, function (e) {
+      excl.error = "The exclusion list stopped updating (" + errText(e) + "). Reload to reconnect.";
+      Diag.error("list", excl.error); renderExcl(); refreshControls();
+    });
+  } catch (e) { excl.error = "Could not open the exclusion list: " + errText(e); Diag.error("list", excl.error); renderExcl(); }
+}
+
+/* Customer name and order description, live from Rental Advantage, matched on the rental contract number. */
+async function lookupMissing(all) {
+  if (!caps.mcp || excl.loading) return;
+  var want = exclOrders().filter(function (n) { return all || !excl.info[n]; });
+  if (!want.length) return;
+  excl.loading = true; renderExcl();
+  try {
+    var rows = await query(orderInfoSql(want)), seen = {};
+    rows.forEach(function (r) {
+      var n = String(r.order_num);
+      if (seen[n]) return; seen[n] = 1;
+      excl.info[n] = { found: true, statusId: Number(r.order_status_id), end: String(r.end_date || "").slice(0, 10), customer: r.customer || "", name: r.order_name || "", status: ORDER_STATUS[r.order_status_id] || ("status " + r.order_status_id), type: ORDER_TYPE[r.order_type_id] || "" };
+    });
+    want.forEach(function (n) { if (!seen[n]) excl.info[n] = { found: false }; });
+    Diag.info("list", "looked up " + want.length + " order(s) in RA, " + Object.keys(seen).length + " found");
+  } catch (e) {
+    Diag.warn("list", "RA lookup failed", errText(e));
+    excl.lookupError = friendlyConnectorError(e);
+  } finally { excl.loading = false; renderExcl(); }
+  if (!excl.lookupError) pruneExpired();
+}
+function todayStr() { var d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+/* Drop finished orders (canceled, or past end date AND returned/closed). Only a person who can change the list does it; for
+   everyone else renderExcl just flags them. Never runs on a failed lookup, so an RA outage cannot empty the list. */
+var pruning = false;
+async function pruneExpired() {
+  if (pruning || !canChangeList() || !excl.loaded) return;
+  var t = todayStr(), due = exclOrders().map(function (n) { return { n: n, why: exclusionExpired(excl.info[n], t) }; }).filter(function (x) { return x.why; });
+  if (!due.length) return;
+  pruning = true;
+  var gone = [];
+  try {
+    for (var i = 0; i < due.length; i++) {
+      try { await caps.db.doc("exclusions/" + due[i].n).delete(); gone.push(due[i]); Diag.info("list", "auto-removed " + due[i].n + " (" + due[i].why + ")"); }
+      catch (e) { handleWriteError(e); break; }
+    }
+  } finally { pruning = false; }
+  if (gone.length) {
+    var msg = "Removed from the long-term list because they are finished: " + gone.map(function (g) { return g.n + " (" + g.why + ")"; }).join("; ") + ".";
+    exclMsg("info", msg); toast(msg, "", 12000);
+  }
+}
+async function resolveNames() {
+  if (!caps.user) return;
+  var ids = [], seen = {};
+  exclOrders().forEach(function (n) { var b = excl.docs[n].by; if (b && !seen[b]) { seen[b] = 1; ids.push(b); } });
+  if (!ids.length) return;
+  try {
+    var ps = await caps.user.profiles(ids);
+    ids.forEach(function (id) { excl.names[id] = (ps && ps[id] && ps[id].name) || ""; });
+    renderExcl();
+  } catch (e) { Diag.warn("list", "could not resolve names", errText(e)); }
+}
+
+function renderExcl() {
+  var host = $("excl-list"); if (!host) return;
+  host.textContent = "";
+  var orders = exclOrders();
+  if (excl.error) { host.appendChild(el("div", "excl-empty", excl.error)); return; }
+  if (!excl.loaded) { host.appendChild(el("div", "excl-empty", "Loading the exclusion list…")); return; }
+  if (!orders.length) { host.appendChild(el("div", "excl-empty", "No long-term exclusions yet. Add an order number above and it will appear here with its customer and description.")); return; }
+  var wrap = el("div", "tablewrap"), t = el("table"), thead = el("thead"), hr = el("tr");
+  ["Order", "Customer", "Order description", "Status", "End date", "Added", ""].forEach(function (h) { hr.appendChild(el("th", "", h)); });
+  thead.appendChild(hr); t.appendChild(thead);
+  var tb = el("tbody");
+  orders.forEach(function (n) {
+    var d = excl.docs[n], info = excl.info[n], tr = el("tr");
+    tr.appendChild(el("td", "code", n));
+    if (!info) {
+      var c1 = el("td", "dim", excl.loading ? "Looking up…" : (excl.lookupError ? "Lookup failed" : "—")); tr.appendChild(c1);
+      tr.appendChild(el("td", "desc dim", "")); tr.appendChild(el("td", "", "")); tr.appendChild(el("td", "", ""));
+    } else if (!info.found) {
+      var c2 = el("td", "dim", "Not found in Rental Advantage"); c2.colSpan = 2; tr.appendChild(c2);
+      var st = el("td"); st.appendChild(el("span", "chip bad", "No match")); tr.appendChild(st); tr.appendChild(el("td", "", ""));
+    } else {
+      tr.appendChild(el("td", "cust", info.customer || "—"));
+      tr.appendChild(el("td", "desc", info.name.trim() || "—"));
+      var done = exclusionExpired(info, todayStr());
+      var st2 = el("td"); st2.appendChild(el("span", "chip " + (done ? "warn" : "pending"), info.status + (done ? " \u00b7 finished" : ""))); tr.appendChild(st2);
+      tr.appendChild(el("td", "dim", info.end ? when(info.end + "T12:00:00") : "\u2014"));
+    }
+    var who = d.by ? (excl.names[d.by] || "") : "";
+    tr.appendChild(el("td", "dim", [when(d.added), who].filter(Boolean).join(" · ")));
+    var act = el("td"); act.style.whiteSpace = "nowrap";
+    if (canChangeList()) act.appendChild(removeButton(n));
+    tr.appendChild(act);
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); wrap.appendChild(t); host.appendChild(wrap);
+  if (excl.lookupError) host.appendChild(el("div", "excl-empty", "Customer and description could not be looked up: " + excl.lookupError));
+}
+function removeButton(n) {
+  var box = el("span", "rm"), b = el("button", "btn small", "Remove"); b.type = "button";
+  var armed = false, timer = null;
+  b.addEventListener("click", async function () {
+    if (!armed) {
+      armed = true; b.textContent = "Confirm remove"; b.classList.add("primary");
+      timer = setTimeout(function () { armed = false; b.textContent = "Remove"; b.classList.remove("primary"); }, 4000);
+      return;
+    }
+    clearTimeout(timer); b.disabled = true; b.textContent = "Removing…";
+    try { await caps.db.doc("exclusions/" + n).delete(); Diag.info("list", "removed " + n); toast("Order " + n + " removed from the long-term list."); }
+    catch (e) { handleWriteError(e); b.disabled = false; b.textContent = "Remove"; b.classList.remove("primary"); armed = false; }
+  });
+  box.appendChild(b); return box;
+}
+function canChangeList() { return !!caps.db && caps.canEdit !== false; }
+function handleWriteError(e) {
+  Diag.error("list", "write failed", errText(e));
+  if (e && e.code === "invalid_argument") { caps.canEdit = false; refreshControls(); renderExcl(); toast("Only editors and the owner can change the exclusion list."); }
+  else if (e && e.code === "quota_exceeded") toast("The shared database is full. Remove an order before adding another.");
+  else toast("Could not save: " + errText(e));
+}
+function exclMsg(kind, text) { var host = $("excl-msgs"); host.textContent = ""; if (text) host.appendChild(el("div", "msg " + kind, text)); }
+
+$("excl-form").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  if (!canChangeList()) return;
+  var p = parseOrderNumbers($("lt-input").value);
+  if (!p.good.length && !p.bad.length) { exclMsg("warn", "Enter one or more order numbers."); return; }
+  var msgs = [];
+  if (p.bad.length) msgs.push("Not a valid order number: " + p.bad.join(", ") + ".");
+  var fresh = p.good.filter(function (n) { return !excl.docs[n]; }), dup = p.good.filter(function (n) { return excl.docs[n]; });
+  if (dup.length) msgs.push(dup.join(", ") + (dup.length === 1 ? " is" : " are") + " already on the list.");
+  if (!fresh.length) { exclMsg(p.bad.length ? "bad" : "info", msgs.join(" ")); return; }
+  var btn = $("lt-add"); btn.disabled = true; btn.textContent = "Checking…";
+  var added = [], missing = [], finished = [], unverified = false;
+  try {
+    var found = {};
+    try { (await query(orderInfoSql(fresh))).forEach(function (r) { found[String(r.order_num)] = r; }); }
+    catch (e) { unverified = true; Diag.warn("list", "could not verify orders in RA", errText(e)); }
+    for (var i = 0; i < fresh.length; i++) {
+      var n = fresh[i];
+      if (!unverified && !found[n]) { missing.push(n); continue; }
+      if (!unverified) {
+        var why = exclusionExpired({ found: true, statusId: Number(found[n].order_status_id), end: String(found[n].end_date || "").slice(0, 10) }, todayStr());
+        if (why) { finished.push(n + " (" + why + ")"); continue; }
+      }
+      try {
+        await caps.db.doc("exclusions/" + n).set({ order: n, added: new Date().toISOString(), by: caps.uid || "" });
+        added.push(n); Diag.info("list", "added " + n);
+      } catch (e) { handleWriteError(e); break; }
+    }
+  } finally { btn.textContent = "Add"; refreshControls(); }
+  if (added.length) msgs.push("Added " + added.join(", ") + (unverified ? " (could not check Rental Advantage, so the number is unverified)." : "."));
+  if (missing.length) msgs.push("No order " + missing.join(", ") + " in Rental Advantage, so " + (missing.length === 1 ? "it was" : "they were") + " not added. Check the number against column D of the report.");
+  if (finished.length) msgs.push("Not added, already finished (canceled, or past its end date and returned or closed): " + finished.join("; ") + ".");
+  exclMsg(missing.length || finished.length || p.bad.length ? "warn" : "ok", msgs.join(" "));
+  if (added.length) $("lt-input").value = "";
+});
+$("excl-refresh").addEventListener("click", function () { excl.lookupError = ""; excl.info = {}; renderExcl(); lookupMissing(true); });
+
+/* ============================ the report run ============================ */
+var run = { busy: false, last: null, kind: "so" };
+var UI = { so: { runstate: "runstate", stage: "run-stage", fill: "prog-fill", msgs: "run-msgs" },
+           item: { runstate: "item-runstate", stage: "item-stage", fill: "item-fill", msgs: "item-msgs" } };
+function setStage(text, frac) {
+  var u = UI[run.kind];
+  $(u.runstate).hidden = false;
+  $(u.stage).textContent = text;
+  if (frac != null) $(u.fill).style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%";
+}
+function runMsg(kind, text, which) {
+  var h = $(UI[which || run.kind].msgs); h.textContent = "";
+  (Array.isArray(text) ? text : [text]).forEach(function (t) { if (t) h.appendChild(el("div", "msg " + kind, t)); });
+  return h;
+}
+function runMsgBoth(kind, text) { runMsg(kind, text, "so"); runMsg(kind, text, "item"); }
+
+function refreshControls() {
+  var canRun = !!caps.mcp && excl.loaded && !run.busy;
+  $("run-btn").disabled = !canRun; $("item-btn").disabled = !canRun;
+  $("so-input").disabled = run.busy; $("item-input").disabled = run.busy;
+  var edit = canChangeList() && excl.loaded;
+  $("lt-input").disabled = !edit; $("lt-add").disabled = !edit;
+  var note = $("excl-note");
+  if (caps.ready && caps.db && caps.canEdit === false) $("lt-input").placeholder = "Only editors can change this list";
+  if (caps.ready && !caps.mcp) runMsgBoth("bad", "The Rental Advantage connector is not available in this view, so reports cannot run. Open the page in claude.ai with the Rental Advantage DB connector connected.");
+  else if (caps.ready && caps.mcp && !excl.loaded && !excl.error && caps.db) { /* waiting for the list */ }
+  else if (caps.ready && excl.error && !run.busy) runMsgBoth("warn", "Reports are paused because the long-term exclusion list could not be read. " + excl.error);
+}
+
+$("run-form").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var so = $("so-input").value.trim();
+  if (!/^\d{3,10}$/.test(so)) { runMsg("warn", "Enter the Used Sales order number, digits only.", "so"); return; }
+  runReport(so);
+});
+
+/* Both entry boxes are wiped 5 minutes after a report finishes, so the next person (or the next request) never starts from
+   someone else's leftovers. Never mid-run: if a report is still going, check again in a minute. */
+var CLEAR_MS = 5 * 60 * 1000, clearTimer = null;
+function armClear() {
+  clearTimeout(clearTimer);
+  clearTimer = setTimeout(function tick() {
+    if (run.busy) { clearTimer = setTimeout(tick, 60000); return; }
+    $("so-input").value = ""; $("item-input").value = "";
+    try { sg.seq++; sgClose(); } catch (e) {}
+    Diag.info("run", "entry boxes cleared (5 minutes after the last report)");
+  }, CLEAR_MS);
+}
+/* Shared pipeline. resolve() finds what to age and returns { label: {key, name, status}, items, skipped, warnings, lines }
+   (or null after showing its own message). Everything after that is identical for a sales order and for a single item. */
+async function executeRun(kind, resolve) {
+  if (run.busy) return;
+  run.busy = true; run.kind = kind; refreshControls();
+  $("card-result").hidden = true; runMsg("", []);
+  var t0 = Date.now(), longterm = exclOrders();            // the list as it stands when the run starts
+  try {
+    var r0 = await resolve(longterm);
+    if (!r0) return;
+    var items = r0.items, skipped = r0.skipped, warnings = r0.warnings;
+
+    /* Barcodes, 500 at a time (the connector's output limit sets that, not taste). */
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k], lastBc = 0, batches = 0;
+      for (;;) {
+        setStage((items.length > 1 ? "Item " + (k + 1) + " of " + items.length + ": " : "") + it.title + " \u2014 " + it.rawRows.length + " of " + it.activeBarcodes + " barcodes\u2026", 0.05 + 0.7 * ((k + it.rawRows.length / Math.max(it.activeBarcodes, 1)) / items.length));
+        var batch = await query(mainSql(it.itemId, lastBc)); batches++;
+        if (!batch.length) break;
+        it.rawRows = it.rawRows.concat(batch);
+        lastBc = batch[batch.length - 1].barcode;
+        if (batch.length < 500) break;
+        if (batches > 60) { warnings.push(it.title + ": stopped at " + it.rawRows.length + " barcodes (pagination cap)."); Diag.warn("run", "pagination cap hit for " + it.title); break; }
+      }
+      Diag.info("run", it.title + ": " + it.rawRows.length + " barcodes in " + batches + " call(s)");
+    }
+
+    /* Current case and unshipped used sales come from the SAME pass, never an older pull: status and case must describe one moment. */
+    var ids = items.map(function (i) { return i.itemId; }), caseRows = [], usedRows = [];
+    setStage("Test cases and used sales\u2026", 0.8);
+    try { caseRows = await query(caseSql(ids)); }
+    catch (e) { Diag.warn("run", "case query failed", errText(e)); warnings.push("Current Case could not be read (" + friendlyConnectorError(e) + "), so column L is blank."); }
+    try { usedRows = await query(usedSql(ids)); }
+    catch (e) { Diag.warn("run", "used-sale query failed", errText(e)); warnings.push("Used sales could not be checked (" + friendlyConnectorError(e) + "), so this file has no red rows and no UESCONFRMD tabs. Run it again before relying on it."); }
+    items.forEach(function (it) {
+      it.caseRows = caseRows.filter(function (r) { return Number(r.item_id) === it.itemId; });
+      it.usedRows = usedRows.filter(function (r) { return Number(r.item_id) === it.itemId; });
+    });
+
+    setStage("Building the workbook\u2026", 0.92);
+    await sleep(30);
+    var plan = planTabs(items, longterm);
+    /* Customer and description for each long-term order that actually landed on a LNGTRM tab. */
+    var hit = {}; plan.per.forEach(function (p) { Object.keys(p.ltOrders).forEach(function (o) { hit[o] = 1; }); });
+    var hitList = Object.keys(hit);
+    if (hitList.length) {
+      setStage("Looking up long-term orders\u2026", 0.9);
+      var info = {};
+      try {
+        (await query(orderInfoSql(hitList))).forEach(function (r) { var n = String(r.order_num); if (!info[n]) info[n] = { customer: r.customer || "", name: r.order_name || "" }; });
+      } catch (e) {
+        Diag.warn("run", "long-term order lookup failed", errText(e));
+        hitList.forEach(function (n) { var x = excl.info[n]; if (x && x.found && !info[n]) info[n] = { customer: x.customer, name: x.name }; });
+        warnings.push("Customer and order description for the long-term orders could not be looked up (" + friendlyConnectorError(e) + ")" + (Object.keys(info).length ? ", so the list on this page was used where it had them." : ", so those columns are blank."));
+      }
+      plan.ltInfo = info;
+      var nf = hitList.filter(function (n) { return !info[n]; });
+      if (nf.length) warnings.push("No customer or description found for long-term order" + (nf.length === 1 ? " " : "s ") + nf.join(", ") + ".");
+    }
+    var bytes = buildReportFile(plan), filename = reportFileName(r0.label.file || r0.label.key);
+    var result = { kind: kind, so: r0.label.key, order: { name: r0.label.name, status: r0.label.status }, plan: plan, items: items, skipped: skipped,
+      longterm: longterm, warnings: warnings, bytes: bytes, filename: filename, at: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 100) / 10, lines: r0.lines };
+    run.last = result;
+    setStage("Done in " + result.seconds + " s.", 1);
+    Diag.info("run", "built " + filename + ": " + plan.tabs.length + " tabs, " + bytes.length + " bytes", { tabs: plan.tabs.map(function (t) { return t.name + ":" + t.rows.length; }) });
+    renderResult(result);
+    saveFile(result, true);
+    armClear();
+  } catch (e) {
+    Diag.error("run", "UES aging failed", errText(e));
+    runMsg("bad", "The report did not finish: " + friendlyConnectorError(e));
+    setStage("Stopped.", 0);
+  } finally { run.busy = false; refreshControls(); }
+}
+
+function runReport(so) {
+  return executeRun("so", async function (longterm) {
+    Diag.info("run", "UES aging started for sales order " + so, { longterm: longterm });
+    setStage("Finding sales order " + so + "\u2026", 0.02);
+    var warnings = [];
+    var lines = await query(soLinesSql(so));
+    if (!lines.length) { runMsg("bad", "No sales order " + so + " in Rental Advantage. Check the number: this takes the Used Sales order (sale invoice number), not a rental contract."); return null; }
+    var orderIds = {}; lines.forEach(function (l) { orderIds[l.order_id] = 1; });
+    if (Object.keys(orderIds).length > 1) warnings.push("More than one order carries sale number " + so + "; every line from all of them was used.");
+    var head = lines[0];
+    if (Number(head.order_type_id) !== 9) warnings.push("Order " + so + " is a " + (ORDER_TYPE[head.order_type_id] || "type " + head.order_type_id) + " order, not a USED order. The report ran anyway.");
+
+    /* Items in order of first appearance. A line with no active barcodes (boxes, pallets, cords) has nothing to age and is skipped. */
+    var items = [], skipped = [], seenItem = {};
+    lines.forEach(function (l) {
+      var id = String(l.item_id); if (seenItem[id]) return; seenItem[id] = 1;
+      if (Number(l.active_barcodes) > 0) items.push({ itemId: Number(l.item_id), title: l.title, description: l.description, qty: Number(l.quantity) || 0, activeBarcodes: Number(l.active_barcodes), rawRows: [], caseRows: [], usedRows: [] });
+      else skipped.push({ title: l.title, description: l.description, qty: Number(l.quantity) || 0 });
+    });
+    if (!items.length) { runMsg("warn", "Order " + so + " has " + lines.length + " line(s) but none of the items have barcodes, so there is nothing to age."); return null; }
+    return { label: { key: so, name: head.name, status: ORDER_STATUS[head.order_status_id] || "" }, items: items, skipped: skipped, warnings: warnings, lines: lines.length };
+  });
+}
+
+/* Replace one code in the typed list (matched whole, any case) and keep every separator as typed. */
+function swapCode(text, oldCode, newCode) {
+  var done = false;
+  return String(text).split(/([,;\n\r]+)/).map(function (tok) {
+    if (!done && !/^[,;\n\r]+$/.test(tok) && tok.trim().toLowerCase() === oldCode.toLowerCase()) { done = true; return tok.replace(tok.trim(), newCode); }
+    return tok;
+  }).join("");
+}
+/* The code being typed is whatever follows the last separator. */
+function currentToken() {
+  var v = $("item-input").value, m = v.match(/^([\s\S]*[,;\n\r]\s*)([^,;\n\r]*)$/);
+  return m ? { prefix: m[1], term: m[2].trim() } : { prefix: "", term: v.trim() };
+}
+function runItems(raw) {
+  return executeRun("item", async function (longterm) {
+    var p = parseItemCodes(raw);
+    if (p.bad.length) { runMsg("warn", "Not a usable item code: " + p.bad.join(", ") + ". Codes are up to 60 characters, separated by commas or new lines."); return null; }
+    if (!p.codes.length) { runMsg("warn", "Enter an item code."); return null; }
+    if (p.codes.length > MAX_ITEM_CODES) { runMsg("warn", "That is " + p.codes.length + " item codes; the limit is " + MAX_ITEM_CODES + " per report."); return null; }
+    var codes = p.codes;
+    Diag.info("run", "UES aging started for " + codes.length + " item(s): " + codes.join(", "), { longterm: longterm });
+    setStage("Finding " + (codes.length === 1 ? "item " + codes[0] : codes.length + " items") + "\u2026", 0.02);
+    var found = {};
+    (await query(itemExactSql(codes))).forEach(function (r) { var k = String(r.title).toLowerCase(); if (!found[k]) found[k] = r; });
+    var unknown = codes.filter(function (c) { return !found[c.toLowerCase()]; });
+    if (unknown.length) {
+      /* Nothing runs until every code is real: a report that quietly leaves one out would look complete. */
+      var box = runMsg("warn", unknown.length === 1 ? "No item is coded exactly \u201c" + unknown[0] + "\u201d. Nothing was run." : unknown.length + " of the codes are not exact matches. Nothing was run.");
+      var shown = unknown.slice(0, 6);
+      for (var u = 0; u < shown.length; u++) {
+        let term = shown[u];
+        setStage("Looking for close matches to " + shown[u] + "\u2026", 0.3);
+        var cands = [];
+        try { cands = (await query(itemLookupSql(term))).filter(function (r) { return Number(r.active_barcodes) > 0; }); } catch (e) { Diag.warn("item", "candidate lookup failed", errText(e)); }
+        var row = el("div", "msg " + (cands.length ? "info" : "bad")); row.style.marginTop = "6px";
+        row.appendChild(el("div", "", cands.length ? "\u201c" + shown[u] + "\u201d \u2014 did you mean (click to swap it in and run):" : "\u201c" + shown[u] + "\u201d \u2014 no close matches with barcodes."));
+        if (cands.length) {
+          var chips = el("div", "chips"); chips.style.marginTop = "8px";
+          cands.forEach(function (r) {
+            var b = el("button", "chip ok", r.title + " \u00b7 " + (r.description || "").slice(0, 40) + " \u00b7 " + r.active_barcodes + " bc");
+            b.type = "button"; b.style.cursor = "pointer"; b.title = r.description || "";
+            b.addEventListener("click", function () { var v = swapCode($("item-input").value, term, r.title); $("item-input").value = v; runItems(v); });
+            chips.appendChild(b);
+          });
+          row.appendChild(chips);
+        }
+        box.appendChild(row);
+      }
+      if (unknown.length > shown.length) box.appendChild(el("div", "dim", "\u2026and " + (unknown.length - shown.length) + " more not shown: " + unknown.slice(shown.length).join(", ")));
+      return null;
+    }
+    var items = [], skipped = [];
+    codes.forEach(function (c) {
+      var r = found[c.toLowerCase()];
+      if (Number(r.active_barcodes) > 0) items.push({ itemId: Number(r.item_id), title: r.title, description: r.description, qty: 0, activeBarcodes: Number(r.active_barcodes), rawRows: [], caseRows: [], usedRows: [] });
+      else skipped.push({ title: r.title, description: r.description, qty: 0 });
+    });
+    if (!items.length) { runMsg("warn", (skipped.length === 1 ? skipped[0].title + " has" : "None of those items have") + " no active barcodes, so there is nothing to age."); return null; }
+    var titles = items.map(function (i) { return i.title; });
+    return { label: { key: titles.join(", "), file: itemsFileKey(titles), name: items.length === 1 ? items[0].description || "" : items.length + " items", status: "" }, items: items, skipped: skipped, warnings: [], lines: items.length };
+  });
+}
+
+$("item-form").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var raw = $("item-input").value;
+  if (!parseItemCodes(raw).codes.length && !parseItemCodes(raw).bad.length) { runMsg("warn", "Enter an item code.", "item"); return; }
+  runItems(raw);
+});
+
+function tile(cls, k, v, s) {
+  var t = el("div", "tile" + (cls ? " " + cls : "")); t.appendChild(el("div", "k", k)); t.appendChild(el("div", "v", String(v)));
+  if (s) t.appendChild(el("div", "s", s)); return t;
+}
+function renderResult(r) {
+  var body = $("result-body"); body.textContent = "";
+  $("card-result").hidden = false;
+  $("result-when").textContent = new Date(r.at).toLocaleString();
+  var head = el("div", "so-head");
+  head.appendChild(el("span", "so-num", r.so));
+  head.appendChild(el("span", "so-name", (r.order.name || "").trim()));
+  if (r.order.status) head.appendChild(el("span", "chip pending", r.order.status));
+  body.appendChild(head);
+
+  var per = r.plan.per, sum = function (k) { return per.reduce(function (a, p) { return a + p[k]; }, 0); };
+  var tiles = el("div", "tiles");
+  tiles.appendChild(tile("", "Items run", per.length, r.kind === "item" && !r.skipped.length ? (per.length === 1 ? "single item" : "all had barcodes") : r.skipped.length ? r.skipped.length + " skipped (no barcodes)" : "every line had barcodes"));
+  tiles.appendChild(tile("", "Barcodes", sum("total"), sum("main") + " on the main tabs"));
+  tiles.appendChild(tile("lt", "Long-term moved", sum("lngtrm"), r.longterm.length + " order" + (r.longterm.length === 1 ? "" : "s") + " on the list"));
+  tiles.appendChild(tile("ues", "Used-sale rows", sum("ues"), "moved to UESCONFRMD"));
+  tiles.appendChild(tile("", "Current Case", sum("cased"), "Tested barcodes with a case"));
+  body.appendChild(tiles);
+
+  if (r.warnings.length) r.warnings.forEach(function (w) { var m = el("div", "msg warn", w); m.style.marginTop = "0"; m.style.marginBottom = "10px"; body.appendChild(m); });
+
+  var tl = el("div", "tabs-line"); tl.appendChild(el("span", "lbl", "Tabs in the file, left to right"));
+  r.plan.tabs.forEach(function (t) { tl.appendChild(el("span", "xtab" + (t.kind === "lngtrm" ? " lt" : t.kind === "ues" ? " ues" : ""), t.name + " (" + t.rows.length + ")")); });
+  body.appendChild(tl);
+
+  body.appendChild(el("div", "sec-title", "By item"));
+  var wrap = el("div", "tablewrap"), t = el("table"), thead = el("thead"), hr = el("tr");
+  [["Item", ""], ["Description", ""], ["Barcodes", "num"], ["Main tab", "num"], ["LNGTRM", "num"], ["UESCONFRMD", "num"], ["Tested + case", "num"], ["Status on main tab", ""]].forEach(function (h) { hr.appendChild(el("th", h[1], h[0])); });
+  thead.appendChild(hr); t.appendChild(thead);
+  var tb = el("tbody");
+  per.forEach(function (p) {
+    var tr = el("tr");
+    tr.appendChild(el("td", "code", p.title)); tr.appendChild(el("td", "desc", p.description || ""));
+    tr.appendChild(el("td", "num", String(p.total))); tr.appendChild(el("td", "num", String(p.main)));
+    tr.appendChild(el("td", "num", p.lngtrm ? String(p.lngtrm) : "—")); tr.appendChild(el("td", "num", p.ues ? String(p.ues) : "—"));
+    tr.appendChild(el("td", "num", String(p.cased)));
+    var st = el("td"), chips = el("div", "chips");
+    Object.keys(p.statuses).sort().forEach(function (s) { chips.appendChild(el("span", "chip pending", s + " " + p.statuses[s])); });
+    st.appendChild(chips); tr.appendChild(st); tb.appendChild(tr);
+  });
+  var tot = el("tr", "total");
+  tot.appendChild(el("td", "", "Total")); tot.appendChild(el("td", "", ""));
+  ["total", "main", "lngtrm", "ues", "cased"].forEach(function (k) { tot.appendChild(el("td", "num", String(sum(k)))); });
+  tot.appendChild(el("td", "", "")); tb.appendChild(tot);
+  t.appendChild(tb); wrap.appendChild(t); body.appendChild(wrap);
+
+  var ltHits = {}; per.forEach(function (p) { Object.keys(p.ltOrders).forEach(function (o) { ltHits[o] = (ltHits[o] || 0) + p.ltOrders[o]; }); });
+  var hitKeys = Object.keys(ltHits);
+  if (hitKeys.length) {
+    body.appendChild(el("div", "sec-title", "Long-term rows moved, by order"));
+    var chips2 = el("div", "chips");
+    hitKeys.sort().forEach(function (o) { var inf = r.plan.ltInfo && r.plan.ltInfo[o]; chips2.appendChild(el("span", "chip warn", o + " × " + ltHits[o] + (inf && inf.customer ? " · " + inf.customer : ""))); });
+    body.appendChild(chips2);
+  }
+  if (r.skipped.length) {
+    body.appendChild(el("div", "sec-title", "Skipped, no barcodes"));
+    var sl = el("div", "dim"); sl.style.fontSize = "12.5px"; sl.style.lineHeight = "1.6";
+    sl.textContent = r.skipped.map(function (s) { return s.title + " (" + s.description + ", qty " + s.qty + ")"; }).join("  ·  ");
+    body.appendChild(sl);
+  }
+
+  var act = el("div", "result-actions");
+  var dl = el("button", "btn primary", "Download " + r.filename); dl.type = "button"; dl.id = "dl-btn";
+  dl.addEventListener("click", function () { saveFile(r, false); });
+  act.appendChild(dl);
+  act.appendChild(el("span", "dim", (r.bytes.length / 1024).toFixed(0) + " KB · built in " + r.seconds + " s from live Rental Advantage data"));
+  body.appendChild(act);
+  try { $("card-result").scrollIntoView({ block: "nearest" }); } catch (e) {}
+}
+
+async function saveFile(r, auto) {
+  var dl = caps.dl;
+  if (!dl) { if (!auto) toast("Saving files is not available in this view."); else runMsg("warn", "Saving files is not available in this view, so the workbook could not be offered."); return; }
+  try {
+    var blob = new Blob([r.bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    await dl.save({ filename: r.filename, data: blob });
+    toast(r.filename + " saved.", "ok"); Diag.info("run", "saved " + r.filename);
+  } catch (e) {
+    Diag.warn("run", "save did not complete", errText(e));
+    if (e && e.code === "declined") { if (!auto) toast("Not saved."); }
+    else if (e && (e.code === "rejected_extension" || e.code === "extension_not_enabled")) toast(".xlsx downloads are not enabled in this view.");
+    else if (e && e.code === "rate_limited") toast("A save prompt is already open. Answer it first, then press Download.");
+    else toast("The save did not complete: " + errText(e));
+  }
+}
+
+/* ---------- item code type-ahead ---------- */
+var sg = { seq: 0, timer: null, rows: [], on: -1, cache: {} };
+function sgClose() { var ul = $("item-suggest"); ul.hidden = true; ul.textContent = ""; sg.rows = []; sg.on = -1; $("item-input").setAttribute("aria-expanded", "false"); }
+function sgHighlight(parent, text, term) {
+  var i = text.toLowerCase().indexOf(term.toLowerCase());
+  if (i < 0 || !term) { parent.textContent = text; return; }
+  parent.appendChild(document.createTextNode(text.slice(0, i)));
+  parent.appendChild(el("mark", "", text.slice(i, i + term.length)));
+  parent.appendChild(document.createTextNode(text.slice(i + term.length)));
+}
+function sgRender(rows, term, note) {
+  var ul = $("item-suggest"); ul.textContent = ""; sg.rows = rows; sg.on = -1;
+  if (!rows.length) { ul.appendChild(el("li", "none", note || "No items with barcodes match \u201c" + term + "\u201d")); }
+  rows.forEach(function (r, i) {
+    var li = el("li"); li.setAttribute("role", "option"); li.id = "sg-" + i;
+    var c = el("span", "c"); sgHighlight(c, r.title, term); li.appendChild(c);
+    var d = el("span", "d"); sgHighlight(d, r.description || "", term); li.appendChild(d);
+    li.appendChild(el("span", "n", r.active_barcodes + " active barcode" + (Number(r.active_barcodes) === 1 ? "" : "s")));
+    li.addEventListener("mousedown", function (ev) { ev.preventDefault(); sgPick(i); });   // mousedown, so the input keeps focus and the blur handler does not eat the click
+    ul.appendChild(li);
+  });
+  ul.hidden = false; $("item-input").setAttribute("aria-expanded", "true");
+}
+function sgPick(i) { var r = sg.rows[i]; if (!r) return; var t = currentToken(); $("item-input").value = t.prefix + r.title + ", "; sgClose(); $("item-input").focus(); }
+function sgMove(d) {
+  if (!sg.rows.length) return;
+  sg.on = (sg.on + d + sg.rows.length) % sg.rows.length;
+  Array.prototype.forEach.call($("item-suggest").children, function (li, i) { li.classList.toggle("on", i === sg.on); });
+  var li = $("sg-" + sg.on); if (li) { $("item-input").setAttribute("aria-activedescendant", li.id); try { li.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+}
+async function sgFetch(term) {
+  var my = ++sg.seq;
+  if (sg.cache[term]) { if (my === sg.seq) sgRender(sg.cache[term], term); return; }
+  if (!caps.mcp || run.busy) { sgClose(); return; }
+  try {
+    var rows = await query(itemSuggestSql(term));
+    sg.cache[term] = rows;
+    if (my !== sg.seq || document.activeElement !== $("item-input")) return;     // a newer keystroke or a blur superseded this answer
+    sgRender(rows, term);
+  } catch (e) {
+    Diag.warn("item", "suggestions failed", errText(e));
+    if (my === sg.seq && document.activeElement === $("item-input")) sgRender([], term, "Suggestions are unavailable (" + friendlyConnectorError(e) + "). You can still type the full code and run it.");
+  }
+}
+$("item-input").addEventListener("input", function () {
+  clearTimeout(sg.timer);
+  var term = currentToken().term;
+  if (term.length < 2 || term.length > 60 || /[\\]/.test(term)) { sg.seq++; sgClose(); return; }
+  sg.timer = setTimeout(function () { sgFetch(term); }, 250);
+});
+$("item-input").addEventListener("keydown", function (ev) {
+  var open = !$("item-suggest").hidden;
+  if (ev.key === "ArrowDown") { if (open) { ev.preventDefault(); sgMove(1); } else if (currentToken().term.length >= 2) sgFetch(currentToken().term); }
+  else if (ev.key === "ArrowUp" && open) { ev.preventDefault(); sgMove(-1); }
+  else if (ev.key === "Enter" && open && sg.on >= 0) { ev.preventDefault(); sgPick(sg.on); }
+  else if (ev.key === "Escape" && open) { ev.preventDefault(); sgClose(); }
+});
+$("item-input").addEventListener("blur", function () { sg.seq++; setTimeout(sgClose, 120); });
+$("item-form").addEventListener("submit", function () { clearTimeout(sg.timer); sg.seq++; sgClose(); }, true);
+
+/* ============================ keep-alive ============================ */
+var KA_MS = 420000, KA_TICK = 30000, KA_STALL = 90000, KA_WAKE_RETRY = 60000;
+var KA_FATAL = { needs_reauth: 1, server_not_connected: 1, selection_required: 1, not_in_manifest: 1, blocked_by_policy: 1, approval_required: 1, not_granted: 1, capability_disabled: 1, capability_removed: 1 };
+var ka = { last: 0, startedAt: 0, inFlight: false, ok: null, detail: "not run yet", count: 0, fails: 0, suspended: null, wokeAt: 0 };
+function kaOn() { return lsGet(KEEPALIVE_KEY) !== "off"; }
+function kaSet(on) { if (on) lsDel(KEEPALIVE_KEY); else lsSet(KEEPALIVE_KEY, "off"); if (on) ka.suspended = null; renderKa(); }
+async function kaPing(manual) {
+  if (ka.inFlight) return;
+  if (!manual && (!kaOn() || ka.suspended)) return;
+  if (manual) ka.suspended = null;
+  if (!caps.mcp) { ka.ok = false; ka.detail = "the connector capability is not available in this view"; ka.last = Date.now(); renderKa(); return; }
+  if (run.busy && !manual) return;           // a report is already keeping the connection warm
+  ka.inFlight = true; ka.startedAt = Date.now(); var t0 = ka.startedAt;
+  try {
+    var rows = await query("SELECT 1 AS ok -- mll ues keep-alive " + t0);
+    ka.count++; ka.ok = rows.length > 0; ka.suspended = null;
+    if (ka.ok) { ka.fails = 0; ka.detail = "connection warm, answered in " + (Date.now() - t0) + " ms"; } else ka.detail = "answered, but the payload shape was unexpected";
+  } catch (e) {
+    var code = e && e.code ? String(e.code) : "", msg = (e && e.message) || "call failed";
+    ka.ok = false; ka.fails++; ka.detail = (code ? code + ": " : "") + msg;
+    if (SESSION_RE.test(msg + " " + code)) {
+      var already = ka.suspended === "session";
+      ka.suspended = "session";
+      ka.detail = "the connector’s session with Rental Advantage has expired. Reconnect “Rental Advantage DB” in Settings › Connectors, then press Ping now. Reloading this page will not fix it. (" + msg + ")";
+      if (!already) toast("Rental Advantage connector session expired. Reconnect it in Settings › Connectors.");
+    } else if (KA_FATAL[code]) { ka.suspended = code; ka.detail += " (paused, because retrying cannot fix this)"; }
+  }
+  ka.inFlight = false; ka.last = Date.now(); renderKa();
+}
+function kaTick() {
+  if (ka.inFlight) { if (Date.now() - ka.startedAt > KA_STALL) ka.inFlight = false; return; }
+  if (!kaOn() || ka.suspended || !caps.mcp) return;
+  if (Date.now() - ka.last >= KA_MS) kaPing(false);
+}
+function kaWake() {
+  if (ka.suspended === "session" && !ka.inFlight && Date.now() - ka.wokeAt >= KA_WAKE_RETRY) { ka.wokeAt = Date.now(); kaPing(true); return; }
+  kaTick();
+}
+function ago(ms) { var s = Math.max(0, Math.round(ms / 1000)); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; }
+function drow(host, name, cls, chipText, detail) {
+  var r = el("div", "drow"), c = el("span", "chip " + cls, chipText), n = el("span", "name", name), d = el("span", "detail");
+  if (typeof detail === "string") d.textContent = detail; else d.appendChild(detail);
+  r.appendChild(c); r.appendChild(n); r.appendChild(d); host.appendChild(r);
+}
+function renderKa() {
+  var host = $("diag-keepalive"); if (!host) return; host.textContent = "";
+  var on = kaOn(), sus = ka.suspended;
+  var seg = el("span", "seg"), bOn = el("button", on ? "on" : "", "On"), bOff = el("button", on ? "" : "on", "Off");
+  bOn.type = bOff.type = "button";
+  bOn.addEventListener("click", function () { kaSet(true); kaTick(); toast("Keep-alive on. It pings every 7 minutes while this page is open."); });
+  bOff.addEventListener("click", function () { kaSet(false); toast("Keep-alive off. The connection may drop after 10 idle minutes."); });
+  seg.appendChild(bOn); seg.appendChild(bOff);
+  drow(host, "Keep-alive", on ? (sus ? "warn" : "ok") : "pending", on ? (sus ? "PAUSED" : "ON") : "OFF", seg);
+  drow(host, "Interval", "pending", "7 MIN", "the server closes idle connections at 600 s, which leaves about 3 minutes of margin");
+  drow(host, "Last ping", ka.ok === null ? "pending" : ka.ok ? "ok" : "bad", ka.ok === null ? "…" : ka.ok ? "OK" : "FAIL", ka.last ? ago(Date.now() - ka.last) + " · " + ka.detail : ka.detail);
+  drow(host, "Pings this session", "pending", String(ka.count), ka.fails ? ka.fails + " consecutive failure(s)" : "no failures since the last success");
+}
+$("diag-ka-ping").addEventListener("click", function () { kaPing(true); });
+setInterval(kaTick, KA_TICK);
+try { document.addEventListener("visibilitychange", function () { if (!document.hidden) kaWake(); }); window.addEventListener("focus", kaWake); window.addEventListener("online", kaWake); } catch (e) {}
+
+/* ============================ diagnostics ============================ */
+var CHECKS = [
+  { id: "runtime", name: "Artifact runtime" }, { id: "mcp", name: "Connector capability" }, { id: "db", name: "DB round-trip (SELECT 1)" },
+  { id: "downloads", name: "Downloads capability" }, { id: "list", name: "Exclusion list" }, { id: "user", name: "Your access" }
+];
+var checkState = {};
+function setCheck(id, status, detail) { checkState[id] = { status: status, detail: detail || "" }; renderChecks(); }
+function renderChecks() {
+  var host = $("diag-checks"); if (!host) return; host.textContent = "";
+  CHECKS.forEach(function (c) {
+    var st = checkState[c.id] || { status: "pending", detail: "" };
+    drow(host, c.name, st.status, st.status === "ok" ? "PASS" : st.status === "bad" ? "FAIL" : st.status === "warn" ? "WARN" : "…", st.detail);
+  });
+}
+async function runChecks() {
+  CHECKS.forEach(function (c) { setCheck(c.id, "pending", ""); });
+  var has = !!(window.claude && typeof window.claude.use === "function");
+  setCheck("runtime", has ? "ok" : "bad", has ? "window.claude.use available" : "window.claude is missing: this is not open inside the claude.ai viewer");
+  setCheck("mcp", caps.mcp ? "ok" : "bad", caps.mcp ? "namespace resolved" : "not granted or not served on this view");
+  setCheck("downloads", caps.dl ? "ok" : "bad", caps.dl ? "namespace resolved (no test file offered)" : "capability resolved null");
+  if (excl.loaded) setCheck("list", "ok", Object.keys(excl.docs).length + " order(s) loaded" + (canChangeList() ? ", you can change it" : ", read only for you"));
+  else setCheck("list", caps.db ? "warn" : "bad", excl.error || (caps.db ? "still loading" : "the shared database is not available in this view"));
+  if (caps.user) setCheck("user", "ok", caps.canEdit === null ? "signed in; edit level not reported" : caps.canEdit ? "editor or owner: can change the exclusion list" : "viewer: can run reports and read the list");
+  else setCheck("user", "warn", "user capability not available; the page will try writes and let the store decide");
+  if (!caps.mcp) { setCheck("db", "bad", "connector unavailable"); return; }
+  var t0 = Date.now();
+  try { var rows = await query("SELECT 1 AS ok"); setCheck("db", rows.length ? "ok" : "warn", rows.length ? "connector answered in " + (Date.now() - t0) + " ms" : "answered with an unexpected payload"); }
+  catch (e) { setCheck("db", "bad", friendlyConnectorError(e)); }
+}
+var checksRan = false;
+function renderDiag() {
+  $("diag-envline").textContent = "v" + APP_VERSION + " · " + (IS_BETA ? "BETA channel" : "Production") + " · build " + APP_BUILD + " · production baseline v" + PROD_BASELINE_VERSION +
+    " · connector calls " + mcpQ.total + ", " + mcpQ.queuedBehind + " queued behind another";
+  var log = $("diag-changelog"); log.textContent = "";
+  CHANGELOG.forEach(function (e) { var d = el("div"); d.appendChild(el("strong", "", "v" + e.v + " (" + e.date + "): ")); d.appendChild(document.createTextNode(e.desc)); log.appendChild(d); });
+  renderKa(); renderLog();
+  if (!checksRan) { checksRan = true; runChecks(); } else renderChecks();
+}
+$("diag-run").addEventListener("click", function () { runChecks(); });
+$("diag-log-copy").addEventListener("click", function () {
+  var text = Diag.entries.map(function (e) { return e.text; }).join("\n");
+  try { navigator.clipboard.writeText(text).then(function () { toast("Run log copied."); }, function () { toast("Copy was blocked. Select the log text and copy it by hand."); }); }
+  catch (e) { toast("Copy was blocked. Select the log text and copy it by hand."); }
+});
+
+/* ============================ boot ============================ */
+(function boot() {
+  $("build-stamp").textContent = "v" + APP_VERSION + " · " + APP_BUILD;
+  if (!IS_BETA) $("env-badge").style.display = "none";
+  var st = lsGet(THEME_KEY);
+  if (st === "dark" || st === "light") applyTheme(st, false); else $("theme-icon").textContent = effectiveTheme() === "dark" ? "☾" : "☀";
+  lsDel(LAST_SO_KEY); lsDel(LAST_ITEM_KEY);       // earlier builds remembered the last entries; the boxes now always start empty
+  renderExcl(); renderChecks();
+  activate(lsGet(LAST_TAB_KEY) || "run");
+  initCaps().catch(function (e) { Diag.error("caps", "start-up failed", errText(e)); caps.ready = true; refreshControls(); });
+})();
+
+</script>
+
+</body></html>

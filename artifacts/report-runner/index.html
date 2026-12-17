@@ -1,0 +1,686 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL Report Runner",
+  "schemaVersion": 1,
+  "description": "MLL Report Runner — one place to run Dave's accounting report skills. Each report has its own parameter panel; Run fires the \"MLL Report Runner\" scheduled task, which starts a Claude session on Dave's Mac that runs the skill and saves the .xlsx to ~/Desktop/Claude/Current Reports (prior version archived). Copy prompt is the fallback. Also the Accounting Hub's Reports tab.",
+  "mcpServerNames": [
+    "Claude Code Remote",
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Report Runner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="mll-app-css">
+/* House style: the same tokens, appbar, filter bar, KPI tiles and modal as the other
+   Accounting Hub modules (Manufacturing v1.3.0 is the reference). */
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; --navy: #1F4E79; --teal: #2C7873; --slate: #5C4D8C;
+  --de-t: #1F6B2A; --de-f: #e2f7e2; --de-b: #c3e3c4; --nj-t: #00588d; --nj-f: #dcf4ff; --nj-b: #b9dffa; --nv-t: #7c08c3; --nv-f: #f5ebff; --nv-b: #e1d1f7; --mc-t: #8f1d2b; --mc-f: #ffe7e7; --mc-b: #fccbcb; --tn-t: #6b7280; --tn-f: #f3f4f6; --tn-b: #e3e5e8; }
+[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; --navy: #3A6CA0; --teal: #3E9A93; --slate: #8273B8;
+  --de-t: #8bd08f; --de-f: #132915; --de-b: #264729; --nj-t: #4b9bcf; --nj-f: #0b2536; --nj-b: #19435d; --nv-t: #cba1fa; --nv-f: #281d34; --nv-b: #46355a; --mc-t: #f0737f; --mc-f: #36191a; --mc-b: #5c2f31; --tn-t: #8b9199; --tn-f: #1f2226; --tn-b: #303439; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #6B7280; }
+.refresh-box.ok .dot { background: #10B981; }
+.refresh-box.bad .dot { background: #EF4444; }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+button.ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; }
+button.ghost:hover { border-color: var(--ml-red); color: var(--ml-red); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--ml-red); outline-offset: 2px; }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label.lbl, .field .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"], .field input[type="number"], .field input[type="date"], .field input[type="month"], .field select { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; min-width: 0; }
+.field input[type="text"]#search { min-width: 240px; }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+html.mll-fb-collapsed .filterbar, html.mll-fb-collapsed .kpis { display: none !important; }
+#btn-filters[aria-expanded="false"] { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.4); }
+#btn-filters .fb-caret { display: inline-block; font-size: 9px; margin-left: 5px; opacity: 0.8; transition: transform 0.15s; }
+#btn-filters[aria-expanded="false"] .fb-caret { transform: rotate(-90deg); }
+main.content { flex: 1; padding: 16px 22px 60px; overflow: auto; min-width: 0; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 16px; box-shadow: var(--shadow); min-width: 150px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--ml-red)); }
+.kpi .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.kpi .k-value { font-size: 20px; font-weight: 600; margin-top: 4px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.section-title { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 12px; }
+.section-title h2 { font-size: 15px; font-weight: 650; margin: 0; }
+.section-title .note { font-size: 12px; color: var(--muted); }
+/* ---- report cards: one per skill ---- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-bottom: 26px; align-items: start; }
+.rcard { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-width: 0; }
+.rcard header { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.rcard .rc-top { display: flex; align-items: baseline; gap: 8px; }
+.rcard h3 { font-size: 14px; font-weight: 650; margin: 0; }
+.rcard .cadence { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 8px; border-radius: 9px; background: var(--gray-fill); color: var(--gray-text); white-space: nowrap; }
+.rcard .skill { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.rcard .desc { font-size: 12.5px; color: var(--text); margin: 2px 0 0; }
+.rcard .params { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; align-content: flex-start; }
+.rcard .params .field { flex: 1 1 140px; }
+.rcard .params .field.wide { flex: 1 1 100%; }
+.rcard .params .noparams { font-size: 12px; color: var(--muted); }
+.rcard .out { font-size: 11px; color: var(--muted); padding: 0 16px 8px; overflow-wrap: anywhere; }
+.rcard .out code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--text); }
+.rcard footer { padding: 10px 16px 12px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 9px 9px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rcard .rstatus { font-size: 11.5px; color: var(--muted); flex: 1 1 100%; min-height: 16px; }
+.rcard .rstatus.ok { color: var(--green-text); } .rcard .rstatus.bad { color: var(--red-text); } .rcard .rstatus.busy { color: var(--yellow-text); }
+.rcard .param-err { color: var(--red-text); font-size: 11.5px; flex: 1 1 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 9px 3px 6px; border-radius: 12px; border: 1px solid var(--border); background: var(--input-bg); cursor: pointer; user-select: none; }
+.chk input { margin: 0; }
+.chk.site-de { color: var(--de-t); background: var(--de-f); border-color: var(--de-b); }
+.chk.site-nj { color: var(--nj-t); background: var(--nj-f); border-color: var(--nj-b); }
+.chk.site-nv { color: var(--nv-t); background: var(--nv-f); border-color: var(--nv-b); }
+.chk.site-mc { color: var(--mc-t); background: var(--mc-f); border-color: var(--mc-b); }
+.chk.site-tn { color: var(--tn-t); background: var(--tn-f); border-color: var(--tn-b); }
+.cat-box { max-height: 132px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 6px; background: var(--input-bg); }
+.cat-box[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+/* ---- recent runs ---- */
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow-x: auto; }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { background: var(--header-row-bg); border-bottom: 1px solid var(--border); padding: 9px 11px; text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody td { padding: 8px 11px; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
+table.grid td.mono { font-family: ui-monospace, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap; }
+.badge.ok { background: var(--green-fill); color: var(--green-text); }
+.badge.warn { background: var(--yellow-fill); color: var(--yellow-text); }
+.badge.bad { background: var(--red-fill); color: var(--red-text); }
+.badge.gray { background: var(--gray-fill); color: var(--gray-text); }
+.empty-state { padding: 26px; text-align: center; color: var(--muted); font-size: 12.5px; }
+.howto { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 14px 0 0; max-width: 900px; }
+.howto strong { color: var(--text); }
+/* ---- modal ---- */
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 720px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.modal-card textarea { width: 100%; min-height: 220px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); resize: vertical; }
+.modal-card .mbtns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 320px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+.kvs .v { overflow-wrap: anywhere; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+@media (max-width: 640px) {
+  header.appbar { padding: 10px 14px; } main.content { padding: 12px 14px 48px; } .filterbar, .summary-strip { padding: 8px 14px; }
+  .cards { grid-template-columns: 1fr; } .field input[type="text"]#search { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">Reports</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box" id="runner-box" title="State of the MLL Report Runner scheduled task"><span class="dot"></span><span id="runner-label">Runner not checked</span></div>
+    <button id="check-btn" title="Look up the runner task and its last run">&#8635; Check runner</button>
+    <button id="theme-btn" title="Toggle light/dark"><span id="theme-icon">&#9728;</span></button>
+    <button id="btn-filters" type="button" aria-expanded="true" aria-controls="filterbar" title="Hide the search bar and the headline tiles to give the report cards more room">Filters<span class="fb-caret">&#9660;</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+  </div>
+</header>
+
+<div class="filterbar" id="filterbar">
+  <div class="field">
+    <label class="lbl" for="search">Find a report</label>
+    <input type="text" id="search" placeholder="Name, skill or keyword&hellip;" />
+  </div>
+  <div class="field">
+    <label class="lbl" for="cadence">Show</label>
+    <select id="cadence">
+      <option value="all" selected>All reports</option>
+      <option value="params">Needs parameters</option>
+      <option value="none">One click (no parameters)</option>
+    </select>
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip">
+  <span><strong id="ss-count">8</strong> accounting report skills</span>
+  <span>Saves to <strong>~/Desktop/Claude/Current Reports</strong> on your Mac, prior version archived</span>
+  <span>Runs through <strong>MLL Report Runner</strong></span>
+</div>
+
+<main class="content" id="content">
+  <div class="kpis" id="kpis"></div>
+  <div class="section-title"><h2>Run a report</h2><span class="note">Set the parameters, then Run. Copy prompt gives you the same request to paste into a Claude chat.</span></div>
+  <div class="cards" id="cards"></div>
+  <div class="section-title"><h2>Recent runs</h2><span class="note">Started from this browser</span></div>
+  <div class="table-wrap"><table class="grid" id="runs-table"><thead><tr><th>Started</th><th>Report</th><th>Parameters</th><th>Status</th><th>Run</th></tr></thead><tbody id="runs-body"></tbody></table></div>
+  <p class="howto"><strong>How a run works.</strong> Run fires the <em>MLL Report Runner</em> scheduled task. That starts a fresh Claude session tied to your Mac, which runs the skill with the parameters you set here and saves the workbook to Current Reports, moving any same-named file to Archive first. Most reports land within a few minutes. Your Mac must be awake with the Claude app open. If it is not, the session still builds the report and leaves it in that run&rsquo;s conversation (claude.ai &rsaquo; Code &rsaquo; Scheduled tasks). <strong>Started</strong> means the session began; this page cannot see when the file is written, so check Current Reports for the result.</p>
+</main>
+</div>
+
+<div class="modal" id="prompt-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+  <div class="modal-card">
+    <header><h2 id="prompt-title">Prompt for a Claude chat</h2><button class="x" data-close="prompt-modal" aria-label="Close">&times;</button></header>
+    <div class="body">
+      <p style="margin:0 0 8px;font-size:12.5px;color:var(--muted)">This browser blocked automatic copying. The text is selected; press Ctrl+C / &#8984;C, then paste it into a Claude chat.</p>
+      <textarea id="prompt-text" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="diag-modal" role="dialog" aria-modal="true" aria-labelledby="diag-title">
+  <div class="modal-card">
+    <header><h2 id="diag-title">Diagnostics</h2><button class="x" data-close="diag-modal" aria-label="Close">&times;</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div class="mbtns">
+        <button class="ghost" id="diag-check">Check runner</button>
+        <button class="ghost" id="diag-test" title="Starts a runner session that checks the connector, your Mac and the skills, and writes no file">Send test run</button>
+        <button class="ghost" id="diag-copy">Copy log</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:12px 0 6px">Log</p>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<script id="mll-app">
+"use strict";
+const APP_VERSION = "1.0.0";
+const APP_BUILD = "2026-10-01";
+const MLL_ENV = "beta";
+const IS_BETA = MLL_ENV === "beta";
+const KEY_NS = "mll_reports_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const RUNS_KEY = KEY_NS + "runs_v1";
+const PARAMS_KEY = KEY_NS + "params_v1";
+
+/* The scheduled task every Run fires. It was created 2026-10-01 bound to Dave's Mac;
+   its prompt maps each skill's questions onto the PARAMS sent here. */
+const RUNNER_ID = "trig_01XeP4ZbZW563HmAk3uH9p14";
+const RUNNER_NAME = "MLL Report Runner (Accounting Hub)";
+const CCR_SERVER = "Claude Code Remote";
+const DB_SERVER = "Rental Advantage DB";
+const SITES = ["DE", "NJ", "NV", "MC", "TN"];
+const FALLBACK_CATS = ["ACCESSORIES","ASTERA","CABLE","CABLEACCESSORIES","CABLEFEEDERPKG","CASE","CONSOLES","CONVFIXT","DIAGNOSTICS","DISTRO","FOLLOWSPOT","GRIPGEAR","HARDWARE","LADDER","LAMPS","LEDLIGHT","LENSTUBES","LIFTS","MOTORS","MOVLIGHT","NETWORKING","RIGGING","SMKANDEFF","SPECIALTY","STROBES","TRUSS","TV-FILM"];
+
+/* ===================== diagnostics log ===================== */
+const Diag = (function () {
+  const lines = [];
+  function add(level, area, msg) {
+    const t = new Date().toISOString().slice(11, 19);
+    lines.push(t + " " + level.toUpperCase().padEnd(5) + " [" + area + "] " + msg);
+    if (lines.length > 300) lines.shift();
+    const el = document.getElementById("diag-log");
+    if (el && document.getElementById("diag-modal").classList.contains("open")) el.textContent = lines.join("\n");
+  }
+  return { info: (a, m) => add("info", a, m), warn: (a, m) => add("warn", a, m), error: (a, m) => add("error", a, m), dump: () => lines.join("\n") };
+})();
+Diag.info("boot", "MLL Report Runner v" + APP_VERSION + " (" + MLL_ENV + ") starting");
+
+/* ===================== small helpers ===================== */
+const $ = (id) => document.getElementById(id);
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function pad(n) { return String(n).padStart(2, "0"); }
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function mdy(s) { if (!s) return ""; const [y, m, d] = s.split("-"); return m + "-" + d + "-" + y.slice(2); }
+function toast(msg, kind) {
+  const t = document.createElement("div");
+  t.className = "toast" + (kind ? " " + kind : "");
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+/* ===================== theme ===================== */
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || "light"; } catch (e) { return "light"; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); const i = $("theme-icon"); if (i) i.textContent = t === "dark" ? "☾" : "☀"; }
+
+/* ===================== periods (same vocabulary as the hub's date-driven tabs) ===================== */
+function computePreset(p) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const mk = (yy, mm, dd) => new Date(yy, mm, dd);
+  const q = Math.floor(m / 3);
+  let s, e = now;
+  switch (p) {
+    case "this-month": s = mk(y, m, 1); break;
+    case "last-month": s = mk(y, m - 1, 1); e = mk(y, m, 0); break;
+    case "this-quarter": s = mk(y, q * 3, 1); break;
+    case "last-quarter": s = mk(y, q * 3 - 3, 1); e = mk(y, q * 3, 0); break;
+    case "last-6-full": s = mk(y, m - 6, 1); e = mk(y, m, 0); break;
+    case "last-12-full": s = mk(y, m - 12, 1); e = mk(y, m, 0); break;
+    case "ytd": s = mk(y, 0, 1); break;
+    case "last-year": s = mk(y - 1, 0, 1); e = mk(y - 1, 11, 31); break;
+    case "last-12": s = mk(y - 1, m, now.getDate()); break;
+    default: return null;
+  }
+  return { start: iso(s), end: iso(e) };
+}
+const PERIOD_OPTS = [["last-month", "Last Month"], ["this-month", "This Month"], ["last-quarter", "Last Quarter"], ["this-quarter", "This Quarter"], ["last-6-full", "Last 6 Full Months"], ["last-12-full", "Last 12 Full Months"], ["ytd", "Year to Date"], ["last-year", "Last Calendar Year"], ["last-12", "Last 12 Months"], ["custom", "Custom Range…"]];
+function lastMonthYM() { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth() - 1, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+
+/* ===================== report catalog =====================
+   One entry per accounting report skill. `params` drives the card's form;
+   collect() turns the form into the PARAMS object the runner prompt expects. */
+const REPORTS = [
+  { key: "outstanding-po-report", name: "Outstanding POs", cadence: "Weekly",
+    desc: "All open equipment POs, deferred, credit-card and prepayment POs, the CapEx summary, and one tab per vendor with this year’s PO activity.",
+    out: "Outstanding_POs_<date>.xlsx",
+    params: [{ id: "capex_budget", label: "CapEx budget ($)", type: "number", def: 5000000, min: 0, step: 1000 }] },
+  { key: "manufacturing-orders-report", name: "Manufacturing Orders", cadence: "Monthly",
+    desc: "Every Manufacturing Order in the month with its linked component PO, side by side, by location.",
+    out: "Manufacturing Orders <Month> <Year>.xlsx",
+    params: [{ id: "month", label: "Month", type: "month", def: lastMonthYM }] },
+  { key: "po-barcode-receiving-report", name: "PO Barcode Receiving", cadence: "On demand",
+    desc: "Every barcode created against one PO, with the dollar value assigned on its receiving transaction.",
+    out: "PO_<number>_Barcode_Receiving_<date>.xlsx",
+    params: [{ id: "po_number", label: "PO number", type: "text", def: "", placeholder: "e.g. 730570", required: true, pattern: /^\d{3,8}$/, patternMsg: "Enter the PO number as digits only." }] },
+  { key: "sub-rentals-written", name: "Sub-Rentals Written", cadence: "On demand",
+    desc: "Every sub-rental PO dated in the window, any status: vendor, equipment, site and ItemCode summaries, featured fixtures, and one tab per vendor.",
+    out: "Sub_Rentals_<start>_to_<end>.xlsx",
+    params: [{ id: "period", label: "PO date window", type: "period", def: "ytd" }] },
+  { key: "used-shipped-report", name: "Used Items Shipped", cadence: "Weekly",
+    desc: "Used sale orders shipped in the last 7 days, with the standing category and item exclusions.",
+    out: "Used Items Shipped <M-D-YYYY>.xlsx", params: [] },
+  { key: "ror-report", name: "ROR Report", cadence: "On demand",
+    desc: "Return on replacement by item and category for any site combination, in the Rental Advantage ROR layout.",
+    out: "Current Reports/ROR Report/…xlsx",
+    params: [{ id: "period", label: "Date range (whole months)", type: "period", def: "last-12-full" },
+             { id: "sites", label: "Sites", type: "sites", def: ["DE", "NJ", "NV", "MC"] },
+             { id: "categories", label: "Categories", type: "cats", def: ["ALL"] }] },
+  { key: "rental-budget-vs-actual", name: "Rental Budget vs Actual", cadence: "Monthly",
+    desc: "Rental revenue net of credits against budget, by month, quarter and full year, with a per-site tab. Closed months at actual, open months at booked pipeline.",
+    out: "Rental Budget vs Actual <year>.xlsx",
+    params: [{ id: "year", label: "Calendar year", type: "year", def: null }] },
+  { key: "rental-inventory-count-sheets", name: "Inventory Count Sheets", cadence: "On demand",
+    desc: "Every active rental item with quantity owned above zero: Barcodes and Hand Counts tabs for all locations, then DE, NJ, NV and MC.",
+    out: "Rental_Inventory_Barcodes_HandCounts_<date>.xlsx", params: [] }
+];
+
+let CATS = FALLBACK_CATS.slice();
+let catsSource = "built-in list";
+const saved = lsGet(PARAMS_KEY, {});
+
+function yearOptions() {
+  const y = new Date().getFullYear(), m = new Date().getMonth();
+  const dflt = m === 0 ? y - 1 : y;          // the skill's own default: January reports the prior year
+  let h = '<option value="">Default (' + dflt + ")</option>";
+  for (let yy = y; yy >= 2021; yy--) h += '<option value="' + yy + '">' + yy + "</option>";
+  return h;
+}
+function fieldHtml(r, p) {
+  const id = r.key + "__" + p.id, sv = (saved[r.key] || {})[p.id];
+  if (p.type === "number" || p.type === "text") {
+    const v = sv != null ? sv : (typeof p.def === "function" ? p.def() : p.def);
+    return '<div class="field"><label class="lbl" for="' + id + '">' + esc(p.label) + (p.required ? " *" : "") + "</label>"
+      + '<input type="' + p.type + '" id="' + id + '" value="' + esc(v) + '"' + (p.placeholder ? ' placeholder="' + esc(p.placeholder) + '"' : "")
+      + (p.min != null ? ' min="' + p.min + '"' : "") + (p.step ? ' step="' + p.step + '"' : "") + (p.type === "text" ? ' inputmode="numeric" autocomplete="off"' : "") + " /></div>";
+  }
+  if (p.type === "month") {
+    const v = sv || p.def();
+    return '<div class="field"><label class="lbl" for="' + id + '">' + esc(p.label) + '</label><input type="month" id="' + id + '" value="' + esc(v) + '" max="' + lastMonthYM().slice(0, 4) + '-12" /></div>';
+  }
+  if (p.type === "year") {
+    return '<div class="field"><label class="lbl" for="' + id + '">' + esc(p.label) + '</label><select id="' + id + '">' + yearOptions() + "</select></div>";
+  }
+  if (p.type === "period") {
+    const pv = (sv && sv.preset) || p.def;
+    const rng = pv === "custom" ? { start: sv.start, end: sv.end } : computePreset(pv);
+    let o = ""; PERIOD_OPTS.forEach(([v, l]) => { o += '<option value="' + v + '"' + (v === pv ? " selected" : "") + ">" + l + "</option>"; });
+    return '<div class="field"><label class="lbl" for="' + id + '">' + esc(p.label) + '</label><select id="' + id + '" data-period="' + r.key + '">' + o + "</select></div>"
+      + '<div class="field"><label class="lbl" for="' + id + '_s">Start</label><input type="date" id="' + id + '_s" min="2021-03-01" value="' + esc(rng ? rng.start : "") + '" /></div>'
+      + '<div class="field"><label class="lbl" for="' + id + '_e">End</label><input type="date" id="' + id + '_e" min="2021-03-01" value="' + esc(rng ? rng.end : "") + '" /></div>';
+  }
+  if (p.type === "sites") {
+    const sel = sv || p.def;
+    let h = '<div class="field wide"><span class="lbl">' + esc(p.label) + '</span><div class="chips" id="' + id + '">';
+    SITES.forEach(s => { h += '<label class="chk site-' + s.toLowerCase() + '"><input type="checkbox" value="' + s + '"' + (sel.includes(s) ? " checked" : "") + " />" + s + (s === "TN" ? " (closed)" : "") + "</label>"; });
+    return h + "</div></div>";
+  }
+  if (p.type === "cats") {
+    const sel = sv || p.def, all = sel.includes("ALL");
+    let h = '<div class="field wide"><span class="lbl">' + esc(p.label) + '</span><label class="chk" style="align-self:flex-start"><input type="checkbox" id="' + id + '_all"' + (all ? " checked" : "") + " />All categories</label>"
+      + '<div class="cat-box chips" id="' + id + '" aria-disabled="' + (all ? "true" : "false") + '">';
+    CATS.forEach(c => { h += '<label class="chk"><input type="checkbox" value="' + esc(c) + '"' + (!all && sel.includes(c) ? " checked" : "") + " />" + esc(c) + "</label>"; });
+    return h + "</div></div>";
+  }
+  return "";
+}
+function renderCards() {
+  const q = ($("search").value || "").trim().toLowerCase(), cad = $("cadence").value;
+  let h = "", n = 0;
+  REPORTS.forEach(r => {
+    const hay = (r.name + " " + r.key + " " + r.desc + " " + r.cadence).toLowerCase();
+    if (q && !hay.includes(q)) return;
+    if (cad === "params" && !r.params.length) return;
+    if (cad === "none" && r.params.length) return;
+    n++;
+    h += '<section class="rcard" id="card-' + r.key + '" data-key="' + r.key + '">'
+      + '<header><div class="rc-top"><h3>' + esc(r.name) + '</h3><span class="cadence">' + esc(r.cadence) + "</span></div>"
+      + '<span class="skill">' + esc(r.key) + '</span><p class="desc">' + esc(r.desc) + "</p></header>"
+      + '<div class="params">' + (r.params.length ? r.params.map(p => fieldHtml(r, p)).join("") : '<span class="noparams">No parameters. One click runs it.</span>') + "</div>"
+      + '<div class="out">Saves as <code>' + esc(r.out) + "</code></div>"
+      + '<footer><button class="primary" data-run="' + r.key + '">Run report</button><button class="ghost" data-copy="' + r.key + '">Copy prompt</button>'
+      + '<span class="rstatus" id="st-' + r.key + '"></span></footer></section>';
+  });
+  $("cards").innerHTML = h || '<div class="empty-state">No report matches that search.</div>';
+  $("ss-count").textContent = n === REPORTS.length ? String(n) : n + " of " + REPORTS.length;
+  REPORTS.forEach(r => { const p = r.params.find(x => x.type === "year"); if (p) { const el = $(r.key + "__" + p.id), sv = (saved[r.key] || {})[p.id]; if (el && sv) el.value = sv; } });
+}
+
+/* read a card's form into the runner's PARAMS; returns {params, label} or {error} */
+function collect(r) {
+  const out = {}, bits = [];
+  for (const p of r.params) {
+    const id = r.key + "__" + p.id;
+    if (p.type === "number") {
+      const v = $(id).value.trim();
+      if (v === "" || isNaN(+v) || +v < 0) return { error: p.label + " must be a positive number." };
+      out[p.id] = +v; bits.push(p.label.replace(/ \(\$\)/, "") + " $" + (+v).toLocaleString());
+    } else if (p.type === "text") {
+      const v = $(id).value.trim();
+      if (p.required && !v) return { error: p.label + " is required." };
+      if (v && p.pattern && !p.pattern.test(v)) return { error: p.patternMsg };
+      if (v) { out[p.id] = v; bits.push(p.label + " " + v); }
+    } else if (p.type === "month") {
+      const v = $(id).value;
+      if (!/^\d{4}-\d{2}$/.test(v)) return { error: "Pick a month." };
+      if (v < "2021-03") return { error: "Months before March 2021 are outside the reporting history." };
+      out.month = v; bits.push(v);
+    } else if (p.type === "year") {
+      const v = $(id).value; if (v) { out.year = +v; bits.push(v); } else bits.push("default year");
+    } else if (p.type === "period") {
+      const s = $(id + "_s").value, e = $(id + "_e").value;
+      if (!s || !e) return { error: "Set both a start and an end date." };
+      if (s > e) return { error: "The start date is after the end date." };
+      if (s < "2021-03-01") return { error: "Dates before 03-01-21 are outside the reporting history." };
+      out.start = s; out.end = e; bits.push(mdy(s) + " → " + mdy(e));
+    } else if (p.type === "sites") {
+      const v = [...document.querySelectorAll("#" + CSS.escape(id) + " input:checked")].map(i => i.value);
+      if (!v.length) return { error: "Pick at least one site." };
+      out.sites = v; bits.push(v.join("+"));
+    } else if (p.type === "cats") {
+      if ($(id + "_all").checked) { out.categories = ["ALL"]; bits.push("all categories"); }
+      else {
+        const v = [...document.querySelectorAll("#" + CSS.escape(id) + " input:checked")].map(i => i.value);
+        if (!v.length) return { error: "Pick at least one category, or tick All categories." };
+        out.categories = v; bits.push(v.length <= 3 ? v.join(", ") : v.length + " categories");
+      }
+    }
+  }
+  return { params: out, label: bits.join(" · ") || "—" };
+}
+function rememberForm(r) {
+  const s = {};
+  r.params.forEach(p => {
+    const id = r.key + "__" + p.id, el = $(id);
+    if (p.type === "period") s[p.id] = { preset: el.value, start: $(id + "_s").value, end: $(id + "_e").value };
+    else if (p.type === "sites") s[p.id] = [...document.querySelectorAll("#" + CSS.escape(id) + " input:checked")].map(i => i.value);
+    else if (p.type === "cats") s[p.id] = $(id + "_all").checked ? ["ALL"] : [...document.querySelectorAll("#" + CSS.escape(id) + " input:checked")].map(i => i.value);
+    else if (el) s[p.id] = el.value;
+  });
+  saved[r.key] = s; lsSet(PARAMS_KEY, saved);
+}
+
+/* ===================== connector calls ===================== */
+let mcpNs, mcpTried = false;
+async function getMcp() {
+  if (mcpTried) return mcpNs;
+  mcpTried = true;
+  try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; }
+  catch (e) { mcpNs = null; Diag.error("mcp", "claude.use(mcp) threw: " + (e && e.message)); }
+  Diag.info("mcp", mcpNs ? "mcp capability available" : "mcp capability NOT available in this view");
+  return mcpNs;
+}
+/* a connector result's JSON: payload when the runtime parsed it, else the first {...} in the text */
+function resultJson(r) {
+  if (r && r.payload && typeof r.payload === "object") return r.payload;
+  const t = r && Array.isArray(r.content) ? r.content.filter(b => b && b.type === "text").map(b => b.text).join("\n") : "";
+  const i = t.indexOf("{");
+  if (i < 0) return { _text: t };
+  for (let j = t.lastIndexOf("}"); j > i; j = t.lastIndexOf("}", j - 1)) {
+    try { return Object.assign(JSON.parse(t.slice(i, j + 1)), { _text: t }); } catch (e) {}
+  }
+  return { _text: t };
+}
+function errText(e) {
+  const code = e && e.code ? e.code : "", msg = e && e.message ? e.message : String(e);
+  if (code === "not_granted" || code === "server_not_connected" || code === "needs_reauth")
+    return "The “" + CCR_SERVER + "” connector is not available to this page (" + code + "). Allow it when asked, or use Copy prompt.";
+  return (code ? code + ": " : "") + msg;
+}
+async function fireRunner(text) {
+  const mcp = await getMcp();
+  if (!mcp) throw Object.assign(new Error("This view has no connector access. Use Copy prompt instead."), { code: "no_mcp" });
+  const r = await mcp.callTool(CCR_SERVER, "fire_trigger", { trigger_id: RUNNER_ID, text: text }, { cache: false });
+  return resultJson(r);
+}
+
+/* ===================== runs ===================== */
+function newRunId() { const d = new Date(); return "R" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + "-" + Math.random().toString(36).slice(2, 5); }
+function runText(runId, key, params) { return "RUN " + runId + "\nSKILL: " + key + "\nPARAMS: " + JSON.stringify(params); }
+function chatPrompt(r, params) {
+  const lines = ["Run the " + r.key + " skill for me now. Don't ask me any questions; use these parameters:"];
+  const keys = Object.keys(params);
+  if (!keys.length) lines.push("- no parameters (use the skill's defaults)");
+  keys.forEach(k => lines.push("- " + k + ": " + (Array.isArray(params[k]) ? params[k].join(", ") : params[k])));
+  lines.push("", "Save the finished .xlsx to ~/Desktop/Claude/Current Reports (or the subfolder the skill names). Move any existing file with the same name to ~/Desktop/Claude/Archive first.");
+  return lines.join("\n");
+}
+function runs() { return lsGet(RUNS_KEY, []); }
+function saveRuns(a) { lsSet(RUNS_KEY, a.slice(0, 30)); }
+function renderRuns() {
+  const a = runs();
+  if (!a.length) { $("runs-body").innerHTML = '<tr><td colspan="5"><div class="empty-state">No runs from this browser yet. Pick a report above and press Run report.</div></td></tr>'; return; }
+  $("runs-body").innerHTML = a.map(x => {
+    const b = x.status === "started" ? '<span class="badge ok">Started</span>' : x.status === "failed" ? '<span class="badge bad">Not started</span>' : x.status === "test" ? '<span class="badge gray">Test run</span>' : '<span class="badge warn">Sending</span>';
+    const when = new Date(x.at);
+    return "<tr><td>" + esc(when.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit" }) + " " + when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })) + "</td><td><strong>" + esc(x.name) + "</strong></td><td>" + esc(x.label)
+      + "</td><td>" + b + (x.err ? '<div style="font-size:11px;color:var(--red-text);margin-top:3px">' + esc(x.err) + "</div>" : "") + '</td><td class="mono">' + esc(x.id) + (x.session ? "<br>" + esc(x.session) : "") + "</td></tr>";
+  }).join("");
+}
+function renderKpis(runner) {
+  const a = runs(), today = iso(new Date());
+  const todayN = a.filter(x => x.status === "started" && x.at.slice(0, 10) === today).length;
+  const last = a.find(x => x.status === "started");
+  const lr = runner && runner.last_run;
+  $("kpis").innerHTML =
+    '<div class="kpi" style="--accent:var(--navy)"><div class="k-label">Reports available</div><div class="k-value">' + REPORTS.length + '</div><div class="k-sub">' + REPORTS.filter(r => r.params.length).length + " take parameters</div></div>"
+    + '<div class="kpi" style="--accent:var(--teal)"><div class="k-label">Runs started today</div><div class="k-value">' + todayN + '</div><div class="k-sub">from this browser</div></div>'
+    + '<div class="kpi" style="--accent:var(--slate)"><div class="k-label">Last run from here</div><div class="k-value" style="font-size:15px">' + (last ? esc(last.name) : "None yet") + '</div><div class="k-sub">' + (last ? esc(new Date(last.at).toLocaleString()) : "—") + "</div></div>"
+    + '<div class="kpi" style="--accent:' + (runner ? (runner.enabled ? "var(--green-text)" : "var(--red-text)") : "var(--gray-text)") + '"><div class="k-label">Runner task</div><div class="k-value" style="font-size:15px">' + (runner ? (runner.enabled ? "Enabled" : "Disabled") : "Not checked") + '</div><div class="k-sub">' + (lr && lr.fired_at ? "Last fired " + esc(new Date(lr.fired_at).toLocaleString()) : "Press Check runner") + "</div></div>";
+}
+
+const busy = {};
+async function onRun(key) {
+  const r = REPORTS.find(x => x.key === key), st = $("st-" + key);
+  if (busy[key]) return;
+  const c = collect(r);
+  if (c.error) { st.className = "rstatus bad"; st.textContent = c.error; return; }
+  rememberForm(r);
+  busy[key] = true;
+  const btn = document.querySelector('[data-run="' + key + '"]'); if (btn) btn.disabled = true;
+  const id = newRunId(), entry = { id, key, name: r.name, label: c.label, at: new Date().toISOString(), status: "sending" };
+  const a = runs(); a.unshift(entry); saveRuns(a); renderRuns();
+  st.className = "rstatus busy"; st.textContent = "Starting the runner…";
+  Diag.info("run", id + " " + key + " " + JSON.stringify(c.params));
+  try {
+    const res = await fireRunner(runText(id, key, c.params));
+    entry.status = "started"; entry.session = res.session_id || "";
+    st.className = "rstatus ok";
+    st.textContent = "Started " + new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) + ". The workbook lands in Current Reports when the run finishes.";
+    Diag.info("run", id + " started" + (entry.session ? " session " + entry.session : ""));
+    toast(r.name + " started", "success");
+  } catch (e) {
+    entry.status = "failed"; entry.err = errText(e);
+    st.className = "rstatus bad"; st.textContent = "Not started: " + entry.err;
+    Diag.error("run", id + " failed: " + entry.err);
+  }
+  const b = runs(); const i = b.findIndex(x => x.id === id); if (i >= 0) b[i] = entry; saveRuns(b);
+  renderRuns(); renderKpis(lastRunner);
+  setTimeout(() => { busy[key] = false; if (btn) btn.disabled = false; }, 4000);
+}
+async function onCopy(key) {
+  const r = REPORTS.find(x => x.key === key), st = $("st-" + key);
+  const c = collect(r);
+  if (c.error) { st.className = "rstatus bad"; st.textContent = c.error; return; }
+  rememberForm(r);
+  const text = chatPrompt(r, c.params);
+  try {
+    await navigator.clipboard.writeText(text);
+    st.className = "rstatus ok"; st.textContent = "Prompt copied. Paste it into a Claude chat in this project.";
+  } catch (e) {
+    $("prompt-text").value = text; openModal("prompt-modal");
+    setTimeout(() => { $("prompt-text").focus(); $("prompt-text").select(); }, 30);
+    st.className = "rstatus"; st.textContent = "Copy the selected prompt from the dialog.";
+  }
+}
+
+/* ===================== runner status ===================== */
+let lastRunner = null;
+async function checkRunner(quiet) {
+  const box = $("runner-box"), lbl = $("runner-label");
+  lbl.textContent = "Checking…"; box.className = "refresh-box";
+  try {
+    const mcp = await getMcp();
+    if (!mcp) throw Object.assign(new Error("no connector access in this view"), { code: "no_mcp" });
+    const res = resultJson(await mcp.callTool(CCR_SERVER, "list_triggers", { limit: 50, recurring: false }, { cache: false }));
+    const t = (res.data || []).find(x => x.id === RUNNER_ID);
+    if (!t) throw new Error("the runner task " + RUNNER_ID + " was not found — it may have been deleted");
+    lastRunner = t;
+    box.className = "refresh-box " + (t.enabled ? "ok" : "bad");
+    lbl.textContent = t.enabled ? "Runner ready" : "Runner disabled";
+    Diag.info("runner", "found " + t.id + " enabled=" + t.enabled + (t.last_run ? " last_run " + t.last_run.status + " @ " + t.last_run.fired_at : ""));
+    if (!quiet) toast(t.enabled ? "Runner is ready" : "Runner task is disabled", t.enabled ? "success" : "error");
+  } catch (e) {
+    lastRunner = null; box.className = "refresh-box bad"; lbl.textContent = "Runner unreachable";
+    Diag.error("runner", errText(e));
+    if (!quiet) toast("Could not reach the runner: " + errText(e), "error");
+  }
+  renderKpis(lastRunner); renderDiag();
+}
+
+/* categories for the ROR card, live from Rental Advantage (falls back to a built-in list) */
+async function loadCats() {
+  try {
+    const mcp = await getMcp(); if (!mcp) return;
+    const q = "SELECT ic.title FROM mli_item_categories ic WHERE ic.is_active=1 AND ic.title NOT IN ('OBSOLETE','RETIRED','CLEARANCE','OFFICE','MARKETING','SALEITEMS','PRODUCTION','SKIDS') AND EXISTS (SELECT 1 FROM mli_items i WHERE i.item_category_id=ic.id AND i.is_rent_item=1 AND i.is_active=1) ORDER BY ic.title -- mll reports cats";
+    const res = resultJson(await mcp.callTool(DB_SERVER, "mysql_query", { query: q }));
+    const list = (res.rows || []).map(x => x.title).filter(Boolean);
+    if (list.length) { CATS = list; catsSource = "Rental Advantage (" + list.length + ")"; renderCards(); Diag.info("cats", list.length + " rental categories loaded"); }
+  } catch (e) { Diag.warn("cats", "category list from RA failed, using the built-in list: " + errText(e)); }
+}
+
+/* ===================== modals + diagnostics ===================== */
+function openModal(id) { $(id).classList.add("open"); if (id === "diag-modal") { renderDiag(); $("diag-log").textContent = Diag.dump(); } }
+function closeModal(id) { $(id).classList.remove("open"); }
+function renderDiag() {
+  const rows = [["Version", APP_VERSION + " (" + APP_BUILD + ") · " + MLL_ENV], ["Runtime", (window.claude && typeof window.claude.use === "function") ? "claude.use present" : "no claude runtime (outside the viewer)"],
+    ["Runner task", RUNNER_NAME + " · " + RUNNER_ID], ["Runner state", lastRunner ? (lastRunner.enabled ? "enabled" : "DISABLED") + (lastRunner.last_run ? " · last run " + lastRunner.last_run.status.replace("ROUTINE_RUN_STATUS_", "") + " @ " + new Date(lastRunner.last_run.fired_at).toLocaleString() : "") : "not checked"],
+    ["Connectors", CCR_SERVER + " (fire_trigger, list_triggers) · " + DB_SERVER + " (mysql_query, ROR categories only)"], ["ROR categories", catsSource], ["URL", location.href.slice(0, 80)]];
+  $("diag-kvs").innerHTML = rows.map(([k, v]) => '<span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + "</span>").join("");
+}
+
+/* ===================== wiring ===================== */
+function boot() {
+  applyTheme(getStoredTheme());
+  $("ver-label").textContent = "v" + APP_VERSION;
+  if (IS_BETA) $("beta-badge").style.display = "inline-block";
+  renderCards(); renderRuns(); renderKpis(null);
+  $("search").addEventListener("input", renderCards);
+  $("cadence").addEventListener("change", renderCards);
+  $("cards").addEventListener("click", e => {
+    const run = e.target.closest("[data-run]"); if (run) { onRun(run.getAttribute("data-run")); return; }
+    const cp = e.target.closest("[data-copy]"); if (cp) onCopy(cp.getAttribute("data-copy"));
+  });
+  $("cards").addEventListener("change", e => {
+    const t = e.target;
+    if (t.matches("select[data-period]")) {
+      const rng = computePreset(t.value);
+      if (rng) { $(t.id + "_s").value = rng.start; $(t.id + "_e").value = rng.end; }
+    } else if (t.matches('input[type="date"]') && /__period_[se]$/.test(t.id)) {
+      const sel = $(t.id.replace(/_[se]$/, "")); if (sel) sel.value = "custom";
+    } else if (t.id && t.id.endsWith("_all")) {
+      const box = $(t.id.slice(0, -4)); if (box) box.setAttribute("aria-disabled", t.checked ? "true" : "false");
+    }
+    const card = t.closest(".rcard"); if (card) { const st = $("st-" + card.getAttribute("data-key")); if (st && st.classList.contains("bad")) { st.className = "rstatus"; st.textContent = ""; } }
+  });
+  $("theme-btn").addEventListener("click", () => { const t = getStoredTheme() === "dark" ? "light" : "dark"; setStoredTheme(t); applyTheme(t); });
+  $("check-btn").addEventListener("click", () => checkRunner(false));
+  $("diag-btn").addEventListener("click", () => openModal("diag-modal"));
+  $("diag-check").addEventListener("click", () => checkRunner(false));
+  $("diag-test").addEventListener("click", async () => {
+    const id = newRunId(), entry = { id, key: "__test__", name: "Runner test", label: "checks only, no file", at: new Date().toISOString(), status: "sending" };
+    try { const res = await fireRunner(runText(id, "__test__", { skills: REPORTS.map(r => r.key) })); entry.status = "test"; entry.session = res.session_id || ""; toast("Test run started", "success"); Diag.info("test", id + " started"); }
+    catch (e) { entry.status = "failed"; entry.err = errText(e); toast("Test run not started: " + entry.err, "error"); Diag.error("test", entry.err); }
+    const a = runs(); a.unshift(entry); saveRuns(a); renderRuns(); $("diag-log").textContent = Diag.dump();
+  });
+  $("diag-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(Diag.dump()); toast("Log copied", "success"); } catch (e) { toast("Copy blocked; select the log text instead.", "error"); } });
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.getAttribute("data-close"))));
+  document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModal(m.id); }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach(m => closeModal(m.id)); });
+  /* nothing touches a connector until the page has painted; categories first, then one quiet runner check */
+  setTimeout(() => { loadCats().then(() => checkRunner(true)); }, 1200);
+}
+window.MLLReports = { REPORTS, collect, computePreset, runText, chatPrompt, resultJson, RUNNER_ID };
+
+/* Filters collapse, the house pattern (Manufacturing v1.3.0): a root class, persisted. */
+(function () {
+  function wire() {
+    var btn = document.getElementById("btn-filters");
+    if (!btn) return;
+    var FK = KEY_NS + "filterbar_open";
+    function set(open) {
+      document.documentElement.classList.toggle("mll-fb-collapsed", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.title = open ? "Hide the search bar and the headline tiles to give the report cards more room" : "Show the search bar and the headline tiles";
+      try { localStorage.setItem(FK, open ? "1" : "0"); } catch (e) {}
+    }
+    var s = "1"; try { s = localStorage.getItem(FK) || "1"; } catch (e) {}
+    set(s !== "0");
+    btn.addEventListener("click", function () { set(document.documentElement.classList.contains("mll-fb-collapsed")); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
+})();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+</script>
+</body>
+</html>
+
+</body></html>

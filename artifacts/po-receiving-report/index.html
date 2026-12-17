@@ -1,0 +1,2024 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "MLL PO Receiving Report",
+  "schemaVersion": 1,
+  "description": "MLL PO Receiving Report — look up a PO number (equipment or purchase type) OR a vendor + date range and see everything received: item summary with values and dates, per-barcode detail (receive date, actual PO line cost, serial, site, received-by), and a hand-count reconciliation (ordered vs received vs variance). Styled multi-tab XLSX export + offline interactive HTML snapshot. v2.2.0 — barcode numbers and ItemCodes link straight into Rental Advantage (new tab); live on claude.ai Code artifacts: data through the artifact runtime's mcp capability (claude.use) on the shared \"Rental Advantage DB\" connector; exports via the downloads capability.",
+  "mcpTools": [
+    "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"
+  ],
+  "mcpServerNames": [
+    "Rental Advantage DB"
+  ]
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>PO Receiving Report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="mll-app-css">
+:root { color-scheme: light; --ml-red: #E30613; --ml-red-dark: #c9050f; --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8; --surface-hover: #FAF8F4; --surface-expanded: #FCF7F1; --border: #E2E0DA; --border-strong: #C8C6BD; --text: #1B1B1A; --muted: #6E6D68; --header-row-bg: #FAFAF8; --green-fill: #DFF3E0; --green-text: #1F6B2A; --yellow-fill: #FCEFC8; --yellow-text: #8C5800; --orange-fill: #FCE3C8; --orange-text: #9A4E00; --red-fill: #F8D7D7; --red-text: #9C1F1F; --gray-fill: #ECEAE4; --gray-text: #565551; --total-bg: #1B1B1A; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.18); --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06); --tooltip-bg: #1B1B1A; --tooltip-text: #FFFFFF; --input-bg: #FFFFFF; --navy: #1F4E79; --teal: #2C7873; --slate: #5C4D8C; }
+[data-theme="dark"] .site-pill { background: #1f2937; color: #cbd5e1; border-color: #334155; }
+[data-theme="dark"] .site-pill.site-de { background: #132915; color: #8bd08f; border-color: #264729; }
+[data-theme="dark"] .site-pill.site-nj { background: #0b2536; color: #4b9bcf; border-color: #19435d; }
+[data-theme="dark"] .site-pill.site-nv { background: #281d34; color: #cba1fa; border-color: #46355a; }
+[data-theme="dark"] .site-pill.site-mc { background: #36191a; color: #f0737f; border-color: #5c2f31; }
+[data-theme="dark"] .site-pill.site-fl, [data-theme="dark"] .site-pill.site-tn { background: #1f2226; color: #8b9199; border-color: #303439; }
+[data-theme="dark"] .site-dot { color: #F0A64A; }
+[data-theme="dark"] { color-scheme: dark; --ml-red: #f04347; --ml-red-dark: #E30613; --bg: #131312; --surface: #1E1E1C; --surface-2: #232321; --surface-hover: #2A2A27; --surface-expanded: #2D2A24; --border: #353431; --border-strong: #4A4944; --text: #ECECE6; --muted: #9A9994; --header-row-bg: #232321; --green-fill: #1F3A26; --green-text: #6FCE82; --yellow-fill: #3B2F12; --yellow-text: #F1BC4F; --orange-fill: #3E2A12; --orange-text: #EBA45A; --red-fill: #3A1F1F; --red-text: #F08484; --gray-fill: #2A2A27; --gray-text: #9A9994; --total-bg: #050505; --total-text: #FFFFFF; --backdrop: rgba(0,0,0,0.55); --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 4px 14px rgba(0,0,0,0.4); --tooltip-bg: #ECECE6; --tooltip-text: #1B1B1A; --input-bg: #2A2A27; --navy: #3A6CA0; --teal: #3E9A93; --slate: #8273B8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; line-height: 1.4; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+header.appbar { background: #000; color: #FFF; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--ml-red); flex-wrap: wrap; }
+.ml-brand { display: flex; align-items: center; gap: 14px; letter-spacing: 0.02em; }
+.ml-brand .logo { width: 48px; height: 48px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ml-brand .logo svg { width: 100%; height: 100%; display: block; }
+.ml-brand .subtitle { font-size: 13px; color: #ddd; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
+.ml-brand .ver { font-size: 10px; color: #999; margin-left: 4px; letter-spacing: 0.04em; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.refresh-box { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px; font-size: 11px; color: #ddd; text-transform: uppercase; letter-spacing: 0.08em; }
+.refresh-box .dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16,185,129,0.6); animation: pulse 2s infinite; }
+.refresh-box.off .dot { background: #6B7280; animation: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+button { font-family: inherit; font-size: 13px; padding: 6px 12px; border-radius: 3px; border: 1px solid transparent; cursor: pointer; background: rgba(255,255,255,0.08); color: #FFF; transition: background 0.15s; }
+button:hover { background: rgba(255,255,255,0.18); }
+header.appbar button { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #FFF; font-size: 12px; padding: 6px 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); color: #FFF; border-color: var(--ml-red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+button.primary:hover { background: var(--ml-red-dark); border-color: var(--ml-red-dark); }
+.filterbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label.lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 500; }
+.field input[type="text"], .field input[type="date"], .field select { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; }
+.field input[type="text"]#search { min-width: 220px; }
+.summary-strip { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 24px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.summary-strip strong { color: var(--text); font-weight: 600; }
+/* Filters collapse (2026-09-28): the controls and the headline KPI row fold
+   away; the summary strip deliberately does not — it is the scope readout.
+   On <html> because .kpis is rebuilt by innerHTML on every render. */
+html.mll-fb-collapsed .filterbar, html.mll-fb-collapsed .kpis { display: none !important; }
+#btn-filters[aria-expanded="false"] { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.4); }
+#btn-filters .fb-caret { display: inline-block; font-size: 9px; margin-left: 5px; opacity: 0.8; transition: transform 0.15s; }
+#btn-filters[aria-expanded="false"] .fb-caret { transform: rotate(-90deg); }
+.layout { display: flex; flex: 1; min-height: 0; }
+nav.sidebar { width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 14px 0; overflow-y: auto; }
+nav.sidebar .nav-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; padding: 12px 18px 5px; }
+nav.sidebar a { display: flex; align-items: center; gap: 8px; padding: 7px 18px; color: var(--text); text-decoration: none; font-size: 13px; cursor: pointer; border-left: 3px solid transparent; }
+nav.sidebar a:hover { background: var(--surface-hover); }
+nav.sidebar a.active { background: var(--surface-expanded); border-left-color: var(--ml-red); font-weight: 600; }
+nav.sidebar a .dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+nav.sidebar a .dot.navy { background: var(--navy); } nav.sidebar a .dot.teal { background: var(--teal); } nav.sidebar a .dot.slate { background: var(--slate); }
+nav.sidebar a .count { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+main.content { flex: 1; padding: 0 22px 60px; max-width: 100%; overflow: auto; min-width: 0; }
+.view-head { position: sticky; top: 0; z-index: 15; background: var(--bg); padding: 16px 0 10px; }
+.view-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; flex-wrap: wrap; }
+.view-title h1 { font-size: 19px; font-weight: 650; margin: 0; }
+.view-title .pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+.view-title .pill.navy { background: var(--navy); } .view-title .pill.teal { background: var(--teal); } .view-title .pill.slate { background: var(--slate); }
+.view-status { margin-left: auto; font-size: 19px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.view-status .vs-lbl { color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.view-status.st-good { color: var(--green-text); }
+.view-status.st-part { color: var(--yellow-text); }
+.view-status.st-bad { color: var(--red-text); }
+.view-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 16px; box-shadow: var(--shadow); min-width: 130px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent, var(--ml-red)); }
+.kpi .k-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+.kpi .k-value { font-size: 22px; font-weight: 600; margin-top: 4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .k-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.hdr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); padding: 12px 16px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 22px; font-size: 12.5px; }
+.hdr-card .hk { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.hdr-card .hv { font-weight: 600; margin-top: 1px; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: visible; box-shadow: var(--shadow); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.grid thead th { position: sticky; top: var(--vhh, 0px); z-index: 6; background: var(--header-row-bg); border-bottom: 1px solid var(--border); box-shadow: inset 0 -1px 0 var(--border); padding: 9px 11px; text-align: right; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; cursor: pointer; user-select: none; white-space: nowrap; }
+table.grid thead th.text-left { text-align: left; }
+table.grid thead th:hover { color: var(--ml-red); }
+table.grid thead th .sort-ind { display: inline-block; width: 0; height: 0; margin-left: 4px; vertical-align: middle; opacity: 0.4; }
+table.grid thead th.sort-asc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid var(--ml-red); opacity: 1; }
+table.grid thead th.sort-desc .sort-ind { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ml-red); opacity: 1; }
+table.grid tbody tr { border-bottom: 1px solid var(--border); }
+table.grid tbody tr:hover { background: var(--surface-hover); }
+table.grid tbody td { padding: 8px 11px; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid tbody td.text-left { text-align: left; white-space: normal; }
+table.grid tbody td.strong { font-weight: 600; }
+a.link { color: var(--ml-red); text-decoration: none; font-weight: 600; cursor: pointer; }
+a.link:hover { text-decoration: underline; }
+a.link.muted { color: var(--navy); }
+.neg { color: var(--red-text); }
+.pos { color: var(--green-text); }
+.zero { color: var(--muted); opacity: 0.5; }
+.total-row { background: var(--total-bg) !important; color: var(--total-text) !important; font-weight: 600; }
+.total-row td { color: var(--total-text) !important; padding: 9px 11px; }
+/* Vendor banding for the grouped Date Range summary. Deliberately quieter than
+   .total-row — a vendor subtotal is a divider inside the table, not its bottom line. */
+.vendor-row td { background: var(--surface-2) !important; color: var(--text) !important; font-weight: 700;
+  font-size: 11.5px; padding: 7px 11px; border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong); text-transform: uppercase; letter-spacing: 0.04em; }
+.vendor-row td .po-count { color: var(--muted); font-weight: 600; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.po-in-group td:first-child { padding-left: 24px; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+.badge.ok { background: var(--green-fill); color: var(--green-text); }
+.badge.warn { background: var(--yellow-fill); color: var(--yellow-text); }
+.badge.over { background: var(--orange-fill); color: var(--orange-text); }
+.badge.bad { background: var(--red-fill); color: var(--red-text); }
+.badge.gray { background: var(--gray-fill); color: var(--gray-text); }
+/* Location palette — house standard, claude/LOCATION_PALETTE.md. Same hexes and
+   the same .site-pill shape as CapEx, so a site reads identically in either tab.
+   Hard-coded rather than themed through the CSS variables above: these colours
+   ARE the standard, and a variable would invite a module to redefine one. */
+.site-pill { display: inline-block; min-width: 34px; text-align: center; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; background: #eef2f7; color: #33475e; border: 1px solid #d6dfea; }
+.site-pill.site-de { background: #e2f7e2; color: #1F6B2A; border-color: #c3e3c4; }
+.site-pill.site-nj { background: #dcf4ff; color: #00588d; border-color: #b9dffa; }
+.site-pill.site-nv { background: #f5ebff; color: #7c08c3; border-color: #e1d1f7; }
+.site-pill.site-mc { background: #ffe7e7; color: #8f1d2b; border-color: #fccbcb; }
+.site-pill.site-fl, .site-pill.site-tn { background: #f3f4f6; color: #6b7280; border-color: #e3e5e8; }
+/* Orange = "this value overrides the one you would expect". On CapEx that is a
+   PO line overriding its header; here it is a unit that has MOVED since it was
+   received, so Current Site is not the site it came in at. */
+.site-dot { margin-left: 3px; color: #B45309; font-weight: 900; }
+.site-split { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.site-split .sc { color: var(--muted); font-size: 11px; margin-left: 2px; }
+.crumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumb a { color: var(--ml-red); cursor: pointer; text-decoration: none; }
+.crumb a:hover { text-decoration: underline; }
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 30px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); max-width: 720px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #FFF; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.modal-card .body { padding: 16px 18px; overflow: auto; }
+.modal-card .x { background: transparent; border: 0; font-size: 22px; color: #FFF; cursor: pointer; line-height: 1; }
+.diag-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--text); }
+.kvs { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; margin-bottom: 12px; }
+.kvs .k { color: var(--muted); }
+.export-menu { position: relative; }
+.export-menu .menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 280px; padding: 6px 0; z-index: 30; }
+.export-menu .menu.open { display: block; }
+.export-menu .menu button { display: block; width: 100%; background: transparent; color: var(--text); text-align: left; padding: 8px 14px; border: none; border-radius: 0; font-size: 13px; }
+.export-menu .menu button:hover { background: var(--surface-hover); }
+.feat-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12.5px; }
+.loading-overlay { position: fixed; inset: 0; background: var(--bg); opacity: 0.97; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; z-index: 100; color: var(--text); }
+.loading-overlay.show { display: flex; }
+.loading-overlay .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--ml-red); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay .progress { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: var(--shadow); z-index: 200; max-width: 420px; }
+.toast.success { background: var(--green-text); color: #FFF; }
+.toast.error { background: var(--red-text); color: #FFF; }
+.empty-state { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
+.beta-badge { display: none; margin-left: 8px; padding: 2px 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; background: #F59E0B; color: #000; border-radius: 10px; text-transform: uppercase; }
+.sticky-header { position: sticky; top: 0; z-index: 50; background: var(--bg); box-shadow: 0 2px 6px rgba(0,0,0,0.10); }
+.mode-hide { display: none !important; }
+.ms { position: relative; }
+.ms > button { font-family: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); height: 30px; min-width: 120px; text-align: left; }
+.ms > button:hover { background: var(--surface-hover); }
+.ms .ms-panel { display: none; position: absolute; top: 100%; left: 0; margin-top: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); min-width: 170px; padding: 8px 10px; z-index: 40; }
+.ms .ms-panel.open { display: block; }
+.ms .ms-panel label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 4px 2px; cursor: pointer; white-space: nowrap; }
+.ms .ms-panel .ms-actions { display: flex; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.ms .ms-panel .ms-actions a { color: var(--ml-red); font-size: 11.5px; cursor: pointer; text-decoration: none; font-weight: 600; }
+.ms .ms-panel .ms-actions a:hover { text-decoration: underline; }
+@media (max-width: 860px) { .layout { flex-direction: column; } nav.sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; padding: 8px; } nav.sidebar .nav-group-label { width: 100%; } }
+</style>
+</head>
+<body>
+<div class="app">
+<header class="appbar">
+  <div class="ml-brand">
+    <span class="logo" aria-label="Main Light">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="200" height="200" fill="#000"/>
+        <rect x="20" y="20" width="160" height="160" fill="none" stroke="#E30613" stroke-width="9"/>
+        <text x="100" y="116" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="900" font-size="46" fill="#E30613" letter-spacing="2">MAIN</text>
+        <text x="100" y="158" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="500" font-size="22" fill="#FFFFFF" letter-spacing="6">LIGHT</text>
+      </svg>
+    </span>
+    <span class="subtitle">PO Receiving Report</span>
+    <span class="ver" id="ver-label"></span>
+    <span class="beta-badge" id="beta-badge">Beta</span>
+  </div>
+  <div class="actions">
+    <div class="refresh-box off" id="refresh-box" title="Last data pull from Rental Advantage"><span class="dot"></span><span id="refresh-label">Idle</span></div>
+    <button id="reload-btn" title="Re-run the current lookup">↻ Reload</button>
+    <div class="export-menu">
+      <button id="export-btn">Export ▾</button>
+      <div class="menu" id="export-menu">
+        <button data-export="xlsx-full">Full Report — XLSX (Summary + Barcodes + Hand Count)</button>
+        <button data-export="xlsx-view">This View — XLSX (current sheet)</button>
+        <button data-export="html">Interactive HTML — full report (offline)</button>
+      </div>
+    </div>
+    <button id="theme-btn" class="icon-only" title="Toggle light/dark"><span id="theme-icon">☀</span></button>
+    <button id="btn-filters" type="button" aria-expanded="true" aria-controls="filterbar" title="Hide the filters and the headline metrics to give the table more room">Filters<span class="fb-caret">▼</span></button>
+    <button id="diag-btn" title="Diagnostics">Diagnostics</button>
+    <button id="features-btn" class="beta-only" style="display:none;" title="Feature flags">Features</button>
+    <button id="promote-btn" class="primary beta-only" style="display:none;">Promote</button>
+    <button id="sync-btn" class="beta-only" style="display:none;">Sync</button>
+  </div>
+</header>
+
+<div class="filterbar" id="filterbar">
+  <div class="field">
+    <label class="lbl" for="mode">Lookup Mode</label>
+    <select id="mode">
+      <option value="po" selected>PO Number</option>
+      <option value="vendor">Vendor + Date Range</option>
+      <option value="period">Date Range (all vendors)</option>
+    </select>
+  </div>
+  <div class="field po-ctl">
+    <label class="lbl" for="po-input">PO #</label>
+    <input type="text" id="po-input" list="recent-pos" placeholder="e.g. 729908" style="width:130px;" />
+    <datalist id="recent-pos"></datalist>
+  </div>
+  <div class="field vendor-ctl mode-hide">
+    <label class="lbl" for="vendor-input">Vendor</label>
+    <input type="text" id="vendor-input" placeholder="e.g. Martin, Chauvet…" style="min-width:190px;" />
+  </div>
+  <div class="field range-ctl mode-hide">
+    <label class="lbl" for="preset">Received Range</label>
+    <select id="preset">
+      <option value="this-month">This Month</option>
+      <option value="last-month">Last Month</option>
+      <option value="this-quarter">This Quarter</option>
+      <option value="last-quarter">Last Quarter</option>
+      <option value="last-6-full">Last 6 Full Months</option>
+      <option value="last-12-full">Last 12 Full Months</option>
+      <option value="ytd" selected>Year to Date</option>
+      <option value="last-12">Last 12 Months</option>
+      <option value="t30">Trailing 30 Days</option>
+      <option value="t90">Trailing 90 Days</option>
+      <option value="custom">Custom Range…</option>
+    </select>
+  </div>
+  <div class="field range-ctl mode-hide"><label class="lbl" for="start-date">Start</label><input type="date" id="start-date" /></div>
+  <div class="field range-ctl mode-hide"><label class="lbl" for="end-date">End</label><input type="date" id="end-date" /></div>
+  <div class="field type-ctl">
+    <label class="lbl">PO Types</label>
+    <div class="ms" id="type-ms">
+      <button id="type-btn" type="button">Equipment + Purchase ▾</button>
+      <div class="ms-panel" id="type-panel"></div>
+    </div>
+  </div>
+  <div class="field site-ctl">
+    <label class="lbl">Sites</label>
+    <div class="ms" id="site-ms">
+      <button id="site-btn" type="button">All Sites ▾</button>
+      <div class="ms-panel" id="site-panel"></div>
+    </div>
+  </div>
+  <div class="field"><label class="lbl">&nbsp;</label><button id="load-btn" class="primary" style="height:30px;">Load</button></div>
+  <div class="field">
+    <label class="lbl" for="search">Search</label>
+    <input type="text" id="search" placeholder="barcode, serial, ItemCode, PO #…" />
+  </div>
+</div>
+
+<div class="summary-strip" id="summary-strip"><span>Enter a PO number (or switch to Vendor mode) and hit Load.</span></div>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="content" id="content"><div class="empty-state">Enter a PO number above and hit <strong>Load</strong> to pull its receiving report.<br><br>Or switch Lookup Mode to <strong>Vendor + Date Range</strong> to see everything received from a vendor.</div></main>
+</div>
+</div>
+
+<!-- Diagnostics modal -->
+<div class="modal" id="diag-modal">
+  <div class="modal-card" style="max-width:820px;">
+    <header><h2>Diagnostics <small id="diag-ver"></small></h2><button class="x" data-close="diag-modal">×</button></header>
+    <div class="body">
+      <div class="kvs" id="diag-kvs"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button id="diag-copy" style="background:var(--ml-red); border-color:var(--ml-red);">Copy log</button>
+        <button id="diag-clear" style="background:transparent; color:var(--text); border:1px solid var(--border);">Clear log</button>
+        <button id="diag-test" style="background:transparent; color:var(--text); border:1px solid var(--border);">Test DB query</button>
+      </div>
+      <div class="diag-pre" id="diag-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Features modal -->
+<div class="modal" id="features-modal">
+  <div class="modal-card" style="max-width:560px;">
+    <header><h2>Feature Flags</h2><button class="x" data-close="features-modal">×</button></header>
+    <div class="body" id="features-body"></div>
+  </div>
+</div>
+
+<!-- Promote modal -->
+<div class="modal" id="promote-modal">
+  <div class="modal-card" style="max-width:600px;">
+    <header><h2>Promote Beta → Production</h2><button class="x" data-close="promote-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Production baseline: <strong id="promote-prod-ver"></strong>. Review pending changes, then approve. Claude archives the current Production file (rollback-safe) and copies Beta → Production.</p>
+      <div id="promote-changes" style="font-size:12.5px; margin-bottom:14px;"></div>
+      <div id="promote-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="promote-approve" class="primary">Approve Promotion</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync modal -->
+<div class="modal" id="sync-modal">
+  <div class="modal-card" style="max-width:520px;">
+    <header><h2>Sync Beta from Production</h2><button class="x" data-close="sync-modal">×</button></header>
+    <div class="body">
+      <p style="margin:0 0 12px; color:var(--muted); font-size:12px;">Reset this Beta to match Production <strong id="sync-prod-ver"></strong>, discarding un-promoted Beta changes.</p>
+      <div id="sync-confirm-note" style="display:none; background:var(--green-fill); color:var(--green-text); padding:10px 12px; border-radius:6px; font-size:12px; margin-bottom:12px;"></div>
+      <button id="sync-approve" class="primary">Approve Sync</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="progress" id="progress-msg">Loading…</div></div>
+
+<script id="mll-app">
+/* Capture clean static markup + stylesheet + app source SYNCHRONOUSLY at boot,
+   BEFORE render() mutates the DOM and BEFORE the claude.ai artifact shell's
+   theme/transform modules load (they stamp data-theme / inject styles / rewrite
+   stylesheets later — NAM v2.0.1 lesson: an export that reads the live DOM at
+   export time ships every one of those mutations). The HTML export is built
+   from these pristine copies only; own assets are identified by id
+   (mll-app-css / mll-app). */
+const IS_EXPORT = !!window.__EMBEDDED_DATA__;
+const STYLE_PRISTINE = (function () { try { const el = document.getElementById("mll-app-css"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const APP_JS_PRISTINE = (function () { try { const el = document.getElementById("mll-app"); return el ? el.textContent : ""; } catch (e) { return ""; } })();
+const INITIAL_BODY = (function () {
+  const c = document.body.cloneNode(true);
+  c.querySelectorAll("script").forEach(s => s.remove());
+  c.querySelectorAll("style, link, base").forEach(el => { if (el.id !== "mll-app-css") el.remove(); });
+  c.querySelectorAll("[data-id]").forEach(el => el.removeAttribute("data-id"));
+  c.removeAttribute("style");
+  Array.from(c.attributes).forEach(a => { if (a.name.indexOf("data-") === 0) c.removeAttribute(a.name); });
+  return c.innerHTML;
+})();
+
+/* ===================== ENV / VERSION ===================== */
+const APP_VERSION = "2.11.0";
+const APP_BUILD = "2026-10-15";
+/* The ONLY difference between the two deployed files is MLL_ENV. On promote,
+   Claude copies this file across with MLL_ENV flipped to "production" and
+   PROD_BASELINE_VERSION bumped to the promoted version. */
+const MLL_ENV = "production";                 // "beta" | "production"
+const IS_BETA = MLL_ENV === "beta";
+const PROD_BASELINE_VERSION = "2.2.0";  // version currently live in Production
+const KEY_NS = IS_BETA ? "mll_receiving_beta_" : "mll_receiving_";
+const THEME_KEY = KEY_NS + "theme_v1";
+const DIAG_KEY = KEY_NS + "diag_v1";
+const FLAGS_KEY = KEY_NS + "flags_v1";
+const RECENT_KEY = KEY_NS + "recent_v1";
+const DIAG_MAX = 400;
+
+const CHANGELOG = [
+  { v: "2.11.0", date: "2026-10-15", desc: "Receiving Summary totals now include lines RA shows as received that were never scanned. Dave on PO 726723: RA totals $105,050 and every line reads Rcvd in full, but the Value Received tile showed $101,600 \u2014 while the table TOTAL right underneath it showed $105,050. The sixth line, 50 Cadillac cable bin dividers at $69, is received on the PO and carries no receive transaction, because unbarcoded stock never gets scanned. The item rows have valued that case from the PO line since v1.1.0; the per-PO rollup never did, and every headline figure reads from the rollup \u2014 the tiles, the summary strip, the PO header card, the .xlsx header block and Diagnostics. The strip contradicted itself too: % Received read 100.0% beside Units Received 100 of 150. The rollup now applies the same rule, per PO and per line, so the tiles and the table agree by construction. Barcodes still counts only physically scanned units, a site filter still suppresses derived values (a PO line has no receive site), and the Value Received tile now names the unscanned amount it includes." },
+  { v: "2.10.0", date: "2026-09-28", desc: "A <strong>Filters</strong> button in the header folds the filter bar and the headline KPI row out of the way \u2014 Dave, 2026-09-28, after the same button landed on the ROR tab: \u201cadd the same hide/unhide option to the rest of the modules of the accounting hub.\u201d The <strong>summary strip stays visible</strong> when collapsed, deliberately: it is the readout that says which period, sites and mode the figures cover, and a table whose scope is invisible gets misread. State is remembered per browser, so the report reopens the way you left it. The collapse class sits on the root element because the KPI row is rebuilt on every render \u2014 which also means it can never ride into an exported HTML snapshot, and the toggle itself is carried into that export so the button works there too." },
+  { v: "2.9.0", date: "2026-09-18", desc: "Fixes a \u201ctoo_big\u201d MCP error (\u201cString must contain at most 10000 character(s)\u201d) that could fire in Date Range (all vendors) and Vendor mode on a large pull \u2014 Dave, 2026-09-18, running 2025 for Nevada. linesSqlByPoUuids() and recvSqlByPoUuids() embed every discovered PO uuid as a literal entry in one IN (...) clause with no size cap; periodPoSql\u2019s own comment says a full year is ~291 POs company-wide (site filtering happens client-side, after the query, so it does not shrink this pull), and at ~39 characters per quoted uuid that alone exceeds the connector\u2019s 10,000-character query cap. The two follow-up queries now run in chunks sized from their own boilerplate length, one chunk at a time (never in parallel, per the 2026-08-04 crossed-response rule), with results concatenated client-side \u2014 invisible unless a pull is large enough to need more than one batch, in which case the progress line shows \u201c(batch 2/3)\u201d etc. No SQL selects or filters changed; only how the IN-list is built and sent." },
+  { v: "2.8.0", date: "2026-09-18", desc: "The PO Site column is removed from the Receiving Summary \u2014 Dave, 2026-09-18. v2.7.0 had split one ambiguous \u201cSite\u201d column into PO Site (where the purchase order was written) and Recv Site (where the units actually landed), after an NV-filtered run showed rows tagged NJ and DE. With both on screen the answer was clear: in a RECEIVING report only the receive site belongs beside the numbers, since the site filter and every figure in the row follow it. Recv Site stays, PO Site goes \u2014 screen and the .xlsx summary sheet. The PO\u2019s own site is not lost: PO-number mode still prints it on the PO header card, the one view whose subject IS the purchase order." },
+  { v: "2.7.0", date: "2026-09-18", desc: "The Receiving Summary\u2019s Site column is now TWO columns: \u201cPO Site\u201d and \u201cRecv Site\u201d. Dave, 2026-09-18, filtering to NV: \u201cI\u2019m seeing NJ and DE line items as well.\u201d The filter was right and so was every number \u2014 the column was not. The site filter runs against the RECEIVE site, so a PO written at NJ whose units were scanned in at NV belongs in an NV run and its figures correctly show only the NV units; but the Site cell rendered the PO HEADER site, so the row was tagged NJ. PO 729895 is the clearest case: 180 units received at NJ, 45 at NV, and an NV-filtered run showed 45 next to an NJ pill. PO 729531 showed \u201c\u2014\u201d because its header carries no site at all, though 30 units were received against it. Now: PO Site keeps the header value and says so in its name, and Recv Site shows where the units in that row actually landed \u2014 as pills with counts, so a PO split across warehouses reads \u201cNJ 180  NV 45\u201d unfiltered and \u201cNV 45\u201d under an NV filter. Both columns sort and search, and the .xlsx summary sheet carries both. Barcode Detail and Hand Count already worked this way; this was the last view that did not. Same family as the % Recv column removed in v2.4.0 \u2014 a cell answering a different question from the numbers beside it." },
+  { v: "2.6.0", date: "2026-09-18", desc: "Whole-calendar-month period presets \u2014 Dave, 2026-09-18: \u201cadd \u2018Last 6 Full Months\u2019 as a pre-selected option to any of our artifacts that have drop downs for selecting a time period.\u201d **Last 6 Full Months** and **Last 12 Full Months** join the period list, between Last Quarter and Year to Date. Both END ON THE LAST DAY OF LAST MONTH \u2014 the current partial month is excluded \u2014 so on 2026-09-18 the six-month window is 03-01-26 \u2192 08-31-26. The existing \u2018Last 12 Months\u2019 is the TRAILING version, counted back from today, and always carries a partial month; it is unchanged and both now sit in the list, distinguishable by name. Neither new preset is the default \u2014 this report opens on the same period it always has (Dave\u2019s call). Added identically to Sub-Rental, PO Receiving, Used Sales and Manufacturing, which share one preset vocabulary." },
+  { v: "2.5.0", date: "2026-09-17", desc: "Locations are colour-coded, matching the CapEx report \u2014 Dave, 2026-09-17. The house palette (claude/LOCATION_PALETTE.md): DE green, NJ blue, NV purple, MC maroon, FL/TN gray, re-solved for the dark theme rather than flipped. Same .site-pill shape and the same hexes CapEx uses, so a site reads identically in either tab of the Accounting Hub. Applied to every site on the report, per Dave: the Receiving Summary\u2019s Site column, Barcode Detail\u2019s Recv Site and Current Site, Hand Count\u2019s Site Split (now pills with their counts, biggest first), the PO header card and the Sites KPI tile. Barcode Detail also marks a unit that has MOVED since it was received \u2014 Current Site differing from Recv Site \u2014 with the house orange override dot and a tooltip naming both sites; that is the established meaning of orange, \u2018this value overrides the one you would expect\u2019. An unrecognised site code still renders, as the neutral base pill, so a site added in RA later shows up as data rather than disappearing. Sorting and search are unchanged \u2014 both still run on the raw site code. Screen only: the .xlsx export keeps its current formatting, as CapEx\u2019s does." },
+  { v: "2.4.0", date: "2026-09-17", desc: "The % Recv column is removed from the Receiving Summary (screen and both .xlsx summary sheets) \u2014 Dave, 2026-09-17. It mixed a scoped numerator with an unscoped denominator: with a site filter active, receipts are counted only at the selected sites (and, in Vendor / Date Range mode, only inside the window) while Ordered stays the PO\u2019s full quantity. PO 729895 is 100% received in Rental Advantage; with NV selected it read 8.6%, because 45 of its 525 units landed at NV and 180 at NJ. A percentage built that way cannot be made to mean anything, so it is gone. The PO-mode \u2018% Received\u2019 KPI stays \u2014 that view has no window and the denominator is the whole PO \u2014 but renders \u2018\u2014\u2019 while a site filter is narrowing the data. Hand Count keeps \u2018% Complete\u2019: it prints Qty Ordered, Scanned In, Line Received and Variance beside it, so the figure is readable in context. New: an amber Sites KPI tile appears whenever the site filter is actually removing rows, in the same row of numbers as Vendors / POs / Units Received, because the filter is sticky across loads and silently narrows every figure on the page." },
+  { v: "2.3.0", date: "2026-09-17", desc: "Date Range (all vendors) lookup mode \u2014 Dave, 2026-09-17: \u2018in addition to a specific PO or a specific vendor, a generic date range so I can pull the receivings for a time period in full, regardless of which vendor they came from.\u2019 A third mode button beside PO # and Vendor; the date fields are shared with vendor mode and the vendor box hides. periodPoSql finds every PO carrying a type-1 receive transaction inside the window (DISTINCT, vendor name via mli_vendors \u2192 mli_contacts, the same PO-type filter, ORDER BY company, LIMIT 400) and the existing line/receive loaders take it from there; receipts are clamped to the window exactly as vendor mode clamps them. No window cap and no warning, per Dave. In this mode the Receiving Summary groups POs under a vendor band ordered by value received, the .xlsx summary sheet follows the same order, and exports are named \u2018PO Receiving Report All Vendors <start> to <end>\u2019." },
+  { v: "2.2.0", date: "2026-09-08", desc: "ItemCodes are now direct links into Rental Advantage (/advantage/items/view/<mli_items.id>?title=<code>&search.type=rent|sale), opening in a new tab \u2014 Dave, 2026-09-08. Applies everywhere an ItemCode is shown: Receiving Summary (PO mode), Barcode Detail and Hand Count, plus all three .xlsx tabs as real cell hyperlinks. The item id was already in both queries (poi.item_id / it.item_id) but was being dropped during aggregation \u2014 item_id and is_rent_item are now carried through the item rollup, the barcode rows and the txn rollup, and i.is_rent_item was added to the line and receive queries so search.type matches the item. Rows with no resolvable item id (e.g. \u2018(no code)\u2019 lines) stay plain text." },
+  { v: "2.1.0", date: "2026-09-08", desc: "Barcode Detail: every barcode number is now a direct link into Rental Advantage (/advantage/barcodes/view/<barcode>), opening in a new tab and leaving this report where it is \u2014 Dave, 2026-09-08. mli_barcodes has no separate barcode column: the number printed on the unit IS mli_barcodes.id, which is exactly what the RA barcode page keys on, so no query change was needed (itb.barcode_id was already in the payload). Non-barcoded receive transactions still render the plain \u2018no barcode\u2019 badge. The Barcode Detail tab of the .xlsx export carries the same links as real cell hyperlinks, alongside the PO # links it already had; the self-contained HTML export inherits them from the shared renderer." },
+  { v: "2.0.0", date: "2026-08-27", desc: "Ported to claude.ai Code artifacts (new platform). Data layer rewritten from the retired Cowork bridge (window.cowork.callMcpTool + tool-id allowlists) to the artifact runtime's mcp capability: claude.use(\"mcp\") then callTool(\"Rental Advantage DB\", \"mysql_query\") by display name, with a 60s abort timeout, 3 retries with backoff, and fatal connector codes failing fast with an actionable fix message. Exports (full XLSX / view XLSX / interactive HTML snapshot) now save through the downloads capability with viewer confirmation, falling back to a direct browser download when opened outside the viewer (e.g. exported snapshots). HTML export hardened against artifact-shell contamination: built from pristine boot-captured copies of the stylesheet, markup and app source (NAM v2.0.1 pattern), never from the live DOM at export time. Lookup modes, standing site/type rules, views and XLSX layouts unchanged." },
+  { v: "1.2.2", date: "2026-07-30", desc: "PO Types list reordered: Equipment then Purchase pinned at the top (the defaults), all remaining types alphabetical (Advertising → Utility)." },
+  { v: "1.2.1", date: "2026-07-30", desc: "PO Types filter is now visible in BOTH lookup modes, matching the Sites control (it was vendor-mode-only in v1.2.0, so it was hidden in PO Number mode — Dave's report). Panel note clarifies: it applies to Vendor + Date Range searches on Load; a direct PO # lookup always loads regardless of type." },
+  { v: "1.2.0", date: "2026-07-30", desc: "Renamed to MLL PO Receiving Report (artifact names, title bar, snapshot title, export filenames). PO Type filter added to the filter bar (vendor mode): same checkbox structure as the site filter, offering all 14 RA PO types with Equipment + Purchase checked by default; actions Default / All / Clear. The type filter is part of the vendor query, so changes apply on the next Load (a toast reminds you). Selected types shown in the vendor Summary sub-line." },
+  { v: "1.1.2", date: "2026-07-30", desc: "Date display standardized to MM-DD-YY across all views, KPI cards, header cards, summary strip, and both XLSX exports; all timestamps dropped (receive time-of-day removed from Barcode Detail and its feature flag retired). Lead Days column removed everywhere (vendor Summary, Barcode Detail, XLSX tabs). Internal values stay ISO so sorting is unaffected." },
+  { v: "1.1.1", date: "2026-07-30", desc: "STANDING SITE RULE (Dave): Tennessee now defaults OFF in the site filter — still selectable, but excluded unless explicitly checked. Florida is removed outright: never offered as an option and its receive rows are always dropped. Filter actions are now Default (TN off) / All (incl TN) / Clear. Strict scanned-receipts-only math engages only when the selection actually removes rows, so the TN-off default behaves identically to before on POs with no TN receiving." },
+  { v: "1.1.0", date: "2026-07-30", desc: "Site filter (Dave's request): checkbox-style multi-select in the filter bar, all sites selected by default (DE/NJ/NV/MC/TN/FL). Filters on the RECEIVE site of each transaction and re-processes the loaded data instantly — no re-query. Vendor mode drops POs with no receive activity at the selected sites. With a filter active, received/value math uses scanned receipts only (PO-line quantity_received is site-agnostic, so no 'derived' values). Selection shows in the summary strip, XLSX title bands, and carries into the offline HTML snapshot. Deployed straight to Production + Beta at v1.1.0 per Dave." },
+  { v: "1.0.1", date: "2026-07-30", desc: "PO status readout added to the top-right of every view header in PO mode (Dave's mock): 'STATUS: Part-Received' etc., color-coded — green Received/Closed, yellow Part-*, red Canceled. Shows in the live artifact and the offline HTML snapshot." },
+  { v: "1.0.0", date: "2026-07-30", desc: "Initial release — PO-number lookup + Vendor/date-range lookup for received equipment. Three views: Receiving Summary (PO header + item rollup w/ values & dates), Barcode Detail (every barcode: receive date/time, actual PO line cost from the receive transaction, serial, site, received-by, lead time), Hand Count (qty ordered vs scanned vs PO-line received, variance, completeness). Equipment + Purchase PO types. Styled multi-tab XLSX export (navy/teal/slate tabs, RA hyperlinks, freeze panes, autofilter) + offline interactive HTML snapshot. RA DB web connector exclusively, 30s timeout + 3 nonce'd retries. HISTORY FLOOR 2021-03-01 on vendor windows." },
+];
+
+/* ===================== FEATURE FLAGS ===================== */
+const FLAG_DEFS = [
+  { key: "hide_inactive_barcodes", label: "Hide inactive barcodes", def: false, desc: "Hide barcodes that are no longer active (sold/retired) from the Barcode Detail view instead of showing them with an INACTIVE badge." },
+];
+function loadFlags() {
+  const o = {}; FLAG_DEFS.forEach(f => o[f.key] = f.def);
+  try { const raw = JSON.parse(localStorage.getItem(FLAGS_KEY) || "{}"); Object.assign(o, raw); } catch (e) {}
+  return o;
+}
+function saveFlags(f) { try { localStorage.setItem(FLAGS_KEY, JSON.stringify(f)); } catch (e) {} }
+
+/* ===================== SITES ===================== */
+const SITE_NAMES = { 1: "Delaware", 2: "Florida", 3: "Nevada", 4: "Tennessee", 5: "New Jersey", 7: "Corporate" };
+/* Site filter (v1.1.0): checkbox multi-select on the RECEIVE site of each
+   transaction. All sites selected by default = no filtering. Client-side only —
+   changing the selection reprocesses the already-loaded data instantly.
+   Rows with a blank/unknown receive site (and "derived" no-txn lines, which
+   have no receive site) only appear when ALL sites are selected. */
+/* STANDING RULE (Dave, 2026-07-30): Tennessee defaults OFF (selectable, but
+   unchecked unless explicitly turned on); Florida is IGNORED OUTRIGHT — never
+   offered as an option, its receive rows are always dropped. FL removal is
+   baseline behavior, not a "filter" — strict filtered-math only kicks in when
+   the user's selection actually removes non-FL rows. */
+const SITE_OPTIONS = ["DE", "NJ", "NV", "MC", "TN"];
+const DEFAULT_SITES = ["DE", "NJ", "NV", "MC"]; // TN off by default
+const SITE_LABELS = { DE: "Delaware", NJ: "New Jersey", NV: "Nevada", MC: "Corporate", TN: "Tennessee" };
+
+/* ===================== PO TYPES (v1.2.0) ===================== */
+/* All PO types from mli_purchase_order_types. Equipment + Purchase checked by
+   default. Vendor-mode only (a direct PO-number lookup ignores type). The type
+   filter is part of the QUERY — change it, then hit Load to re-pull. */
+/* Order: Equipment then Purchase pinned to the top (the defaults), everything
+   else alphabetical (Dave, 2026-07-30). */
+const PO_TYPE_OPTIONS = [
+  { id: 1, label: "Equipment (XASSET)" },
+  { id: 2, label: "Purchase (SALE)" },
+  { id: 8, label: "Advertising" },
+  { id: 7, label: "Building Maintenance" },
+  { id: 13, label: "Manufacturing" },
+  { id: 14, label: "Material" },
+  { id: 11, label: "Miscellaneous" },
+  { id: 6, label: "Repair Part" },
+  { id: 3, label: "Service" },
+  { id: 4, label: "Sub Rental" },
+  { id: 5, label: "Supplies" },
+  { id: 10, label: "Taxes" },
+  { id: 9, label: "Travel" },
+  { id: 12, label: "Utility" },
+];
+const DEFAULT_PO_TYPES = [1, 2]; // Equipment + Purchase
+
+/* ===================== DIAGNOSTICS ===================== */
+const Diag = (function () {
+  let buf = [];
+  try { const raw = localStorage.getItem(DIAG_KEY); if (raw) buf = JSON.parse(raw) || []; } catch (e) { buf = []; }
+  function persist() { try { localStorage.setItem(DIAG_KEY, JSON.stringify(buf.slice(-DIAG_MAX))); } catch (e) {} }
+  function add(level, tag, msg, extra) {
+    const e = { t: new Date().toISOString(), level, tag, msg };
+    if (extra !== undefined) e.extra = extra;
+    buf.push(e); if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX); persist();
+    if (level === "error") console.error(`[${tag}] ${msg}`, extra || "");
+    else if (level === "warn") console.warn(`[${tag}] ${msg}`, extra || "");
+  }
+  return {
+    info: (t, m, e) => add("info", t, m, e),
+    warn: (t, m, e) => add("warn", t, m, e),
+    error: (t, m, e) => add("error", t, m, e),
+    dump() {
+      const L = [];
+      L.push(`Version: ${APP_VERSION} (${APP_BUILD})  Env: ${MLL_ENV}`);
+      buf.slice(-DIAG_MAX).forEach(e => L.push(`${e.t} [${e.level}] (${e.tag}) ${e.msg}` + (e.extra !== undefined ? "  " + JSON.stringify(e.extra) : "")));
+      return L.join("\n");
+    },
+    clear() { buf = []; persist(); },
+  };
+})();
+Diag.info("boot", `MLL PO Receiving Report v${APP_VERSION} (${MLL_ENV}) starting`);
+
+/* ===================== THEME ===================== */
+function getStoredTheme() { try { return localStorage.getItem(THEME_KEY) || "light"; } catch (e) { return "light"; } }
+function setStoredTheme(t) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); const i = document.getElementById("theme-icon"); if (i) i.textContent = t === "dark" ? "☾" : "☀"; }
+
+/* ===================== DATA TRANSPORT (claude.ai artifact runtime) ===================== */
+/* v2.0.0 — the retired Cowork bridge (window.cowork.callMcpTool, tool-id
+   allowlists) is gone. Data comes through the artifact runtime's mcp
+   capability: claude.use("mcp") resolves the namespace (or null when this
+   view cannot run it), and callTool addresses the connector by DISPLAY NAME.
+   Each viewer approves the Rental Advantage DB connector on first load. */
+function parseMcpJson(res) {
+  if (!res) return [];
+  let payload = res.payload !== undefined ? res.payload : res.structuredContent;
+  if (payload === undefined || payload === null) {
+    const txt = res.content && res.content[0] && res.content[0].text;
+    if (!txt) return [];
+    try { payload = JSON.parse(txt); } catch (e) {
+      const m = txt.match(/\[[\s\S]*\]/);
+      if (m) payload = JSON.parse(m[0]); else throw e;
+    }
+  }
+  if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) {} }
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+const DB_SERVER = "Rental Advantage DB";
+const DB_TOOL_NAME = "mysql_query";
+const DB_CALL_TIMEOUT_MS = 60000, DB_MAX_ATTEMPTS = 3;
+/* Connector states no amount of unattended retrying can fix — bail immediately
+   and put the one fixing action in front of the viewer (diagnoseLoadError). */
+const MCP_FATAL_CODES = new Set(["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed"]);
+let mcpNs; // undefined = not resolved yet · null = unavailable · object = ready
+async function getMcp() {
+  if (mcpNs !== undefined) return mcpNs;
+  try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; }
+  catch (e) { mcpNs = null; }
+  return mcpNs;
+}
+function bridgeStatus() {
+  if (!(window.claude && typeof window.claude.use === "function")) return "missing";
+  if (mcpNs === null) return "mcp-unavailable";
+  return "ok";
+}
+async function sqlQuery(sql) {
+  const mcp = await getMcp();
+  if (!mcp) {
+    const msg = (window.claude && typeof window.claude.use === "function")
+      ? "The mcp capability is unavailable on this view — the page cannot reach the Rental Advantage DB connector."
+      : "window.claude is not present — this page is not running inside the claude.ai artifact viewer.";
+    Diag.error("db", "aborted — " + msg, { runtime: bridgeStatus() });
+    const err = new Error(msg); err.bridge = bridgeStatus(); throw err;
+  }
+  let lastErr = null;
+  for (let attempt = 1; attempt <= DB_MAX_ATTEMPTS; attempt++) {
+    const q = attempt === 1 ? sql : sql + "\n-- r:" + Date.now() + ":" + Math.floor(Math.random() * 1e6);
+    const t0 = Date.now();
+    try {
+      const opts = { cache: false }; // lookups must always reflect current receiving state
+      try { if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") opts.signal = AbortSignal.timeout(DB_CALL_TIMEOUT_MS); } catch (e) {}
+      const r = await mcp.callTool(DB_SERVER, DB_TOOL_NAME, { query: q }, opts);
+      return parseMcpJson(r);
+    } catch (e) {
+      lastErr = e;
+      const code = e && e.code ? String(e.code) : "";
+      Diag.warn("db", "sqlQuery attempt " + attempt + "/" + DB_MAX_ATTEMPTS + " failed after " + (Date.now() - t0) + "ms", { code: code, msg: (e && e.message) || String(e) });
+      if (MCP_FATAL_CODES.has(code)) { e.fatalCode = code; Diag.error("db", "fatal connector state (" + code + ") — retrying cannot help; see the load message for the fix."); break; }
+      if (attempt < DB_MAX_ATTEMPTS) { const backoff = Math.max((e && e.retryAfterMs) || 0, 500 * attempt); await new Promise(res => setTimeout(res, backoff)); }
+    }
+  }
+  throw lastErr;
+}
+function diagnoseLoadError(err) {
+  const code = (err && (err.fatalCode || err.code)) ? String(err.fatalCode || err.code) : "";
+  const msg = (err && err.message) || String(err);
+  const bs = err && err.bridge ? err.bridge : bridgeStatus();
+  if (code === "needs_reauth")
+    return "<b>The Rental Advantage DB connector needs to be reconnected for your account.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 reconnect <b>Rental Advantage DB</b>, then hit <b>Reload</b>.";
+  if (code === "server_not_connected")
+    return "<b>Your claude.ai account doesn't have the Rental Advantage DB connector.</b> <b>Fix:</b> claude.ai \u2192 Settings \u2192 Connectors \u2192 add <b>Rental Advantage DB</b> (org connector), then hit <b>Reload</b>.";
+  if (code === "selection_required")
+    return "You have more than one connector named <b>Rental Advantage DB</b> and haven't chosen which one this page may use — pick one in the prompt (reload the page if it's gone), then hit <b>Reload</b>.";
+  if (code === "not_in_manifest")
+    return "<b>This is a publish problem, not a data problem.</b> The artifact's published capabilities manifest doesn't cover <b>Rental Advantage DB :: mysql_query</b> — the artifact needs to be re-published with the connector declared.";
+  if (code === "blocked_by_policy" || code === "approval_required")
+    return "Org policy is blocking this page from calling the <b>Rental Advantage DB</b> connector for your account — an admin needs to allow it (claude.ai Admin settings \u2192 Capabilities / connector policy).";
+  if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed" || bs === "mcp-unavailable")
+    return "The artifact runtime didn't grant this page connector access (mcp capability unavailable on this view). Reload the page; if it persists, the org's <b>Enable artifact connectors</b> setting is off or the artifact was published without the connector declared.";
+  if (bs === "missing")
+    return "This page isn't running inside the claude.ai artifact viewer, so it has no connector runtime. Open the report from its claude.ai artifact link.";
+  if (code === "cancelled" || /timeout/i.test(msg))
+    return "The query timed out. The connector usually drops its first idle connection — hit <b>Load</b> once more; if it keeps timing out the database or the connector is down.";
+  if (code === "server_unavailable" || code === "upstream_error" || code === "tool_error" || code === "server_not_found")
+    return "The connector was reachable but the call failed upstream (<code>" + esc(code) + "</code>). Try <b>Load</b> again; if it persists, open Diagnostics and copy the log.";
+  return "Unexpected failure — open Diagnostics and copy the log so it can be traced.";
+}
+
+/* ===================== HELPERS ===================== */
+function sf(x) { const n = parseFloat(x); return isFinite(n) ? n : 0; }
+function si(x) { const n = parseInt(x, 10); return isFinite(n) ? n : 0; }
+function dstr(s) { return s ? String(s).slice(0, 10) : ""; }
+/* Display format (Dave, 2026-07-30): MM-DD-YY, no timestamps. Internal values
+   stay ISO (YYYY-MM-DD) for sorting/comparison; format at display time only. */
+function fmtDate(s) { const d = dstr(s); if (!d || d.length < 10) return ""; return d.slice(5, 7) + "-" + d.slice(8, 10) + "-" + d.slice(2, 4); }
+function fmtDateMs(ms) { const d = new Date(ms); return String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "-" + String(d.getFullYear()).slice(2); }
+const money = (v) => (v == null || v === "") ? "" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intf = (v) => (v == null || v === "") ? "" : Number(v).toLocaleString("en-US");
+const pctf = (v) => (v == null) ? "" : (v * 100).toFixed(1) + "%";
+function dateStamp() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function sqlEsc(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "''"); }
+const RA_PO_URL = (po_id) => po_id ? `https://portal.mainlight.com/advantage/purchase_orders/view/${po_id}` : null;
+/* mli_barcodes has NO separate "barcode" column — the number printed on the unit IS
+   mli_barcodes.id, which is also what the RA barcode page keys on.
+   e.g. barcode 19183681 -> /advantage/barcodes/view/19183681 (verified 2026-09-08). */
+const RA_BARCODE_URL = (bc) => bc ? `https://portal.mainlight.com/advantage/barcodes/view/${bc}` : null;
+/* RA item page keys on mli_items.id. The ?title= + &search.type= params are the
+   search context RA itself puts on the link (Dave's reference:
+   /advantage/items/view/7585?title=chavsolobar1&search.type=rent — 7585 IS
+   CHAVSOLOBAR1, verified 2026-09-08); the page loads on the id alone, the params
+   just prime RA's back-to-search. search.type follows mli_items.is_rent_item. */
+const RA_ITEM_URL = (item_id, item_code, isRent) => {
+  if (!item_id) return null;
+  const qs = [];
+  if (item_code) qs.push("title=" + encodeURIComponent(String(item_code).toLowerCase()));
+  qs.push("search.type=" + ((isRent === 0 || isRent === "0") ? "sale" : "rent"));
+  return `https://portal.mainlight.com/advantage/items/view/${item_id}?${qs.join("&")}`;
+};
+/* Anchor for an ItemCode cell — falls back to plain text when there is no id. */
+function itemCodeCell(item_id, item_code, isRent) {
+  const url = RA_ITEM_URL(item_id, item_code, isRent);
+  const txt = esc(item_code || "");
+  return url ? `<a class="link" href="${url}" target="_blank" rel="noopener" title="Open ${txt} in Rental Advantage">${txt}</a>` : txt;
+}
+
+const HISTORY_FLOOR = "2021-03-01";
+
+/* ===================== DATE PRESETS ===================== */
+function isoLocal(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function computePreset(p) {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const mk = (yy, mm, dd) => new Date(yy, mm, dd);
+  let s, e = mk(y, m, d);
+  switch (p) {
+    case "this-month": s = mk(y, m, 1); break;
+    case "last-month": s = mk(y, m - 1, 1); e = mk(y, m, 0); break;
+    case "this-quarter": { const q = Math.floor(m / 3); s = mk(y, q * 3, 1); break; }
+    case "last-quarter": { const q = Math.floor(m / 3) - 1; const yy = q < 0 ? y - 1 : y; const qq = (q + 4) % 4; s = mk(yy, qq * 3, 1); e = mk(yy, qq * 3 + 3, 0); break; }
+    /* WHOLE calendar months — the current partial month is excluded, so the
+       window ends on the last day of last month. "last-12" below is the
+       TRAILING twelve months and always carries a partial month; these two do
+       not. Both shapes are offered because they answer different questions. */
+    case "last-6-full": s = mk(y, m - 6, 1); e = mk(y, m, 0); break;
+    case "last-12-full": s = mk(y, m - 12, 1); e = mk(y, m, 0); break;
+    case "ytd": s = mk(y, 0, 1); break;
+    case "last-12": s = mk(y - 1, m, d); break;
+    case "t30": s = mk(y, m, d - 29); break;
+    case "t90": s = mk(y, m, d - 89); break;
+    default: return null;
+  }
+  let sIso = isoLocal(s); if (sIso < HISTORY_FLOOR) sIso = HISTORY_FLOOR;
+  return { start: sIso, end: isoLocal(e) };
+}
+
+/* ===================== RECENT PO LOOKUPS ===================== */
+function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch (e) { return []; } }
+function pushRecent(po) {
+  try {
+    let r = loadRecent().filter(x => x !== po); r.unshift(po); r = r.slice(0, 12);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(r)); renderRecent();
+  } catch (e) {}
+}
+function renderRecent() {
+  const dl = document.getElementById("recent-pos"); if (!dl) return;
+  dl.innerHTML = loadRecent().map(p => `<option value="${esc(p)}"></option>`).join("");
+}
+
+/* ===================== SQL BUILDERS ===================== */
+/* Receive = mli_item_transactions type 1 (ADJUST) tied to the PO. Per-barcode
+   rows come from mli_item_transaction_barcodes; cost_per_unit on the receive
+   transaction is the ACTUAL PO line cost (net of discounts) — same methodology
+   as the YTD Received valuation standard. Non-barcoded receipts appear as
+   transaction rows with no barcode. */
+function headerSqlPo(poNum) {
+  return `SELECT po.id AS po_uuid, po.number AS po_number, po.date AS po_date, po.description AS po_description,
+  po.status_id, st.title AS status_title, po.purchase_order_type_id, pot.title AS po_type_code, pot.description AS po_type_desc,
+  po.site_id, s.title AS site_code, s.description AS site_name,
+  po.amount_items, po.amount_discount, po.amount_subtotal, po.amount_tax, po.amount_shipping, po.amount_total,
+  po.vendor_ref, po.created AS po_created, c.company AS vendor_name, c.title AS vendor_code, u.full_name AS created_by
+FROM mli_purchase_orders po
+LEFT JOIN mli_statuses st ON st.id = po.status_id
+LEFT JOIN mli_purchase_order_types pot ON pot.id = po.purchase_order_type_id
+LEFT JOIN mli_sites s ON s.id = po.site_id
+LEFT JOIN mli_vendors v ON v.id = po.vendor_id
+LEFT JOIN mli_contacts c ON c.id = v.contact_id
+LEFT JOIN mli_users u ON u.id = po.creator_id
+WHERE po.number = '${sqlEsc(poNum)}'
+LIMIT 3`;
+}
+function linesSqlByPoUuids(uuids) {
+  const inList = uuids.map(u => `'${sqlEsc(u)}'`).join(",");
+  return `SELECT poi.id AS line_id, poi.purchase_order_id AS po_uuid, poi.sort_order, poi.item_id,
+  i.title AS item_code, i.description AS item_desc, ic.title AS category, im.title AS make, i.is_rent_item,
+  poi.description AS line_description, poi.quantity AS qty_ordered, poi.quantity_received AS line_qty_received,
+  poi.amount AS unit_cost, poi.amount_total AS line_total, poi.date_delivery_expected
+FROM mli_purchase_order_items poi
+LEFT JOIN mli_items i ON i.id = poi.item_id
+LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+LEFT JOIN mli_item_makes im ON im.id = i.item_make_id
+WHERE poi.purchase_order_id IN (${inList}) AND poi.is_active = 1
+ORDER BY poi.sort_order`;
+}
+function recvSqlByPoUuids(uuids) {
+  const inList = uuids.map(u => `'${sqlEsc(u)}'`).join(",");
+  return `SELECT it.id AS txn_id, it.purchase_order_id AS po_uuid, it.item_id,
+  i.title AS item_code, i.description AS item_desc, ic.title AS category, i.is_rent_item,
+  it.created AS received_at, it.quantity AS txn_qty, it.cost_per_unit, it.total AS txn_total, it.is_reduction,
+  it.site_id, s.title AS recv_site_code, u.full_name AS received_by,
+  itb.barcode_id, b.serialnum, b.is_active AS bc_active, b.site_id AS bc_site_id, bs.title AS bc_site_code
+FROM mli_item_transactions it
+LEFT JOIN mli_item_transaction_barcodes itb ON itb.item_transaction_id = it.id AND itb.is_active = 1
+LEFT JOIN mli_barcodes b ON b.id = itb.barcode_id
+LEFT JOIN mli_items i ON i.id = it.item_id
+LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id
+LEFT JOIN mli_sites s ON s.id = it.site_id
+LEFT JOIN mli_sites bs ON bs.id = b.site_id
+LEFT JOIN mli_users u ON u.id = it.creator_id
+WHERE it.purchase_order_id IN (${inList}) AND it.item_transaction_type_id = 1 AND it.is_active = 1
+ORDER BY it.created, itb.barcode_id`;
+}
+function vendorPoSql(vendor, start, end, types) {
+  const typeFilter = types === "all" ? "" : ` AND po.purchase_order_type_id IN (${types})`;
+  return `SELECT DISTINCT po.id AS po_uuid, po.number AS po_number, po.date AS po_date, po.description AS po_description,
+  po.status_id, st.title AS status_title, po.purchase_order_type_id, pot.title AS po_type_code, pot.description AS po_type_desc,
+  po.site_id, s.title AS site_code, s.description AS site_name,
+  po.amount_items, po.amount_discount, po.amount_subtotal, po.amount_tax, po.amount_shipping, po.amount_total,
+  po.vendor_ref, po.created AS po_created, c.company AS vendor_name, c.title AS vendor_code, u.full_name AS created_by
+FROM mli_purchase_orders po
+JOIN mli_vendors v ON v.id = po.vendor_id
+JOIN mli_contacts c ON c.id = v.contact_id
+JOIN mli_item_transactions it ON it.purchase_order_id = po.id AND it.item_transaction_type_id = 1 AND it.is_active = 1
+LEFT JOIN mli_statuses st ON st.id = po.status_id
+LEFT JOIN mli_purchase_order_types pot ON pot.id = po.purchase_order_type_id
+LEFT JOIN mli_sites s ON s.id = po.site_id
+LEFT JOIN mli_users u ON u.id = po.creator_id
+WHERE (c.company LIKE '%${sqlEsc(vendor)}%' OR c.title LIKE '%${sqlEsc(vendor)}%')
+  AND it.created >= '${sqlEsc(start)} 00:00:00' AND it.created <= '${sqlEsc(end)} 23:59:59'${typeFilter}
+ORDER BY po.date DESC
+LIMIT 400`;
+}
+
+/* Period mode: the vendor query with the vendor clause taken out. Deliberately a
+   separate builder rather than a nullable vendor argument — a LIKE '%%' that
+   silently matches everything is one typo away from a vendor search returning the
+   whole company, and the two are easier to reason about apart. Sized on live RA
+   2026-09-17: a month is ~44 POs, a full year ~291, so LIMIT 400 still covers it. */
+function periodPoSql(start, end, types) {
+  const typeFilter = types === "all" ? "" : ` AND po.purchase_order_type_id IN (${types})`;
+  return `SELECT DISTINCT po.id AS po_uuid, po.number AS po_number, po.date AS po_date, po.description AS po_description,
+  po.status_id, st.title AS status_title, po.purchase_order_type_id, pot.title AS po_type_code, pot.description AS po_type_desc,
+  po.site_id, s.title AS site_code, s.description AS site_name,
+  po.amount_items, po.amount_discount, po.amount_subtotal, po.amount_tax, po.amount_shipping, po.amount_total,
+  po.vendor_ref, po.created AS po_created, c.company AS vendor_name, c.title AS vendor_code, u.full_name AS created_by
+FROM mli_purchase_orders po
+JOIN mli_vendors v ON v.id = po.vendor_id
+JOIN mli_contacts c ON c.id = v.contact_id
+JOIN mli_item_transactions it ON it.purchase_order_id = po.id AND it.item_transaction_type_id = 1 AND it.is_active = 1
+LEFT JOIN mli_statuses st ON st.id = po.status_id
+LEFT JOIN mli_purchase_order_types pot ON pot.id = po.purchase_order_type_id
+LEFT JOIN mli_sites s ON s.id = po.site_id
+LEFT JOIN mli_users u ON u.id = po.creator_id
+WHERE it.created >= '${sqlEsc(start)} 00:00:00' AND it.created <= '${sqlEsc(end)} 23:59:59'${typeFilter}
+ORDER BY c.company, po.date DESC
+LIMIT 400`;
+}
+
+/* ===================== UUID-LIST QUERY CHUNKING (v2.9.0) =====================
+   linesSqlByPoUuids()/recvSqlByPoUuids() embed every discovered PO uuid as a
+   literal, single-quoted entry in one IN (...) clause. A full-year period pull
+   (periodPoSql's own comment: ~291 POs/year company-wide -- site filtering is
+   client-side, so it does not shrink this) or a broad vendor pull can build an
+   IN-list alone north of 10,000 characters, which the mysql_query tool rejects
+   outright ("too_big" MCP validation error) before the query ever reaches RA.
+   Fix: split uuids into batches sized from the builder's OWN boilerplate
+   length (so it adapts automatically if the SQL text changes) and run one
+   query per batch, never more than one at a time -- see the "no artifact
+   fires two queries through the bridge concurrently" standing rule from the
+   2026-08-04 crossed-response incident. */
+const SQL_QUERY_MAX_CHARS = 10000;
+const SQL_QUERY_SAFETY_MARGIN = 500; // headroom for sqlQuery's retry cache-buster suffix
+function chunkUuidsForSql(buildSql, uuids) {
+  if (!uuids.length) return [];
+  const emptyLen = buildSql([]).length;
+  const perItem = uuids[0].length + 3; // quotes + trailing comma
+  const budget = SQL_QUERY_MAX_CHARS - SQL_QUERY_SAFETY_MARGIN - emptyLen;
+  const chunkSize = Math.max(1, Math.floor(budget / perItem));
+  const chunks = [];
+  for (let i = 0; i < uuids.length; i += chunkSize) chunks.push(uuids.slice(i, i + chunkSize));
+  return chunks;
+}
+async function sqlQueryChunked(buildSql, uuids, progress, label) {
+  const chunks = chunkUuidsForSql(buildSql, uuids);
+  let out = [];
+  for (let i = 0; i < chunks.length; i++) {
+    if (progress) progress(chunks.length > 1 ? `${label} (batch ${i + 1}/${chunks.length})\u2026` : `${label}\u2026`);
+    const rows = await sqlQuery(buildSql(chunks[i]));
+    out = out.concat(rows);
+  }
+  return out;
+}
+
+/* ===================== LOAD ===================== */
+let RAW = null; // {mode, params, headers:[], lines:[], recvRows:[], fetchedAt}
+async function loadPo(poNum, progress) {
+  progress(`Looking up PO ${poNum}…`);
+  const hdrs = await sqlQuery(headerSqlPo(poNum));
+  if (!hdrs.length) throw new Error(`PO ${poNum} not found in Rental Advantage.`);
+  const uuids = hdrs.map(h => h.po_uuid);
+  const lines = await sqlQueryChunked(linesSqlByPoUuids, uuids, progress, "Pulling PO lines");
+  const recvRows = await sqlQueryChunked(recvSqlByPoUuids, uuids, progress, "Pulling receive transactions + barcodes");
+  return { mode: "po", params: { po: poNum }, headers: hdrs, lines, recvRows, fetchedAt: Date.now() };
+}
+async function loadVendor(vendor, start, end, types, progress) {
+  progress(`Finding POs for "${vendor}" received ${start} → ${end}…`);
+  const hdrs = await sqlQuery(vendorPoSql(vendor, start, end, types));
+  if (!hdrs.length) throw new Error(`No receiving activity found for "${vendor}" between ${start} and ${end}.`);
+  const uuids = [...new Set(hdrs.map(h => h.po_uuid))];
+  const lines = await sqlQueryChunked(linesSqlByPoUuids, uuids, progress, `Pulling lines for ${uuids.length} PO(s)`);
+  let recvRows = await sqlQueryChunked(recvSqlByPoUuids, uuids, progress, "Pulling receive transactions + barcodes");
+  // vendor window clamp: only receives inside the window count in this mode
+  recvRows = recvRows.filter(r => { const d = dstr(r.received_at); return d >= start && d <= end; });
+  return { mode: "vendor", params: { vendor, start, end, types }, headers: hdrs, lines, recvRows, fetchedAt: Date.now() };
+}
+
+async function loadPeriod(start, end, types, progress) {
+  progress(`Finding all receiving ${start} \u2192 ${end}\u2026`);
+  const hdrs = await sqlQuery(periodPoSql(start, end, types));
+  if (!hdrs.length) throw new Error(`No receiving activity found between ${start} and ${end}.`);
+  const uuids = [...new Set(hdrs.map(h => h.po_uuid))];
+  const periodVendorCount = new Set(hdrs.map(h => h.vendor_name)).size;
+  const lines = await sqlQueryChunked(linesSqlByPoUuids, uuids, progress, `Pulling lines for ${uuids.length} PO(s) across ${periodVendorCount} vendor(s)`);
+  let recvRows = await sqlQueryChunked(recvSqlByPoUuids, uuids, progress, "Pulling receive transactions + barcodes");
+  /* Same window clamp as vendor mode: a PO qualifies on having a receipt inside
+     the window, but only the receipts INSIDE it are counted. Without this a PO
+     that also received in another month drags that month's units in with it. */
+  recvRows = recvRows.filter(r => { const d = dstr(r.received_at); return d >= start && d <= end; });
+  return { mode: "period", params: { start, end, types }, headers: hdrs, lines, recvRows, fetchedAt: Date.now() };
+}
+
+/* ===================== MODEL ===================== */
+/* Dedupe rule: one receive transaction can carry multiple barcode rows (LEFT
+   JOIN fan-out). Quantities and dollar totals are summed ONCE per txn_id;
+   barcode counts come from the barcode rows. */
+function processData(raw) {
+  const hById = {}; raw.headers.forEach(h => { h.po_date_str = dstr(h.po_date); hById[h.po_uuid] = h; });
+
+  // ---- barcode rows (display rows for Barcode Detail) ----
+  const bcRows = [];
+  const txnSeen = {};       // txn_id -> {qty,total,barcodeRows}
+  raw.recvRows.forEach(r => {
+    const h = hById[r.po_uuid] || {};
+    const t = txnSeen[r.txn_id] || (txnSeen[r.txn_id] = { qty: si(r.txn_qty), total: sf(r.txn_total), cpu: sf(r.cost_per_unit), item_code: r.item_code, bcCount: 0, first: r.received_at });
+    if (r.barcode_id) t.bcCount++;
+    bcRows.push({
+      txn_id: r.txn_id, po_uuid: r.po_uuid, po_number: h.po_number || "", po_date_str: h.po_date_str || "",
+      vendor_name: h.vendor_name || "", po_type: h.po_type_desc || "", status_title: h.status_title || "",
+      barcode: r.barcode_id || "", serial: r.serialnum || "", item_code: r.item_code || "", item_id: r.item_id || null,
+      is_rent: r.is_rent_item == null ? null : si(r.is_rent_item), item_desc: r.item_desc || "",
+      category: r.category || "", received_at: r.received_at, recv_date: dstr(r.received_at),
+      cost_per_unit: sf(r.cost_per_unit), site_code: r.recv_site_code || (SITE_NAMES[r.site_id] || ""), site_id: r.site_id,
+      bc_site_code: r.bc_site_code || "", received_by: r.received_by || "", bc_active: r.barcode_id ? si(r.bc_active) : null,
+      is_reduction: si(r.is_reduction), txn_qty: si(r.txn_qty),
+    });
+  });
+  // per-barcode value: if a txn fanned out to N barcodes, each barcode is worth cost_per_unit
+  bcRows.forEach(br => {
+    const t = txnSeen[br.txn_id];
+    if (br.barcode) br.recv_value = br.cost_per_unit;
+    else br.recv_value = t ? t.total : br.cost_per_unit * br.txn_qty; // non-barcoded txn row = whole txn
+    if (!br.barcode) br.units = br.txn_qty; else br.units = 1;
+  });
+
+  // ---- txn-level rollups (dedup by txn) ----
+  const txns = Object.keys(txnSeen).map(id => {
+    const rows = bcRows.filter(b => String(b.txn_id) === String(id));
+    const f = rows[0];
+    return { txn_id: id, po_uuid: f.po_uuid, item_code: f.item_code, item_id: f.item_id, is_rent: f.is_rent, item_desc: f.item_desc, category: f.category,
+      qty: txnSeen[id].qty, total: txnSeen[id].total, cpu: txnSeen[id].cpu, received_at: f.received_at, recv_date: f.recv_date,
+      site_code: f.site_code, received_by: f.received_by, barcodes: rows.filter(x => x.barcode).length, is_reduction: f.is_reduction };
+  });
+
+  // ---- item-level aggregation (Summary + Hand Count) ----
+  // key: po_uuid + item (PO mode collapses to item since one PO; vendor mode keeps itemcode-level rollup ACROSS POs on hand count, per-PO on summary)
+  function itemKey(itemCode, itemId) { return (itemCode || "") + "#" + (itemId || ""); }
+  const itemAgg = {}; // itemKey -> agg across everything in scope
+  function iAgg(k) { return itemAgg[k] || (itemAgg[k] = { item_code: "", item_id: null, is_rent: null, item_desc: "", category: "", make: "", ordered: 0, line_recv: 0, unit_cost: 0, line_total: 0, txn_units: 0, txn_value: 0, barcodes: 0, first: null, last: null, cpuMin: null, cpuMax: null, po_set: new Set(), sites: {}, users: {}, lines: 0 }); }
+  raw.lines.forEach(ln => {
+    const k = itemKey(ln.item_code, ln.item_id);
+    const a = iAgg(k);
+    a.item_code = ln.item_code || "(no code)"; a.item_desc = a.item_desc || ln.item_desc || (ln.line_description || "").split("\n")[0].trim();
+    if (!a.item_id && ln.item_id) a.item_id = ln.item_id;
+    if (a.is_rent == null && ln.is_rent_item != null) a.is_rent = si(ln.is_rent_item);
+    a.category = a.category || ln.category || ""; a.make = a.make || ln.make || "";
+    a.ordered += si(ln.qty_ordered); a.line_recv += si(ln.line_qty_received);
+    a.unit_cost = sf(ln.unit_cost) || a.unit_cost; a.line_total += sf(ln.line_total); a.lines++;
+    a.po_set.add(ln.po_uuid);
+  });
+  txns.forEach(t => {
+    const k = itemKey(t.item_code, null);
+    // match by item_code across the line-keyed agg (item_id key differs) — merge on code
+    let a = Object.values(itemAgg).find(x => x.item_code === (t.item_code || "(no code)"));
+    if (!a) { a = iAgg(itemKey(t.item_code, "txn")); a.item_code = t.item_code || "(no code)"; a.item_desc = t.item_desc || ""; a.category = t.category || ""; }
+    if (!a.item_id && t.item_id) a.item_id = t.item_id;
+    if (a.is_rent == null && t.is_rent != null) a.is_rent = t.is_rent;
+    const sign = t.is_reduction ? -1 : 1;
+    a.txn_units += sign * t.qty; a.txn_value += sign * t.total; a.barcodes += sign > 0 ? t.barcodes : -t.barcodes;
+    const d = t.recv_date;
+    if (d) { if (!a.first || d < a.first) a.first = d; if (!a.last || d > a.last) a.last = d; }
+    if (t.cpu) { if (a.cpuMin == null || t.cpu < a.cpuMin) a.cpuMin = t.cpu; if (a.cpuMax == null || t.cpu > a.cpuMax) a.cpuMax = t.cpu; }
+    if (t.site_code) a.sites[t.site_code] = (a.sites[t.site_code] || 0) + sign * t.qty;
+    if (t.received_by) a.users[t.received_by] = (a.users[t.received_by] || 0) + sign * t.qty;
+    a.po_set.add(t.po_uuid);
+  });
+  const siteFiltered = !!raw._siteFiltered; // with a site filter active, PO-line quantity_received
+  // is site-agnostic, so effective-received/value fall back to scanned receipts ONLY (no derived values).
+  const items = Object.values(itemAgg).map(a => {
+    const received = a.txn_units;           // scanned/transacted units
+    const lineRecv = a.line_recv;           // PO-line quantity_received
+    const effRecv = siteFiltered ? received : Math.max(received, lineRecv);
+    const value = siteFiltered ? a.txn_value : (a.txn_value > 0 ? a.txn_value : (received === 0 && lineRecv > 0 ? lineRecv * a.unit_cost : a.txn_value));
+    const derived = !siteFiltered && a.txn_value <= 0 && received === 0 && lineRecv > 0; // valued from PO line, not receive txn
+    return { item_code: a.item_code, item_id: a.item_id, is_rent: a.is_rent, item_desc: a.item_desc, category: a.category, make: a.make,
+      ordered: a.ordered, received, line_recv: lineRecv, eff_recv: effRecv, barcodes: a.barcodes,
+      variance: a.ordered - effRecv, pct: a.ordered > 0 ? effRecv / a.ordered : (effRecv > 0 ? 1 : null),
+      unit_cost: a.unit_cost, avg_cpu: received > 0 ? a.txn_value / received : null, cpuMin: a.cpuMin, cpuMax: a.cpuMax,
+      value, derived, first: a.first || "", last: a.last || "", po_count: a.po_set.size,
+      sites: Object.keys(a.sites).sort().map(s => `${s}:${a.sites[s]}`).join("  "), site_map: a.sites,
+      users: Object.keys(a.users).sort((x, y) => a.users[y] - a.users[x]).join(", ") };
+  }).sort((x, y) => y.value - x.value);
+
+  // ---- per-PO rollup (vendor mode Summary; single row in PO mode) ----
+  const poAgg = {};
+  raw.headers.forEach(h => { poAgg[h.po_uuid] = { h, units: 0, value: 0, barcodes: 0, itemSet: new Set(), first: null, last: null, users: new Set(), sites: {} }; });
+  txns.forEach(t => {
+    const p = poAgg[t.po_uuid]; if (!p) return;
+    const sign = t.is_reduction ? -1 : 1;
+    p.units += sign * t.qty; p.value += sign * t.total; p.barcodes += sign > 0 ? t.barcodes : -t.barcodes;
+    p.itemSet.add(t.item_code);
+    /* v2.7.0 — where these units actually LANDED. The row's figures are already
+       scoped to the selected sites, so this map is too; it is the honest answer
+       to the question the old single "Site" cell looked like it was answering. */
+    if (t.site_code) p.sites[t.site_code] = (p.sites[t.site_code] || 0) + sign * t.qty;
+    const d = t.recv_date; if (d) { if (!p.first || d < p.first) p.first = d; if (!p.last || d > p.last) p.last = d; }
+    if (t.received_by) p.users.add(t.received_by);
+  });
+  const linesByPo = {}; raw.lines.forEach(ln => { (linesByPo[ln.po_uuid] = linesByPo[ln.po_uuid] || []).push(ln); });
+
+  /* v2.11.0 — scanned units/value keyed by PO **and** item, so the per-PO rollup
+     can apply the same derived-receipt rule the item rows have had since v1.1.0.
+     Keyed per PO on purpose: itemAgg spans every PO in scope, so in vendor mode
+     an item scanned on one PO would wrongly suppress the derived value of the
+     same item left unscanned on another. */
+  const poItemTxn = {};
+  txns.forEach(t => {
+    const byItem = poItemTxn[t.po_uuid] || (poItemTxn[t.po_uuid] = {});
+    const e = byItem[itemKey(t.item_code, t.item_id)] || (byItem[itemKey(t.item_code, t.item_id)] = { units: 0, value: 0 });
+    const sign = t.is_reduction ? -1 : 1;
+    e.units += sign * t.qty; e.value += sign * t.total;
+  });
+  const poRows = Object.values(poAgg).map(p => {
+    const h = p.h; const pls = linesByPo[h.po_uuid] || [];
+    const ordered = pls.reduce((a, ln) => a + si(ln.qty_ordered), 0);
+    const lineRecv = pls.reduce((a, ln) => a + si(ln.line_qty_received), 0);
+    /* Lines RA shows as received that carry no receive transaction — unbarcoded
+       stock nobody scans (PO 726723's 50 cable-bin dividers, $3,450). Valued
+       from the PO line exactly as the item rows value them. Suppressed under a
+       site filter: a PO line has no receive site, so these cannot be attributed. */
+    let derivedUnits = 0, derivedValue = 0;
+    if (!siteFiltered) {
+      const scanned = poItemTxn[h.po_uuid] || {};
+      pls.forEach(ln => {
+        const e = scanned[itemKey(ln.item_code, ln.item_id)];
+        const su = e ? e.units : 0, sv = e ? e.value : 0;
+        const lr = si(ln.line_qty_received);
+        if (su === 0 && sv <= 0 && lr > 0) { derivedUnits += lr; derivedValue += lr * sf(ln.unit_cost); }
+      });
+    }
+    const unitsEff = p.units + derivedUnits;
+    const valueEff = p.value + derivedValue;
+    const effRecv = siteFiltered ? p.units : Math.max(unitsEff, lineRecv);
+    return { po_uuid: h.po_uuid, po_number: h.po_number || "", po_date_str: h.po_date_str || "", vendor_name: h.vendor_name || "",
+      po_type: h.po_type_desc || "", status_title: h.status_title || "", site_code: h.site_code || "",
+      recv_sites: p.sites,
+      /* sort/search key: biggest receiving site first, matching the pill order */
+      recv_site_code: Object.keys(p.sites).filter(k => p.sites[k] > 0)
+        .sort((a, b) => (p.sites[b] - p.sites[a]) || a.localeCompare(b)).join(" "),
+      items: p.itemSet.size, ordered, units: unitsEff, line_recv: lineRecv, eff_recv: effRecv,
+      /* barcodes counts PHYSICAL scanned units and deliberately excludes derived ones */
+      barcodes: p.barcodes, scanned_units: p.units, scanned_value: p.value,
+      derived_units: derivedUnits, derived_value: derivedValue,
+      pct: ordered > 0 ? effRecv / ordered : null, value: valueEff, po_total: sf(h.amount_total),
+      first: p.first || "", last: p.last || "", users: [...p.users].sort().join(", ") };
+  }).sort((a, b) => b.value - a.value);
+
+  const totValue = poRows.reduce((a, r) => a + r.value, 0);
+  const totUnits = poRows.reduce((a, r) => a + r.units, 0);
+  const totBarcodes = poRows.reduce((a, r) => a + r.barcodes, 0);
+  const totDerivedValue = poRows.reduce((a, r) => a + (r.derived_value || 0), 0);
+  const totDerivedUnits = poRows.reduce((a, r) => a + (r.derived_units || 0), 0);
+  let first = null, last = null;
+  txns.forEach(t => { const d = t.recv_date; if (d) { if (!first || d < first) first = d; if (!last || d > last) last = d; } });
+
+  return { mode: raw.mode, params: raw.params, headers: raw.headers, hById, lines: raw.lines, bcRows, txns, items, poRows, linesByPo,
+    totValue, totUnits, totBarcodes, totDerivedValue, totDerivedUnits, first, last, fetchedAt: raw.fetchedAt, siteFiltered };
+}
+
+/* ===================== STATE + UI ===================== */
+const state = { model: null, view: "summary", sort: {}, search: "", siteSel: new Set(DEFAULT_SITES), typeSel: new Set(DEFAULT_PO_TYPES) };
+function allTypesSelected() { return PO_TYPE_OPTIONS.every(t => state.typeSel.has(t.id)); }
+function isDefaultTypes() { return state.typeSel.size === DEFAULT_PO_TYPES.length && DEFAULT_PO_TYPES.every(t => state.typeSel.has(t)); }
+function typeSelLabel() {
+  if (isDefaultTypes()) return "Equipment + Purchase";
+  if (allTypesSelected()) return "All Types";
+  if (!state.typeSel.size) return "No Types";
+  const names = PO_TYPE_OPTIONS.filter(t => state.typeSel.has(t.id)).map(t => t.label.replace(/ \(.*\)/, ""));
+  return names.length <= 3 ? names.join(", ") : names.length + " types";
+}
+function typeSelSql() { return allTypesSelected() ? "all" : [...state.typeSel].sort((a, b) => a - b).join(","); }
+function renderTypePanel() {
+  const panel = document.getElementById("type-panel"); if (!panel) return;
+  panel.innerHTML = PO_TYPE_OPTIONS.map(t => `<label><input type="checkbox" data-potype="${t.id}" ${state.typeSel.has(t.id) ? "checked" : ""}> ${esc(t.label)}</label>`).join("") +
+    `<div class="ms-actions"><a data-typeact="default">Default (Equip + Purch)</a><a data-typeact="all">All</a><a data-typeact="none">Clear</a></div>` +
+    `<div style="border-top:1px solid var(--border); margin-top:6px; padding-top:6px; font-size:11px; color:var(--muted); max-width:220px; white-space:normal;">Applies to Vendor + Date Range searches (on Load). A direct PO # lookup always loads regardless of type.</div>`;
+  const btn = document.getElementById("type-btn"); if (btn) btn.textContent = typeSelLabel() + " ▾";
+  function afterChange() {
+    renderTypePanel(); document.getElementById("type-panel").classList.add("open");
+    if (state.model && isMultiPo(state.model)) toast("PO type change applies on next Load", "success");
+  }
+  panel.querySelectorAll("input[data-potype]").forEach(cb => cb.addEventListener("change", () => {
+    const id = parseInt(cb.getAttribute("data-potype"), 10);
+    if (cb.checked) state.typeSel.add(id); else state.typeSel.delete(id);
+    afterChange();
+  }));
+  panel.querySelectorAll("a[data-typeact]").forEach(a => a.addEventListener("click", () => {
+    const act = a.getAttribute("data-typeact");
+    state.typeSel = act === "all" ? new Set(PO_TYPE_OPTIONS.map(t => t.id)) : (act === "default" ? new Set(DEFAULT_PO_TYPES) : new Set());
+    afterChange();
+  }));
+}
+function allSitesSelected() { return SITE_OPTIONS.every(s => state.siteSel.has(s)); }
+function isDefaultSelection() { return state.siteSel.size === DEFAULT_SITES.length && DEFAULT_SITES.every(s => state.siteSel.has(s)); }
+function siteSelLabel() {
+  if (allSitesSelected()) return "All Sites (incl TN)";
+  if (isDefaultSelection()) return "Active Sites";
+  return state.siteSel.size ? SITE_OPTIONS.filter(s => state.siteSel.has(s)).join(", ") : "No Sites";
+}
+/* Apply the site rules + filter to the loaded raw window before processData.
+   FL rows are ALWAYS dropped (baseline, not a filter). _siteFiltered — which
+   switches the math to scanned-receipts-only — is set only when the user's
+   selection removes non-FL rows. */
+function filteredRawFrom(raw) {
+  if (!raw) return raw;
+  const flFree = raw.recvRows.filter(r => (r.recv_site_code || "").toUpperCase() !== "FL");
+  let recvRows = flFree;
+  if (!allSitesSelected()) {
+    const sel = state.siteSel;
+    recvRows = flFree.filter(r => sel.has((r.recv_site_code || "").toUpperCase()));
+  }
+  const siteFiltered = recvRows.length !== flFree.length;
+  if (!siteFiltered && recvRows.length === raw.recvRows.length) return raw; // nothing removed at all
+  if (isMultiPo(raw)) {
+    // multi-PO modes: drop POs (and their lines) with no remaining receive activity
+    const keep = new Set(recvRows.map(r => r.po_uuid));
+    return { ...raw, recvRows, headers: raw.headers.filter(h => keep.has(h.po_uuid)), lines: raw.lines.filter(l => keep.has(l.po_uuid)), _siteFiltered: siteFiltered };
+  }
+  return { ...raw, recvRows, _siteFiltered: siteFiltered };
+}
+function rebuildModel() {
+  if (!RAW) return;
+  state.model = processData(filteredRawFrom(RAW));
+  renderSidebar(); renderStrip(); render();
+}
+function renderSitePanel() {
+  const panel = document.getElementById("site-panel"); if (!panel) return;
+  panel.innerHTML = SITE_OPTIONS.map(s => `<label><input type="checkbox" data-site="${s}" ${state.siteSel.has(s) ? "checked" : ""}> ${s} — ${SITE_LABELS[s] || s}</label>`).join("") +
+    `<div class="ms-actions"><a data-siteact="default">Default (TN off)</a><a data-siteact="all">All (incl TN)</a><a data-siteact="none">Clear</a></div>`;
+  const btn = document.getElementById("site-btn"); if (btn) btn.textContent = siteSelLabel() + " ▾";
+  panel.querySelectorAll("input[data-site]").forEach(cb => cb.addEventListener("change", () => {
+    const s = cb.getAttribute("data-site");
+    if (cb.checked) state.siteSel.add(s); else state.siteSel.delete(s);
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open"); rebuildModel();
+  }));
+  panel.querySelectorAll("a[data-siteact]").forEach(a => a.addEventListener("click", () => {
+    const act = a.getAttribute("data-siteact");
+    state.siteSel = act === "all" ? new Set(SITE_OPTIONS) : (act === "default" ? new Set(DEFAULT_SITES) : new Set());
+    renderSitePanel(); document.getElementById("site-panel").classList.add("open"); rebuildModel();
+  }));
+}
+function setProgress(msg) { const m = document.getElementById("progress-msg"); if (m) m.textContent = msg; }
+function showLoading(on) { const o = document.getElementById("loading-overlay"); if (o) o.classList.toggle("show", on); }
+function toast(msg, kind) { const t = document.createElement("div"); t.className = "toast" + (kind ? " " + kind : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function showModal(id) { const m = document.getElementById(id); if (m) m.classList.add("open"); }
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove("open"); }
+function matchSearch(obj, q) {
+  if (!q) return true; q = q.toLowerCase();
+  return Object.values(obj).some(v => v != null && typeof v !== "object" && String(v).toLowerCase().includes(q));
+}
+function sortRows(rows, view, defaultKey, defaultDir) {
+  const sc = state.sort[view] || { key: defaultKey, dir: defaultDir || "desc" };
+  const { key, dir } = sc;
+  const out = rows.slice().sort((a, b) => {
+    let x = a[key], y = b[key];
+    const xn = typeof x === "number", yn = typeof y === "number";
+    if (xn && yn) return x - y;
+    x = (x == null ? "" : String(x)).toLowerCase(); y = (y == null ? "" : String(y)).toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  if (dir === "desc") out.reverse();
+  return out;
+}
+function th(label, key, align, view) {
+  const sc = state.sort[view] || {};
+  const cls = (align === "left" ? "text-left " : "") + (sc.key === key ? (sc.dir === "asc" ? "sort-asc" : "sort-desc") : "");
+  return `<th class="${cls}" data-sort="${key}" data-view="${view}">${esc(label)}<span class="sort-ind"></span></th>`;
+}
+function cellNum(v, fmt, cls) { const txt = fmt(v); const z = (v === 0 || v == null) ? " zero" : ""; const neg = (typeof v === "number" && v < 0 && cls === "money") ? " neg" : ""; return `<td class="${z}${neg}">${txt}</td>`; }
+const VIEW_TITLES = {};
+function currentViewLabel() { return VIEW_TITLES[state.view] || "View"; }
+function kpi(label, value, sub, accent) { return `<div class="kpi" style="--accent:${accent || "var(--ml-red)"}"><div class="k-label">${esc(label)}</div><div class="k-value">${value}</div>${sub ? `<div class="k-sub">${esc(sub)}</div>` : ""}</div>`; }
+/* The site filter is sticky across loads and silently narrows everything —
+   POs, units, barcodes, dollars. When it is actually removing rows it gets a
+   KPI tile of its own, in the row of numbers being read, not just a chip in
+   the strip above. Amber because it is a caveat on every other tile. */
+/* One site, as a pill. An unrecognised or empty code still renders — as the
+   neutral base pill — so a site RA adds later shows up as data rather than
+   vanishing. moved=true adds the override dot. */
+function sitePill(code, opts) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!c) return '<span class="muted">—</span>';
+  const known = ["DE", "NJ", "NV", "MC", "FL", "TN"].includes(c);
+  const title = (opts && opts.title) || (SITE_LABELS[c] || c);
+  const dot = (opts && opts.moved) ? '<span class="site-dot" aria-hidden="true">&bull;</span>' : "";
+  return `<span class="site-pill${known ? " site-" + c.toLowerCase() : ""}" title="${esc(title)}">${esc(c)}</span>${dot}`;
+}
+/* "DE:100  NJ:6" as pills with their counts, biggest first. */
+function siteSplitPills(map) {
+  const keys = Object.keys(map || {}).filter(k => k);
+  if (!keys.length) return '<span class="muted">—</span>';
+  keys.sort((a, b) => (map[b] - map[a]) || a.localeCompare(b));
+  return '<span class="site-split">' + keys.map(k => sitePill(k) + `<span class="sc">${intf(map[k])}</span>`).join("") + "</span>";
+}
+function siteScopeKpi(m) {
+  if (!m || !m.siteFiltered) return "";
+  const sel = SITE_OPTIONS.filter(s => state.siteSel.has(s));
+  const val = sel.length ? sel.map(s => sitePill(s)).join(" ") : esc(siteSelLabel());
+  return kpi("Sites", val, "filter active \u2014 other sites excluded", "var(--yellow-text)");
+}
+function titleCase(s) { return String(s || "").toLowerCase().replace(/(^|[\s\-\/])([a-z])/g, (x, a, b) => a + b.toUpperCase()); }
+function statusHtml(m) {
+  if (!m || m.mode !== "po" || !m.headers[0]) return "";
+  const st = (m.headers[0].status_title || "").toUpperCase();
+  if (!st) return "";
+  let cls = "";
+  if (st === "RECEIVED" || st === "CLOSED") cls = "st-good";
+  else if (st.startsWith("PART")) cls = "st-part";
+  else if (st === "CANCELED") cls = "st-bad";
+  return `<span class="view-status ${cls}"><span class="vs-lbl">Status:</span> ${esc(titleCase(st))}</span>`;
+}
+function pctBadge(pct, ordered) {
+  if (pct == null) return "";
+  if (pct >= 1.0001) return `<span class="badge over">${pctf(pct)} OVER</span>`;
+  if (pct >= 1) return `<span class="badge ok">100%</span>`;
+  if (pct > 0) return `<span class="badge warn">${pctf(pct)}</span>`;
+  return `<span class="badge bad">0%</span>`;
+}
+
+/* A lookup can return ONE PO (po mode) or MANY (vendor and period modes). Every
+   multi-PO affordance — the Vendor column, the "# POs" column, the grouped
+   summary — keys off THIS, not off one specific mode, so adding a fourth
+   multi-PO lookup later does not mean hunting down one-mode comparisons again. */
+const isMultiPo = m => m.mode !== "po";
+/* What this load is scoped to, in words. Period mode has no vendor to name. */
+function scopeTitle(m) {
+  if (m.mode === "po") return "PO " + m.params.po;
+  if (m.mode === "vendor") return m.params.vendor;
+  return `${fmtDate(m.params.start)} \u2192 ${fmtDate(m.params.end)}`;
+}
+
+/* ---------- Sidebar ---------- */
+function renderSidebar() {
+  const m = state.model; const sb = document.getElementById("sidebar"); if (!sb) return;
+  if (!m) { sb.innerHTML = ""; return; }
+  const items = [];
+  items.push(`<div class="nav-group-label">Views</div>`);
+  items.push(navLink("summary", "Receiving Summary", "navy", isMultiPo(m) ? m.poRows.length : m.items.length));
+  items.push(navLink("barcodes", "Barcode Detail", "teal", m.bcRows.length));
+  items.push(navLink("handcount", "Hand Count", "slate", m.items.length));
+  sb.innerHTML = items.join("");
+}
+function navLink(view, label, color, count) {
+  const active = state.view === view ? " active" : "";
+  return `<a class="navlink${active}" data-view="${esc(view)}"><span class="dot ${color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(label)}</span><span class="count">${count != null ? intf(count) : ""}</span></a>`;
+}
+
+/* ---------- Summary strip ---------- */
+function renderStrip() {
+  const m = state.model; const el = document.getElementById("summary-strip"); if (!el) return;
+  if (!m) { el.innerHTML = `<span>Enter a PO number (or switch to Vendor mode) and hit Load.</span>`; return; }
+  const f = m.fetchedAt ? fmtDateMs(m.fetchedAt) : "n/a";
+  const scope = m.mode === "po" ? `PO <strong>${esc(m.params.po)}</strong>`
+    : m.mode === "vendor" ? `Vendor <strong>${esc(m.params.vendor)}</strong> · <strong>${esc(m.params.start)}</strong> → <strong>${esc(m.params.end)}</strong>`
+    : `<strong>All vendors</strong> · <strong>${esc(m.params.start)}</strong> → <strong>${esc(m.params.end)}</strong>`;
+  const siteChip = m.siteFiltered ? `<span>Sites: <strong>${esc(siteSelLabel())}</strong></span>` : "";
+  el.innerHTML = `<span>${scope}</span>${siteChip}<span>POs: <strong>${intf(m.poRows.length)}</strong></span><span>Units Received: <strong>${intf(m.totUnits)}</strong></span><span>Barcodes: <strong>${intf(m.totBarcodes)}</strong></span><span>Value Received: <strong>${money(m.totValue)}</strong></span><span>Receipts: <strong>${esc(fmtDate(m.first) || "—")}</strong> → <strong>${esc(fmtDate(m.last) || "—")}</strong></span><span style="margin-left:auto;">Data as of ${f}</span>`;
+  const rb = document.getElementById("refresh-box"), rl = document.getElementById("refresh-label");
+  if (rb) rb.classList.remove("off"); if (rl) rl.textContent = "Loaded";
+}
+
+/* ---------- Render dispatch ---------- */
+function render() {
+  const m = state.model; const c = document.getElementById("content"); if (!c) return;
+  document.querySelectorAll("nav.sidebar a.navlink").forEach(a => a.classList.toggle("active", a.getAttribute("data-view") === state.view));
+  if (!m) return;
+  const v = state.view;
+  if (v === "summary") renderSummary(c);
+  else if (v === "barcodes") renderBarcodes(c);
+  else if (v === "handcount") renderHandCount(c);
+  else c.innerHTML = `<div class="empty-state">Unknown view.</div>`;
+  setStickyOffsets();
+}
+function tableShell(titleHtml, subHtml, headHtml, bodyHtml, kpisHtml, extraHead) {
+  return `<div class="view-head"><div class="view-title">${titleHtml}</div>${subHtml ? `<p class="view-sub">${subHtml}</p>` : ""}${extraHead || ""}${kpisHtml || ""}</div><div class="table-wrap"><table class="grid"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+function setStickyOffsets() {
+  const c = document.getElementById("content"); if (!c) return;
+  const vh = c.querySelector(".view-head");
+  const h = vh ? Math.round(vh.getBoundingClientRect().height) : 0;
+  c.style.setProperty("--vhh", h + "px");
+}
+
+/* ---------- PO header card (PO mode) ---------- */
+function hdrCard(h) {
+  const poUrl = RA_PO_URL(h.po_uuid);
+  const kv = [
+    ["PO #", poUrl ? `<a class="link" href="${poUrl}" target="_blank" rel="noopener">${esc(h.po_number)}</a>` : esc(h.po_number)],
+    ["Vendor", esc(h.vendor_name || h.vendor_code || "")],
+    ["PO Date", esc(fmtDate(h.po_date_str) || "")],
+    ["Type", esc(h.po_type_desc || "") + (h.po_type_code ? ` (${esc(h.po_type_code)})` : "")],
+    ["Status", esc(h.status_title || "")],
+    ["Site", sitePill(h.site_code) + (h.site_name ? ' <span class="muted">' + esc(h.site_name) + "</span>" : "")],
+    ["Vendor Ref", esc(h.vendor_ref || "—")],
+    ["Created By", esc(h.created_by || "—")],
+    ["Items Amt", money(sf(h.amount_items))],
+    ["Discount", sf(h.amount_discount) > 0 ? "−" + money(sf(h.amount_discount)) : "—"],
+    ["Subtotal", money(sf(h.amount_subtotal))],
+    ["Tax", money(sf(h.amount_tax))],
+    ["Shipping", money(sf(h.amount_shipping))],
+    ["PO Total", `<strong>${money(sf(h.amount_total))}</strong>`],
+  ];
+  const desc = h.po_description ? `<div style="grid-column:1/-1;"><div class="hk">PO Description</div><div class="hv" style="font-weight:400; white-space:pre-wrap;">${esc(h.po_description)}</div></div>` : "";
+  return `<div class="hdr-card">${kv.map(([k, v]) => `<div><div class="hk">${k}</div><div class="hv">${v}</div></div>`).join("")}${desc}</div>`;
+}
+
+/* ---------- Receiving Summary ---------- */
+function renderSummary(c) {
+  const m = state.model; const view = "summary"; VIEW_TITLES[view] = "Receiving Summary";
+  if (m.mode === "po") {
+    const h = m.headers[0];
+    let rows = m.items.filter(r => matchSearch(r, state.search));
+    rows = sortRows(rows, view, "value", "desc");
+    let tOrd = 0, tRecv = 0, tBc = 0, tVal = 0;
+    const body = rows.map(r => {
+      tOrd += r.ordered; tRecv += r.eff_recv; tBc += r.barcodes; tVal += r.value;
+      return `<tr><td class="text-left strong">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td><td class="text-left">${esc(r.category)}</td>${cellNum(r.ordered, intf)}${cellNum(r.eff_recv, intf)}${cellNum(r.barcodes, intf)}${cellNum(r.unit_cost, money, "money")}${cellNum(r.avg_cpu, money, "money")}${cellNum(r.value, money, "money")}<td>${r.derived ? '<span class="badge gray">derived</span>' : ""}</td><td>${esc(fmtDate(r.first))}</td><td>${esc(fmtDate(r.last))}</td></tr>`;
+    }).join("");
+    const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td><td>${intf(tOrd)}</td><td>${intf(tRecv)}</td><td>${intf(tBc)}</td><td></td><td></td><td>${money(tVal)}</td><td></td><td></td><td></td></tr>`;
+    const head = th("ItemCode", "item_code", "left", view) + th("Description", "item_desc", "left", view) + th("Category", "category", "left", view) + th("Ordered", "ordered", null, view) + th("Received", "eff_recv", null, view) + th("Barcodes", "barcodes", null, view) + th("PO Unit Cost", "unit_cost", null, view) + th("Avg Recv Cost", "avg_cpu", null, view) + th("Value Received", "value", null, view) + th("Val Basis", "derived", null, view) + th("First Recv", "first", null, view) + th("Last Recv", "last", null, view);
+    /* A site filter scopes the numerator but not the ordered quantity, so the
+       completeness figure stops meaning anything — show it only unscoped. */
+    const pct = (m.siteFiltered || !m.poRows[0]) ? null : m.poRows[0].pct;
+    const kpis = `<div class="kpis">${kpi("Units Received", intf(m.totUnits), m.poRows[0] ? intf(m.poRows[0].ordered) + " ordered" : "")}${kpi("Barcodes", intf(m.totBarcodes), null, "var(--teal)")}${kpi("Value Received", money(m.totValue), m.totDerivedValue > 0 ? "incl. " + money(m.totDerivedValue) + " received but not scanned" : null, "var(--navy)")}${kpi("% Received", pct == null ? "—" : pctf(pct), m.siteFiltered ? "site filter active" : null, pct != null && pct >= 1 ? "var(--green-text)" : "var(--yellow-text)")}${siteScopeKpi(m)}${kpi("First Receipt", fmtDate(m.first) || "—", null, "var(--slate)")}${kpi("Last Receipt", fmtDate(m.last) || "—", null, "var(--slate)")}</div>`;
+    c.innerHTML = tableShell(`<h1>Receiving Summary — PO ${esc(m.params.po)}</h1><span class="pill navy">summary</span>${statusHtml(m)}`,
+      "One row per item on the PO. Value Received = actual receive-transaction cost (net PO line cost). 'derived' = no receive scans; valued from PO line qty-received × unit cost — included in the totals above, which is why they can exceed the barcoded value.",
+      head, body + totalRow, kpis, hdrCard(h));
+  } else {
+    let rows = m.poRows.filter(r => matchSearch(r, state.search));
+    rows = sortRows(rows, view, "value", "desc");
+    let tOrd = 0, tRecv = 0, tBc = 0, tVal = 0, tPoTot = 0;
+    const poRowHtml = (r, extraCls) => {
+      const poUrl = RA_PO_URL(r.po_uuid);
+      const poLink = poUrl ? `<a class="link" href="${poUrl}" target="_blank" rel="noopener">${esc(r.po_number)}</a>` : esc(r.po_number);
+      return `<tr class="${extraCls || ""}"><td class="strong">${poLink}</td><td>${esc(fmtDate(r.po_date_str))}</td><td class="text-left">${esc(r.vendor_name)}</td><td>${esc(r.po_type)}</td><td>${esc(r.status_title)}</td><td>${siteSplitPills(r.recv_sites)}</td>${cellNum(r.items, intf)}${cellNum(r.ordered, intf)}${cellNum(r.eff_recv, intf)}${cellNum(r.barcodes, intf)}${cellNum(r.value, money, "money")}${cellNum(r.po_total, money, "money")}<td>${esc(fmtDate(r.first))}</td><td>${esc(fmtDate(r.last))}</td><td class="text-left">${esc(r.users)}</td></tr>`;
+    };
+    /* Vendor mode has exactly one vendor, so a flat PO list is the whole story.
+       Date Range mode spans many, and the question it exists to answer is "who did
+       we receive from, and how much" — so vendors band the table, ordered by
+       value received, with their own POs beneath in the user's chosen sort. The
+       running totals are accumulated in ONE place either way, from the same rows,
+       so the TOTAL line cannot drift from the grouping above it. */
+    const tally = r => { tOrd += r.ordered; tRecv += r.eff_recv; tBc += r.barcodes; tVal += r.value; tPoTot += r.po_total; };
+    let body;
+    if (m.mode === "period") {
+      const groups = new Map();
+      for (const r of rows) {
+        const key = r.vendor_name || "(no vendor)";
+        if (!groups.has(key)) groups.set(key, { name: key, rows: [], ordered: 0, recv: 0, bc: 0, value: 0, total: 0 });
+        const g = groups.get(key);
+        g.rows.push(r); g.ordered += r.ordered; g.recv += r.eff_recv; g.bc += r.barcodes; g.value += r.value; g.total += r.po_total;
+      }
+      const ordered = [...groups.values()].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+      body = ordered.map(g => {
+        g.rows.forEach(tally);
+        const vRow = `<tr class="vendor-row"><td class="text-left" colspan="5">${esc(g.name)}<span class="po-count">${intf(g.rows.length)} PO${g.rows.length === 1 ? "" : "s"}</span></td>` +
+          `<td></td><td></td><td>${intf(g.ordered)}</td><td>${intf(g.recv)}</td><td>${intf(g.bc)}</td>` +
+          `<td>${money(g.value)}</td><td>${money(g.total)}</td><td></td><td></td><td></td></tr>`;
+        return vRow + g.rows.map(r => poRowHtml(r, "po-in-group")).join("");
+      }).join("");
+    } else {
+      body = rows.map(r => { tally(r); return poRowHtml(r); }).join("");
+    }
+    const totalRow = `<tr class="total-row"><td>TOTAL</td><td></td><td></td><td></td><td></td><td></td><td></td><td>${intf(tOrd)}</td><td>${intf(tRecv)}</td><td>${intf(tBc)}</td><td>${money(tVal)}</td><td>${money(tPoTot)}</td><td></td><td></td><td></td></tr>`;
+    const head = th("PO #", "po_number", null, view) + th("PO Date", "po_date_str", null, view) + th("Vendor", "vendor_name", "left", view) + th("Type", "po_type", null, view) + th("Status", "status_title", null, view) + th("Recv Site", "recv_site_code", null, view) + th("Items", "items", null, view) + th("Ordered", "ordered", null, view) + th("Received", "eff_recv", null, view) + th("Barcodes", "barcodes", null, view) + th("Value Received", "value", null, view) + th("PO Total", "po_total", null, view) + th("First Recv", "first", null, view) + th("Last Recv", "last", null, view) + th("Received By", "users", "left", view);
+    const vendorCount = new Set(m.poRows.map(r => r.vendor_name || "(no vendor)")).size;
+    const kpis = `<div class="kpis">${siteScopeKpi(m)}${m.mode === "period" ? kpi("Vendors", intf(vendorCount)) : ""}${kpi("POs", intf(m.poRows.length))}${kpi("Units Received", intf(m.totUnits), m.totDerivedUnits > 0 ? intf(m.totDerivedUnits) + " not scanned" : null)}${kpi("Barcodes", intf(m.totBarcodes), null, "var(--teal)")}${kpi("Value Received", money(m.totValue), m.totDerivedValue > 0 ? "incl. " + money(m.totDerivedValue) + " received but not scanned" : null, "var(--navy)")}${kpi("Receipt Window", (fmtDate(m.first) || "—") + " → " + (fmtDate(m.last) || "—"), null, "var(--slate)")}</div>`;
+    const isPeriod = m.mode === "period";
+    c.innerHTML = tableShell(`<h1>Receiving Summary — ${esc(isPeriod ? "All Vendors" : m.params.vendor)}</h1><span class="pill navy">${isPeriod ? "date range" : "vendor"}</span>`,
+      `${isPeriod ? "Every PO from every vendor with" : "Every PO with"} receiving activity in ${esc(fmtDate(m.params.start))} → ${esc(fmtDate(m.params.end))}${m.params.typesLabel ? " · PO Types: " + esc(m.params.typesLabel) : ""}. Value Received counts only receipts inside the window.${isPeriod ? " Grouped by vendor, highest value first." : ""} <strong>Recv Site</strong> is where the units in that row were actually received, which is what the site filter and every figure in the row follow \u2014 a PO written at one warehouse can receive at another.`,
+      head, body + totalRow, kpis);
+  }
+}
+
+/* ---------- Barcode Detail ---------- */
+function renderBarcodes(c) {
+  const m = state.model; const view = "barcodes"; VIEW_TITLES[view] = "Barcode Detail";
+  const flags = loadFlags();
+  const isVendor = isMultiPo(m);   /* multi-PO layout: vendor + period modes */
+  let rows = m.bcRows.slice();
+  if (flags.hide_inactive_barcodes) rows = rows.filter(r => r.bc_active !== 0);
+  rows = rows.filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "received_at", "asc");
+  let tVal = 0, tUnits = 0;
+  const body = rows.map(r => {
+    tVal += r.recv_value; tUnits += r.units;
+    const poUrl = RA_PO_URL(r.po_uuid);
+    const poLink = poUrl ? `<a class="link" href="${poUrl}" target="_blank" rel="noopener">${esc(r.po_number)}</a>` : esc(r.po_number);
+    const bcUrl = RA_BARCODE_URL(r.barcode);
+    const bcCell = r.barcode
+      ? (bcUrl ? `<a class="link" href="${bcUrl}" target="_blank" rel="noopener" title="Open barcode ${esc(r.barcode)} in Rental Advantage">${esc(r.barcode)}</a>` : esc(r.barcode))
+      : `<span class="badge gray">no barcode</span>`;
+    const statusBadge = r.bc_active === 0 ? `<span class="badge bad">inactive</span>` : (r.bc_active === 1 ? `<span class="badge ok">active</span>` : "");
+    const reduction = r.is_reduction ? ` <span class="badge bad">reversal</span>` : "";
+    /* A unit received at one site and standing at another has moved since
+       receipt. Only flagged when both are known — a non-barcoded receive
+       transaction has no current site and is not a move. */
+    const moved = !!(r.site_code && r.bc_site_code && String(r.site_code).toUpperCase() !== String(r.bc_site_code).toUpperCase());
+    const vendorCols = isVendor ? `<td>${poLink}</td><td>${esc(fmtDate(r.po_date_str))}</td><td class="text-left">${esc(r.vendor_name)}</td>` : "";
+    return `<tr><td class="strong text-left">${bcCell}${reduction}</td><td class="text-left">${esc(r.serial)}</td><td class="text-left">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td>${vendorCols}<td>${esc(fmtDate(r.recv_date))}</td>${cellNum(r.recv_value, money, "money")}<td>${sitePill(r.site_code)}</td><td>${sitePill(r.bc_site_code, { moved, title: moved ? "Moved since receipt \u2014 received at " + r.site_code + ", now at " + r.bc_site_code : undefined })}</td><td class="text-left">${esc(r.received_by)}</td><td>${statusBadge}</td></tr>`;
+  }).join("");
+  const nCols = 10 + (isVendor ? 3 : 0);
+  let totalCells = `<td class="text-left">TOTAL — ${intf(rows.length)} row(s), ${intf(tUnits)} unit(s)</td>`;
+  for (let i = 1; i < nCols; i++) {
+    if (i === (isVendor ? 8 : 5)) totalCells += `<td>${money(tVal)}</td>`;
+    else totalCells += `<td></td>`;
+  }
+  const totalRow = `<tr class="total-row">${totalCells}</tr>`;
+  const vendorHead = isVendor ? th("PO #", "po_number", null, view) + th("PO Date", "po_date_str", null, view) + th("Vendor", "vendor_name", "left", view) : "";
+  const head = th("Barcode", "barcode", "left", view) + th("Serial #", "serial", "left", view) + th("ItemCode", "item_code", "left", view) + th("Description", "item_desc", "left", view) + vendorHead + th("Received", "received_at", null, view) + th("Value", "recv_value", null, view) + th("Recv Site", "site_code", null, view) + th("Current Site", "bc_site_code", null, view) + th("Received By", "received_by", "left", view) + th("Barcode Status", "bc_active", null, view);
+  const inactive = m.bcRows.filter(r => r.bc_active === 0).length;
+  const noBc = m.bcRows.filter(r => !r.barcode).length;
+  const kpis = `<div class="kpis">${kpi("Barcode Rows", intf(m.bcRows.length), noBc ? intf(noBc) + " non-barcoded txns" : "", "var(--teal)")}${kpi("Value Received", money(m.totValue), null, "var(--navy)")}${inactive ? kpi("Inactive Barcodes", intf(inactive), "since received", "var(--red-text)") : ""}</div>`;
+  c.innerHTML = tableShell(`<h1>Barcode Detail — ${esc(scopeTitle(m))}</h1><span class="pill teal">detail</span>${statusHtml(m)}`,
+    "One row per barcode received (non-barcoded receive transactions show as 'no barcode' rows with their transaction qty/value). Value = cost_per_unit on the receive transaction — the actual net PO line cost. An orange dot on Current Site means the unit has moved since it was received.",
+    head, body + totalRow, kpis);
+}
+
+/* ---------- Hand Count ---------- */
+function renderHandCount(c) {
+  const m = state.model; const view = "handcount"; VIEW_TITLES[view] = "Hand Count";
+  const isVendor = isMultiPo(m);   /* multi-PO layout: vendor + period modes */
+  let rows = m.items.filter(r => matchSearch(r, state.search));
+  rows = sortRows(rows, view, "ordered", "desc");
+  let tOrd = 0, tScan = 0, tLine = 0, tBc = 0, tVar = 0, tVal = 0;
+  const body = rows.map(r => {
+    tOrd += r.ordered; tScan += r.received; tLine += r.line_recv; tBc += r.barcodes; tVar += r.variance; tVal += r.value;
+    const mismatch = r.received !== r.line_recv && r.received > 0 && r.line_recv > 0 ? ` <span class="badge warn">scan≠line</span>` : "";
+    const poCol = isVendor ? cellNum(r.po_count, intf) : "";
+    return `<tr><td class="text-left strong">${itemCodeCell(r.item_id, r.item_code, r.is_rent)}</td><td class="text-left">${esc(r.item_desc)}</td><td class="text-left">${esc(r.category)}</td>${poCol}${cellNum(r.ordered, intf)}${cellNum(r.received, intf)}${cellNum(r.line_recv, intf)}${cellNum(r.barcodes, intf)}<td class="${r.variance > 0 ? "neg" : r.variance < 0 ? "" : "zero"}">${intf(r.variance)}${r.variance < 0 ? ' <span class="badge over">over</span>' : ""}${mismatch}</td><td>${pctBadge(r.pct)}</td>${cellNum(r.value, money, "money")}<td class="text-left">${siteSplitPills(r.site_map)}</td><td class="text-left">${esc(r.users)}</td></tr>`;
+  }).join("");
+  const poTotCol = isVendor ? `<td></td>` : "";
+  const totalRow = `<tr class="total-row"><td class="text-left">TOTAL</td><td></td><td></td>${poTotCol}<td>${intf(tOrd)}</td><td>${intf(tScan)}</td><td>${intf(tLine)}</td><td>${intf(tBc)}</td><td>${intf(tVar)}</td><td>${tOrd ? pctf(Math.max(tScan, tLine) / tOrd) : ""}</td><td>${money(tVal)}</td><td></td><td></td></tr>`;
+  const poHead = isVendor ? th("# POs", "po_count", null, view) : "";
+  const head = th("ItemCode", "item_code", "left", view) + th("Description", "item_desc", "left", view) + th("Category", "category", "left", view) + poHead + th("Qty Ordered", "ordered", null, view) + th("Scanned In", "received", null, view) + th("Line Received", "line_recv", null, view) + th("Barcodes", "barcodes", null, view) + th("Variance", "variance", null, view) + th("% Complete", "pct", null, view) + th("Value Received", "value", null, view) + th("Site Split", "sites", "left", view) + th("Received By", "users", "left", view);
+  const short = rows.filter(r => r.variance > 0).length, over = rows.filter(r => r.variance < 0).length, complete = rows.filter(r => r.pct != null && r.pct >= 1).length;
+  const kpis = `<div class="kpis">${kpi("Items", intf(rows.length), null, "var(--slate)")}${kpi("Complete", intf(complete), "items at 100%+", "var(--green-text)")}${kpi("Short", intf(short), "items under ordered qty", short ? "var(--red-text)" : "var(--green-text)")}${kpi("Over-Received", intf(over), null, over ? "var(--orange-text)" : "var(--green-text)")}${kpi("Units Outstanding", intf(Math.max(0, tOrd - Math.max(tScan, tLine))), null, "var(--yellow-text)")}</div>`;
+  c.innerHTML = tableShell(`<h1>Hand Count — ${esc(scopeTitle(m))}</h1><span class="pill slate">reconcile</span>${statusHtml(m)}`,
+    "Quantity reconciliation per ItemCode. Scanned In = receive transactions (dedup by txn); Line Received = the PO line's quantity_received field; Variance = Ordered − max(scanned, line). 'scan≠line' flags rows where the two receive counts disagree.",
+    head, body + totalRow, kpis);
+}
+
+/* ===================== STYLED OOXML XLSX WRITER ===================== */
+const CRC_TABLE = (function () { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function strBytes(s) { return new TextEncoder().encode(s); }
+function colLetter(n) { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function StyleReg() {
+  const numFmts = []; const numFmtMap = {}; let nfId = 164;
+  function nf(code) { if (code == null) return 0; if (numFmtMap[code] != null) return numFmtMap[code]; const id = nfId++; numFmtMap[code] = id; numFmts.push({ id, code }); return id; }
+  const fonts = [{}]; const fontMap = {};
+  function font(spec) { const key = JSON.stringify(spec); if (fontMap[key] != null) return fontMap[key]; const idx = fonts.length; fonts.push(spec); fontMap[key] = idx; return idx; }
+  const fills = [{ none: true }, { gray125: true }]; const fillMap = {};
+  function fill(rgb) { if (!rgb) return 0; if (fillMap[rgb] != null) return fillMap[rgb]; const idx = fills.length; fills.push({ rgb }); fillMap[rgb] = idx; return idx; }
+  const borders = [{}]; let borderOn = null;
+  function border() { if (borderOn != null) return borderOn; borders.push({ on: true }); borderOn = borders.length - 1; return borderOn; }
+  const xfs = []; const xfMap = {};
+  function xf(spec) {
+    const fId = font({ b: !!spec.b, color: spec.color || "FF333333", sz: spec.sz || 11, name: spec.name || "Arial", i: !!spec.i, u: !!spec.u });
+    const fillId = fill(spec.fill);
+    const nfIdv = nf(spec.fmt);
+    const bId = spec.border ? border() : 0;
+    const key = `${fId}|${fillId}|${nfIdv}|${bId}|${spec.h || ""}|${spec.v || ""}|${spec.wrap ? 1 : 0}|${spec.indent || 0}`;
+    if (xfMap[key] != null) return xfMap[key];
+    const idx = xfs.length; xfs.push({ fId, fillId, nfIdv, bId, h: spec.h, v: spec.v, wrap: spec.wrap, indent: spec.indent }); xfMap[key] = idx; return idx;
+  }
+  xf({});
+  function xml() {
+    const nfXml = `<numFmts count="${numFmts.length}">${numFmts.map(f => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join("")}</numFmts>`;
+    const fontXml = `<fonts count="${fonts.length}">${fonts.map(f => { if (!f.name) return `<font/>`; return `<font>${f.b ? "<b/>" : ""}${f.i ? "<i/>" : ""}${f.u ? "<u/>" : ""}<sz val="${f.sz}"/><color rgb="${f.color}"/><name val="${f.name}"/></font>`; }).join("")}</fonts>`;
+    const fillXml = `<fills count="${fills.length}">${fills.map(f => { if (f.none) return `<fill><patternFill patternType="none"/></fill>`; if (f.gray125) return `<fill><patternFill patternType="gray125"/></fill>`; return `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.rgb}"/><bgColor indexed="64"/></patternFill></fill>`; }).join("")}</fills>`;
+    const thin = `<left style="thin"><color rgb="FFB4C6D9"/></left><right style="thin"><color rgb="FFB4C6D9"/></right><top style="thin"><color rgb="FFB4C6D9"/></top><bottom style="thin"><color rgb="FFB4C6D9"/></bottom>`;
+    const borderXml = `<borders count="${borders.length}">${borders.map(b => b.on ? `<border>${thin}<diagonal/></border>` : `<border><left/><right/><top/><bottom/><diagonal/></border>`).join("")}</borders>`;
+    const xfXml = `<cellXfs count="${xfs.length}">${xfs.map(x => { const al = (x.h || x.v || x.wrap || x.indent) ? `<alignment${x.h ? ` horizontal="${x.h}"` : ""}${x.v ? ` vertical="${x.v}"` : ""}${x.wrap ? ` wrapText="1"` : ""}${x.indent ? ` indent="${x.indent}"` : ""}/>` : ""; return `<xf numFmtId="${x.nfIdv}" fontId="${x.fId}" fillId="${x.fillId}" borderId="${x.bId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${al ? ' applyAlignment="1"' : ""}>${al}</xf>`; }).join("")}</cellXfs>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nfXml}${fontXml}${fillXml}${borderXml}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${xfXml}<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  return { xf, xml };
+}
+function Sheet(name, tabColor) {
+  return {
+    name, tabColor, rows: {}, merges: [], cols: [], freeze: null, autoFilter: null, rowHeights: {}, _maxC: 0, _maxR: 0,
+    set(r, c, v, s, link) {
+      this.rows[r] = this.rows[r] || {}; this.rows[r][c] = { v, s: s || 0, link };
+      if (c > this._maxC) this._maxC = c; if (r > this._maxR) this._maxR = r; return this;
+    },
+    merge(r1, c1, r2, c2) { this.merges.push(`${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`); },
+    setCol(c, w) { this.cols[c] = w; },
+    setFreeze(r, c) { this.freeze = { r, c }; },
+    setFilter(r1, c1, r2, c2) { this.autoFilter = `${colLetter(c1 - 1)}${r1}:${colLetter(c2 - 1)}${r2}`; },
+    rowH(r, h) { this.rowHeights[r] = h; },
+  };
+}
+function sheetXml(sh) {
+  const links = [];
+  let body = "";
+  const rks = Object.keys(sh.rows).map(Number).sort((a, b) => a - b);
+  for (const r of rks) {
+    const cells = sh.rows[r]; const cks = Object.keys(cells).map(Number).sort((a, b) => a - b);
+    let cellStr = "";
+    for (const c of cks) {
+      const cell = cells[c]; const ref = colLetter(c - 1) + r; let v = cell.v;
+      let cx;
+      if (v == null || v === "") cx = `<c r="${ref}" s="${cell.s}"/>`;
+      else if (typeof v === "number" && isFinite(v)) cx = `<c r="${ref}" s="${cell.s}"><v>${v}</v></c>`;
+      else cx = `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+      cellStr += cx;
+      if (cell.link) {
+        if (cell.link.type === "int") links.push({ ref, location: cell.link.target, display: cell.link.display || String(v) });
+        else links.push({ ref, target: cell.link.target });
+      }
+    }
+    const hAttr = sh.rowHeights[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : "";
+    body += `<row r="${r}"${hAttr}>${cellStr}</row>`;
+  }
+  let colsXml = "";
+  const colKeys = Object.keys(sh.cols).map(Number).sort((a, b) => a - b);
+  if (colKeys.length) colsXml = `<cols>${colKeys.map(c => `<col min="${c}" max="${c}" width="${sh.cols[c]}" customWidth="1"/>`).join("")}</cols>`;
+  let sv = "<sheetViews><sheetView workbookViewId=\"0\">";
+  if (sh.freeze) { const xs = sh.freeze.c, ys = sh.freeze.r; const tl = colLetter(xs) + (ys + 1); const ap = (xs > 0 && ys > 0) ? "bottomRight" : (ys > 0 ? "bottomLeft" : "topRight"); sv += `<pane xSplit="${xs}" ySplit="${ys}" topLeftCell="${tl}" activePane="${ap}" state="frozen"/><selection pane="${ap}" activeCell="${tl}" sqref="${tl}"/>`; }
+  sv += "</sheetView></sheetViews>";
+  const dim = `<dimension ref="A1:${colLetter(Math.max(0, sh._maxC - 1))}${sh._maxR || 1}"/>`;
+  const mergeXml = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+  const afXml = sh.autoFilter ? `<autoFilter ref="${sh.autoFilter}"/>` : "";
+  let hlXml = "", relsXml = "", rid = 0; const rels = [];
+  if (links.length) {
+    const parts = links.map(l => {
+      if (l.location) return `<hyperlink ref="${l.ref}" location="${xmlEsc(l.location)}" display="${xmlEsc(l.display)}"/>`;
+      rid++; const id = "rId" + rid; rels.push({ id, target: l.target }); return `<hyperlink ref="${l.ref}" r:id="${id}"/>`;
+    });
+    hlXml = `<hyperlinks>${parts.join("")}</hyperlinks>`;
+  }
+  if (rels.length) relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(r => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEsc(r.target)}" TargetMode="External"/>`).join("")}</Relationships>`;
+  const tabColorXml = sh.tabColor ? `<sheetPr><tabColor rgb="FF${sh.tabColor}"/></sheetPr>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tabColorXml}${dim}${sv}${colsXml}<sheetData>${body}</sheetData>${afXml}${mergeXml}${hlXml}</worksheet>`;
+  return { xml, relsXml };
+}
+function buildWorkbook(sheets, stylesXml) {
+  const files = [];
+  const sheetParts = sheets.map(sh => sheetXml(sh));
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+  files.push({ name: "[Content_Types].xml", data: strBytes(ct) });
+  files.push({ name: "_rels/.rels", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) });
+  const wbSheets = sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
+  files.push({ name: "xl/workbook.xml", data: strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbSheets}</sheets></workbook>`) });
+  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: strBytes(wbRels) });
+  files.push({ name: "xl/styles.xml", data: strBytes(stylesXml) });
+  sheetParts.forEach((p, i) => { files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: strBytes(p.xml) }); if (p.relsXml) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: strBytes(p.relsXml) }); });
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = [], cen = []; let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+  for (const f of files) {
+    const nameB = strBytes(f.name), data = f.data, crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0));
+    enc.push(new Uint8Array(local), nameB, data);
+    const central = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+    cen.push(new Uint8Array(central), nameB);
+    offset += local.length + nameB.length + data.length;
+  }
+  const cenStart = offset; let cenLen = 0; cen.forEach(b => cenLen += b.length);
+  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cenLen), u32(cenStart), u16(0)));
+  const parts = [...enc, ...cen, end]; let total = 0; parts.forEach(p => total += p.length);
+  const out = new Uint8Array(total); let pos = 0; parts.forEach(p => { out.set(p, pos); pos += p.length; });
+  return out;
+}
+/* v2.0.0 — the artifact viewer's sandbox blocks page-initiated downloads, so
+   saving goes through the runtime's `downloads` capability (the viewer
+   confirms every save). The direct <a download> path stays as the fallback
+   for copies of this page opened OUTSIDE the viewer (exported snapshots). */
+let downloadsNs;
+async function getDownloads() {
+  if (downloadsNs !== undefined) return downloadsNs;
+  try { downloadsNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("downloads") : null; }
+  catch (e) { downloadsNs = null; }
+  return downloadsNs;
+}
+async function downloadBlob(data, filename, mime) {
+  try {
+    const dl = await getDownloads();
+    if (dl) {
+      try {
+        await dl.save({ filename: filename, data: data });
+        Diag.info("export", "Saved via the downloads capability: " + filename);
+        return;
+      } catch (e) {
+        const code = e && e.code ? String(e.code) : "";
+        if (code === "declined") { Diag.info("export", "Save declined by the viewer: " + filename); return; }
+        if (code === "rate_limited") { alert("A save prompt is already open — answer it first, then try again."); return; }
+        if (code === "extension_not_enabled" || code === "rejected_extension") {
+          alert("This file type (." + filename.split(".").pop() + ") isn't enabled for artifact downloads on this view yet.");
+          Diag.warn("export", "downloads.save refused " + filename + " (" + code + ")");
+          return;
+        }
+        Diag.warn("export", "downloads.save failed (" + (code || (e && e.message) || e) + ") — trying the direct browser path");
+      }
+    }
+    const blob = new Blob([data], { type: mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (err) {
+    Diag.error("export", "downloadBlob failed: " + ((err && err.message) || err));
+  }
+}
+
+/* ===================== FULL XLSX (3 tabs: Summary navy / Barcodes teal / Hand Count slate) ===================== */
+const TAB_SUMMARY = "1F4E79", TAB_DETAIL = "2C7873", TAB_COUNT = "5C4D8C";
+const fmtCode = { money: '"$"#,##0.00', int: "#,##0", pct: "0.0%" };
+function scopeLabel(m) {
+  const base = m.mode === "po" ? `PO ${m.params.po}`
+    : m.mode === "vendor" ? `${m.params.vendor}  ${fmtDate(m.params.start)} to ${fmtDate(m.params.end)}`
+    : `All Vendors  ${fmtDate(m.params.start)} to ${fmtDate(m.params.end)}`;
+  return m.siteFiltered ? `${base}  ·  Sites: ${siteSelLabel()}` : base;
+}
+function buildFullWorkbook(m) {
+  const reg = StyleReg();
+  const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left", v: "center" });
+  const stWindow = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "7030A0", h: "left", v: "center", indent: 1 });
+  const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+  const stHeaderL = reg.xf({ b: true, color: "FFFFFFFF", sz: 12, fill: "1F4E79", h: "left", v: "center", wrap: true, border: true });
+  const stKvLbl = reg.xf({ b: true, color: "FF333333", sz: 11, fill: "D6E4F0", h: "right", v: "center", indent: 1, border: true });
+  function kvVal(fmt) { return reg.xf({ b: true, color: "FF1F4E79", sz: 11, h: "left", v: "center", indent: 1, border: true, fmt }); }
+  function dataXf(fmt, align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, fmt, border: true }); }
+  function linkXf(align, alt, sz) { return reg.xf({ b: true, u: true, color: "FF0563C1", sz: sz || 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+  function totalXf(fmt, align) { return reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "4D4D4D", h: align, fmt, border: true }); }
+  const wrapXf = (alt) => reg.xf({ color: "FF333333", sz: 10, fill: alt ? "D6E4F0" : null, h: "left", v: "center", wrap: true, border: true });
+  const sheets = [];
+  const isVendor = isMultiPo(m);   /* multi-PO layout: vendor + period modes */
+  const scope = scopeLabel(m);
+  const genAt = fmtDateMs(m.fetchedAt || Date.now());
+
+  function genTable(sh, title, columns, rows, totalsMap, headerBlockRows) {
+    const nC = columns.length;
+    sh.set(1, 1, title, stTitle); sh.merge(1, 1, 1, nC); sh.rowH(1, 26);
+    sh.set(2, 1, `Scope:  ${scope}     Generated:  ${genAt}`, stWindow); sh.merge(2, 1, 2, nC); sh.rowH(2, 22);
+    let hr = 4;
+    if (headerBlockRows && headerBlockRows.length) {
+      let r = 4;
+      headerBlockRows.forEach(([lbl, val, fmt, link]) => {
+        sh.set(r, 1, lbl, stKvLbl); sh.merge(r, 1, r, 2);
+        sh.set(r, 3, val == null ? "" : val, link ? linkXf("left", false) : kvVal(fmt ? fmtCode[fmt] : null), link || null);
+        sh.merge(r, 3, r, Math.min(5, nC)); r++;
+      });
+      hr = r + 1;
+    }
+    columns.forEach((col, i) => sh.set(hr, i + 1, col.label, col.align === "left" ? stHeaderL : stHeader));
+    sh.rowH(hr, 34);
+    let r = hr + 1; const startR = r;
+    rows.forEach((row, ri) => {
+      const alt = ri % 2 === 1;
+      columns.forEach((col, i) => {
+        const val = col.get(row);
+        const link = col.link ? col.link(row) : null;
+        let xf;
+        if (link) xf = linkXf(col.align === "left" ? "left" : (col.align || "right"), alt, col.linkSz);
+        else if (col.wrap) xf = wrapXf(alt);
+        else xf = dataXf(col.fmt ? fmtCode[col.fmt] : null, col.align === "left" ? "left" : (col.fmt ? "right" : (col.align || "left")), alt);
+        sh.set(r, i + 1, val, xf, link);
+      });
+      r++;
+    });
+    const tr = r;
+    columns.forEach((col, i) => {
+      const tv = i === 0 ? "TOTAL" : (totalsMap && (col.label in totalsMap) ? totalsMap[col.label] : null);
+      sh.set(tr, i + 1, tv == null ? null : tv, totalXf(col.fmt ? fmtCode[col.fmt] : null, i === 0 ? "left" : (col.fmt ? "right" : "left")));
+    });
+    columns.forEach((col, i) => { if (col.width) sh.setCol(i + 1, col.width); });
+    sh.setFreeze(hr, 0);
+    if (startR <= tr - 1) sh.setFilter(hr, 1, tr - 1, nC);
+    sheets.push(sh);
+  }
+
+  /* ---- Tab 1: Receiving Summary ---- */
+  {
+    const sh = Sheet("Receiving Summary", TAB_SUMMARY);
+    if (!isVendor) {
+      const h = m.headers[0];
+      const poUrl = RA_PO_URL(h.po_uuid);
+      const hdrBlock = [
+        ["PO #", h.po_number || "", null, poUrl ? { type: "ext", target: poUrl } : null],
+        ["Vendor", h.vendor_name || h.vendor_code || ""],
+        ["PO Date", fmtDate(h.po_date_str) || ""],
+        ["Type / Status", `${h.po_type_desc || ""} / ${h.status_title || ""}`],
+        ["Site", (h.site_code || "") + (h.site_name ? " — " + h.site_name : "")],
+        ["Vendor Ref", h.vendor_ref || ""],
+        ["PO Total", sf(h.amount_total), "money"],
+        ["Value Received", m.totValue, "money"],
+        ["Units / Barcodes", `${m.totUnits} units / ${m.totBarcodes} barcodes`],
+        ["Receipt Window", `${fmtDate(m.first) || "—"}  →  ${fmtDate(m.last) || "—"}`],
+      ].concat(m.siteFiltered ? [["Sites", siteSelLabel() + " — filter active, other sites excluded"]] : []);
+      const rows = m.items.slice().sort((a, b) => b.value - a.value);
+      const T = { ord: 0, recv: 0, bc: 0, val: 0 };
+      rows.forEach(r => { T.ord += r.ordered; T.recv += r.eff_recv; T.bc += r.barcodes; T.val += r.value; });
+      const cols = [
+        { label: "ItemCode", width: 22, align: "left", get: r => r.item_code, linkSz: 11, link: r => RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) ? { type: "ext", target: RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) } : null },
+        { label: "Description", width: 40, align: "left", wrap: true, get: r => r.item_desc },
+        { label: "Category", width: 16, align: "left", get: r => r.category },
+        { label: "Qty Ordered", width: 12, fmt: "int", get: r => r.ordered },
+        { label: "Qty Received", width: 13, fmt: "int", get: r => r.eff_recv },
+        { label: "Barcodes", width: 11, fmt: "int", get: r => r.barcodes },
+        { label: "PO Unit Cost", width: 13, fmt: "money", get: r => r.unit_cost },
+        { label: "Avg Recv Cost", width: 14, fmt: "money", get: r => r.avg_cpu },
+        { label: "Value Received", width: 16, fmt: "money", get: r => r.value },
+        { label: "Val Basis", width: 10, align: "center", get: r => r.derived ? "derived" : "txn" },
+        { label: "First Received", width: 14, align: "center", get: r => fmtDate(r.first) },
+        { label: "Last Received", width: 14, align: "center", get: r => fmtDate(r.last) },
+      ];
+      genTable(sh, `Receiving Summary — PO ${m.params.po}`, cols, rows,
+        { "Qty Ordered": T.ord, "Qty Received": T.recv, "Barcodes": T.bc, "Value Received": T.val }, hdrBlock);
+    } else {
+      /* Period mode mirrors the on-screen grouping ORDER — vendors ranked by
+         value received, POs by value within each — so the sheet reads the same way
+         as the view it came from. No subtotal rows: the sheet carries a Vendor column
+         and an autofilter, which is how this gets sliced in Excel anyway. */
+      let rows;
+      if (m.mode === "period") {
+        const byVendor = new Map();
+        for (const r of m.poRows) {
+          const k = r.vendor_name || "(no vendor)";
+          byVendor.set(k, (byVendor.get(k) || 0) + r.value);
+        }
+        rows = m.poRows.slice().sort((a, b) => {
+          const ka = a.vendor_name || "(no vendor)", kb = b.vendor_name || "(no vendor)";
+          return (byVendor.get(kb) - byVendor.get(ka)) || ka.localeCompare(kb) || (b.value - a.value);
+        });
+      } else {
+        rows = m.poRows.slice().sort((a, b) => b.value - a.value);
+      }
+      const T = { ord: 0, recv: 0, bc: 0, val: 0, tot: 0 };
+      rows.forEach(r => { T.ord += r.ordered; T.recv += r.eff_recv; T.bc += r.barcodes; T.val += r.value; T.tot += r.po_total; });
+      const cols = [
+        { label: "PO #", width: 10, align: "center", linkSz: 10, get: r => r.po_number, link: r => RA_PO_URL(r.po_uuid) ? { type: "ext", target: RA_PO_URL(r.po_uuid) } : null },
+        { label: "PO Date", width: 12, align: "center", get: r => fmtDate(r.po_date_str) },
+        { label: "Vendor", width: 28, align: "left", get: r => r.vendor_name },
+        { label: "Type", width: 12, align: "center", get: r => r.po_type },
+        { label: "Status", width: 14, align: "center", get: r => r.status_title },
+        { label: "Recv Site", width: 14, align: "center", get: r => r.recv_site_code || "" },
+        { label: "Items", width: 8, fmt: "int", get: r => r.items },
+        { label: "Qty Ordered", width: 12, fmt: "int", get: r => r.ordered },
+        { label: "Qty Received", width: 13, fmt: "int", get: r => r.eff_recv },
+        { label: "Barcodes", width: 11, fmt: "int", get: r => r.barcodes },
+        { label: "Value Received", width: 16, fmt: "money", get: r => r.value },
+        { label: "PO Total", width: 14, fmt: "money", get: r => r.po_total },
+        { label: "First Received", width: 14, align: "center", get: r => fmtDate(r.first) },
+        { label: "Last Received", width: 14, align: "center", get: r => fmtDate(r.last) },
+        { label: "Received By", width: 26, align: "left", get: r => r.users },
+      ];
+      genTable(sh, `Receiving Summary — ${m.mode === "period" ? "All Vendors" : m.params.vendor} (${fmtDate(m.params.start)} to ${fmtDate(m.params.end)})`, cols, rows,
+        { "Qty Ordered": T.ord, "Qty Received": T.recv, "Barcodes": T.bc, "Value Received": T.val, "PO Total": T.tot });
+    }
+  }
+
+  /* ---- Tab 2: Barcode Detail ---- */
+  {
+    const sh = Sheet("Barcode Detail", TAB_DETAIL);
+    const rows = m.bcRows.slice().sort((a, b) => String(a.received_at) < String(b.received_at) ? -1 : 1);
+    let tVal = 0; rows.forEach(r => tVal += r.recv_value);
+    const cols = [
+      { label: "Barcode", width: 13, align: "left", linkSz: 11, get: r => r.barcode || "(no barcode)", link: r => RA_BARCODE_URL(r.barcode) ? { type: "ext", target: RA_BARCODE_URL(r.barcode) } : null },
+      { label: "Serial #", width: 18, align: "left", get: r => r.serial },
+      { label: "ItemCode", width: 20, align: "left", get: r => r.item_code, linkSz: 11, link: r => RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) ? { type: "ext", target: RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) } : null },
+      { label: "Description", width: 34, align: "left", wrap: true, get: r => r.item_desc },
+    ];
+    if (isVendor) {
+      cols.push({ label: "PO #", width: 10, align: "center", linkSz: 10, get: r => r.po_number, link: r => RA_PO_URL(r.po_uuid) ? { type: "ext", target: RA_PO_URL(r.po_uuid) } : null });
+      cols.push({ label: "PO Date", width: 12, align: "center", get: r => fmtDate(r.po_date_str) });
+      cols.push({ label: "Vendor", width: 26, align: "left", get: r => r.vendor_name });
+    }
+    cols.push(
+      { label: "Received Date", width: 14, align: "center", get: r => fmtDate(r.recv_date) },
+      { label: "Value Received", width: 15, fmt: "money", get: r => r.recv_value },
+      { label: "Recv Site", width: 10, align: "center", get: r => r.site_code },
+      { label: "Current Site", width: 11, align: "center", get: r => r.bc_site_code },
+      { label: "Received By", width: 18, align: "left", get: r => r.received_by },
+      { label: "Status", width: 10, align: "center", get: r => r.barcode ? (r.bc_active === 0 ? "INACTIVE" : "ACTIVE") : "" },
+    );
+    genTable(sh, `Barcode Detail — ${scope}`, cols, rows, { "Value Received": tVal });
+  }
+
+  /* ---- Tab 3: Hand Count ---- */
+  {
+    const sh = Sheet("Hand Count", TAB_COUNT);
+    const rows = m.items.slice().sort((a, b) => b.ordered - a.ordered);
+    const T = { ord: 0, scan: 0, line: 0, bc: 0, vr: 0, val: 0 };
+    rows.forEach(r => { T.ord += r.ordered; T.scan += r.received; T.line += r.line_recv; T.bc += r.barcodes; T.vr += r.variance; T.val += r.value; });
+    const cols = [
+      { label: "ItemCode", width: 22, align: "left", get: r => r.item_code, linkSz: 11, link: r => RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) ? { type: "ext", target: RA_ITEM_URL(r.item_id, r.item_code, r.is_rent) } : null },
+      { label: "Description", width: 38, align: "left", wrap: true, get: r => r.item_desc },
+      { label: "Category", width: 15, align: "left", get: r => r.category },
+    ];
+    if (isVendor) cols.push({ label: "# POs", width: 8, fmt: "int", get: r => r.po_count });
+    cols.push(
+      { label: "Qty Ordered", width: 12, fmt: "int", get: r => r.ordered },
+      { label: "Scanned In", width: 12, fmt: "int", get: r => r.received },
+      { label: "Line Received", width: 13, fmt: "int", get: r => r.line_recv },
+      { label: "Barcodes", width: 10, fmt: "int", get: r => r.barcodes },
+      { label: "Variance", width: 10, fmt: "int", get: r => r.variance },
+      { label: "% Complete", width: 12, fmt: "pct", get: r => r.pct },
+      { label: "Value Received", width: 15, fmt: "money", get: r => r.value },
+      { label: "Site Split", width: 18, align: "left", get: r => r.sites },
+      { label: "Received By", width: 26, align: "left", get: r => r.users },
+    );
+    genTable(sh, `Hand Count — ${scope}`, cols, rows,
+      { "Qty Ordered": T.ord, "Scanned In": T.scan, "Line Received": T.line, "Barcodes": T.bc, "Variance": T.vr, "% Complete": T.ord ? Math.max(T.scan, T.line) / T.ord : null, "Value Received": T.val });
+  }
+
+  return buildWorkbook(sheets, reg.xml());
+}
+
+/* ===================== EXPORTS ===================== */
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, "-"); }
+function exportName(m, ext) {
+  if (m.mode === "po") return `PO Receiving Report ${safeName(m.params.po)} ${dateStamp()}.${ext}`;
+  if (m.mode === "period") return `PO Receiving Report All Vendors ${safeName(m.params.start)} to ${safeName(m.params.end)}.${ext}`;
+  return `PO Receiving Report ${safeName(m.params.vendor)} ${m.params.start} to ${m.params.end}.${ext}`;
+}
+function exportFullXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const bytes = buildFullWorkbook(state.model);
+    downloadBlob(bytes, exportName(state.model, "xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    Diag.info("export", "full XLSX built", { bytes: bytes.length, sheets: 3 });
+    toast("Full XLSX downloaded (3 tabs)", "success");
+  } catch (e) { Diag.error("export", "full XLSX failed", { message: e.message, stack: e.stack }); toast("XLSX export failed: " + e.message, "error"); }
+}
+function parseNum(txt) { if (txt == null) return null; const t = String(txt).trim(); if (t === "") return null; if (/%$/.test(t)) { const n = parseFloat(t.replace(/[%,]/g, "")); return isFinite(n) ? n / 100 : t; } const cleaned = t.replace(/[$,]/g, ""); if (/^-?\d+(\.\d+)?$/.test(cleaned)) { const n = parseFloat(cleaned); return isFinite(n) ? n : t; } return t; }
+function exportViewXlsx() {
+  try {
+    if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+    const reg = StyleReg();
+    const stTitle = reg.xf({ b: true, color: "FF1F4E79", sz: 14, h: "left" });
+    const stHeader = reg.xf({ b: true, color: "FFFFFFFF", sz: 11, fill: "1F4E79", h: "center", v: "center", wrap: true, border: true });
+    function dataXf(align, alt) { return reg.xf({ color: "FF333333", sz: 11, fill: alt ? "D6E4F0" : null, h: align, border: true }); }
+    const tables = document.querySelectorAll("#content table.grid");
+    if (!tables.length) { toast("No table in this view to export", "error"); return; }
+    const sh = Sheet(currentViewLabel().slice(0, 31) || "View", TAB_SUMMARY);
+    sh.set(1, 1, currentViewLabel() + "  —  " + scopeLabel(state.model), stTitle);
+    let r = 3;
+    tables.forEach((tbl, ti) => {
+      if (ti > 0) r++;
+      const heads = [...tbl.querySelectorAll("thead th")].map(el => el.textContent.replace(/[▲▼]/g, "").trim());
+      heads.forEach((h, i) => sh.set(r, i + 1, h, stHeader)); r++;
+      const bodyRows = tbl.querySelectorAll("tbody tr");
+      bodyRows.forEach((tr, ri) => {
+        const tds = [...tr.children]; const alt = ri % 2 === 1;
+        tds.forEach((td, i) => { const raw = td.textContent.trim(); const v = parseNum(raw); sh.set(r, i + 1, v == null ? "" : v, dataXf(typeof v === "number" ? "right" : "left", alt)); });
+        r++;
+      });
+    });
+    const ncol = [...tables[0].querySelectorAll("thead th")].length;
+    for (let c = 1; c <= ncol; c++) sh.setCol(c, 16);
+    const bytes = buildWorkbook([sh], reg.xml());
+    downloadBlob(bytes, `Receiving ${safeName(currentViewLabel())} ${dateStamp()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    toast("View XLSX downloaded", "success");
+  } catch (e) { Diag.error("export", "view XLSX failed", { message: e.message }); toast("View export failed: " + e.message, "error"); }
+}
+function buildStandaloneHtml() {
+  const data = RAW ? { mode: RAW.mode, params: RAW.params, headers: RAW.headers, lines: RAW.lines, recvRows: RAW.recvRows, fetchedAt: RAW.fetchedAt, siteSel: [...state.siteSel] } : {};
+  const dataJson = JSON.stringify(data);
+  const t = state.model ? scopeLabel(state.model) : "Receiving Report";
+  /* Built ONLY from pristine boot-captured copies (STYLE_PRISTINE / INITIAL_BODY /
+     APP_JS_PRISTINE) — never from the live DOM, which the claude.ai artifact
+     shell mutates at runtime (theme stamps, injected styles). NAM v2.0.1 pattern. */
+  return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>MLL PO Receiving Report — " + t +
+    "</title><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style id=\"mll-app-css\">" + STYLE_PRISTINE + "</style></head><body>" + INITIAL_BODY +
+    "<script id=\"mll-snapshot-data\">window.__EMBEDDED_DATA__=" + JSON.stringify(dataJson).replace(/</g, "\\u003c") + ";window.__EXPORT_TS__=" + (RAW && RAW.fetchedAt || Date.now()) + ";<\/script>" +
+    "<script id=\"mll-app\">" + APP_JS_PRISTINE + "<\/script></body></html>";
+}
+function exportHtml() {
+  if (!state.model) { toast("Nothing loaded yet", "error"); return; }
+  downloadBlob(strBytes(buildStandaloneHtml()), exportName(state.model, "html"), "text/html");
+  toast("Interactive HTML downloaded", "success");
+}
+
+/* ===================== PROMOTE / SYNC ===================== */
+function verGt(a, b) { const pa = String(a).split("."), pb = String(b).split("."); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = parseInt(pa[i]) || 0, y = parseInt(pb[i]) || 0; if (x !== y) return x > y; } return false; }
+function pendingChanges() { return CHANGELOG.filter(e => verGt(e.v, PROD_BASELINE_VERSION)); }
+function openPromote() {
+  document.getElementById("promote-prod-ver").textContent = PROD_BASELINE_VERSION === "0.0.0" ? "none (no Production deploy yet)" : "v" + PROD_BASELINE_VERSION;
+  document.getElementById("promote-confirm-note").style.display = "none";
+  const pend = pendingChanges(); const box = document.getElementById("promote-changes"); const ap = document.getElementById("promote-approve");
+  if (!pend.length) { box.innerHTML = `<div style="color:var(--muted);">✓ Beta is in sync with Production (v${PROD_BASELINE_VERSION}). Nothing to promote.</div>`; ap.disabled = true; ap.style.opacity = .5; }
+  else { box.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">${pend.length} pending change(s):</div>` + pend.map(e => `<div style="margin-bottom:6px;"><strong>v${e.v}</strong> <span style="color:var(--muted);">(${e.date})</span><br>${esc(e.desc)}</div>`).join(""); ap.disabled = false; ap.style.opacity = 1; ap.textContent = "Approve Promotion"; }
+  showModal("promote-modal");
+}
+function approvePromote() {
+  const pend = pendingChanges();
+  try { localStorage.setItem(KEY_NS + "promote_request_v1", JSON.stringify({ type: "promote", fromVersion: APP_VERSION, prodBaseline: PROD_BASELINE_VERSION, changes: pend, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("promote-confirm-note"); n.innerHTML = `✓ <strong>Promotion approved</strong> — ${pend.length} change(s).<br>To execute, tell Claude: <strong>"promote receiving beta to production"</strong>.`; n.style.display = "block";
+  const ap = document.getElementById("promote-approve"); ap.disabled = true; ap.style.opacity = .5; ap.textContent = "Approved ✓";
+}
+function openSync() { document.getElementById("sync-prod-ver").textContent = "v" + PROD_BASELINE_VERSION; document.getElementById("sync-confirm-note").style.display = "none"; const a = document.getElementById("sync-approve"); a.disabled = false; a.style.opacity = 1; a.textContent = "Approve Sync"; showModal("sync-modal"); }
+function approveSync() {
+  try { localStorage.setItem(KEY_NS + "sync_request_v1", JSON.stringify({ type: "sync", prodBaseline: PROD_BASELINE_VERSION, approvedAt: new Date().toISOString() })); } catch (e) {}
+  const n = document.getElementById("sync-confirm-note"); n.innerHTML = `✓ <strong>Sync approved.</strong> Tell Claude: <strong>"sync receiving beta from production"</strong>.`; n.style.display = "block";
+  const a = document.getElementById("sync-approve"); a.disabled = true; a.style.opacity = .5; a.textContent = "Approved ✓";
+}
+
+/* ===================== FEATURES + DIAGNOSTICS ===================== */
+function openFeatures() {
+  const f = loadFlags(); const body = document.getElementById("features-body");
+  body.innerHTML = FLAG_DEFS.map(d => `<div class="feat-toggle"><label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;"><input type="checkbox" data-flag="${d.key}" ${f[d.key] ? "checked" : ""} style="margin-top:2px;"><span><strong>${esc(d.label)}</strong><br><span style="color:var(--muted); font-size:11.5px;">${esc(d.desc)}</span></span></label></div>`).join("") + `<p style="color:var(--muted); font-size:11.5px; margin-top:10px;">Changes apply immediately to the current view.</p>`;
+  body.querySelectorAll("input[data-flag]").forEach(cb => cb.onchange = () => { const fl = loadFlags(); fl[cb.getAttribute("data-flag")] = cb.checked; saveFlags(fl); render(); toast("Flag saved", "success"); });
+  showModal("features-modal");
+}
+function openDiag() {
+  document.getElementById("diag-ver").textContent = `v${APP_VERSION} (${APP_BUILD}) · ${MLL_ENV}`;
+  const m = state.model; const kv = document.getElementById("diag-kvs");
+  const rows = [["Version", `${APP_VERSION} (${MLL_ENV})`], ["Runtime", (window.claude && typeof window.claude.use === "function") ? `claude.use present \u00b7 mcp ${bridgeStatus()}` : "no claude runtime (outside the artifact viewer)"], ["Mode", m ? m.mode : "n/a"], ["Scope", m ? scopeLabel(m) : "n/a"], ["POs", m ? m.poRows.length : 0], ["PO lines", m ? m.lines.length : 0], ["Receive txns", m ? m.txns.length : 0], ["Barcode rows", m ? m.bcRows.length : 0], ["Units / Value", m ? `${m.totUnits} / ${money(m.totValue)}` : "n/a"], ["Data as of", m && m.fetchedAt ? new Date(m.fetchedAt).toLocaleString() : "n/a"]];
+  kv.innerHTML = rows.map(([k, v]) => `<div class="k">${esc(k)}</div><div>${esc(v)}</div>`).join("");
+  document.getElementById("diag-log").textContent = Diag.dump();
+  showModal("diag-modal");
+}
+
+/* ===================== LOAD ORCHESTRATION ===================== */
+async function doLoad() {
+  const mode = document.getElementById("mode").value;
+  showLoading(true); setProgress("Querying Rental Advantage…");
+  try {
+    let raw;
+    if (mode === "po") {
+      const po = (document.getElementById("po-input").value || "").trim();
+      if (!po) { toast("Enter a PO number", "error"); showLoading(false); return; }
+      raw = await loadPo(po, setProgress);
+      pushRecent(po);
+    } else {
+      const vendor = (document.getElementById("vendor-input").value || "").trim();
+      if (mode === "vendor" && (!vendor || vendor.length < 2)) { toast("Enter a vendor name (2+ characters)", "error"); showLoading(false); return; }
+      let start = document.getElementById("start-date").value, end = document.getElementById("end-date").value;
+      if (!start || !end || start > end) { toast("Invalid date range", "error"); showLoading(false); return; }
+      if (start < HISTORY_FLOOR) { start = HISTORY_FLOOR; document.getElementById("start-date").value = start; toast("Clamped to history floor 2021-03-01", "success"); }
+      if (!state.typeSel.size) { toast("Select at least one PO type", "error"); showLoading(false); return; }
+      raw = mode === "period"
+        ? await loadPeriod(start, end, typeSelSql(), setProgress)
+        : await loadVendor(vendor, start, end, typeSelSql(), setProgress);
+      raw.params.typesLabel = typeSelLabel();
+    }
+    RAW = raw;
+    setProgress("Processing…");
+    state.model = processData(filteredRawFrom(raw));
+    state.view = "summary"; state.search = ""; document.getElementById("search").value = "";
+    renderSidebar(); renderStrip(); render();
+    Diag.info("load", `${raw.mode} load complete`, { pos: raw.headers.length, lines: raw.lines.length, recvRows: raw.recvRows.length });
+  } catch (e) {
+    Diag.error("load", "failed", { message: e.message, stack: e.stack });
+    document.getElementById("content").innerHTML = `<div class="empty-state">Load failed: ${esc(e.message)}<br><br><span style="display:inline-block; max-width:680px; text-align:left; font-size:12.5px; line-height:1.5;">${diagnoseLoadError(e)}</span><br><br>Open Diagnostics for details, or try Load again.</div>`;
+    toast(e.message, "error");
+  } finally { showLoading(false); }
+}
+
+function syncDateInputs() {
+  const p = document.getElementById("preset").value;
+  if (p !== "custom") { const r = computePreset(p); if (r) { document.getElementById("start-date").value = r.start; document.getElementById("end-date").value = r.end; } }
+}
+function applyMode() {
+  const mode = document.getElementById("mode").value;
+  /* The date controls belong to BOTH windowed modes, the vendor box only to
+     vendor mode — which is why they carry different classes. */
+  document.querySelectorAll(".po-ctl").forEach(el => el.classList.toggle("mode-hide", mode !== "po"));
+  document.querySelectorAll(".vendor-ctl").forEach(el => el.classList.toggle("mode-hide", mode !== "vendor"));
+  document.querySelectorAll(".range-ctl").forEach(el => el.classList.toggle("mode-hide", mode === "po"));
+}
+
+/* Wrap appbar + filterbar + summary-strip in one sticky block so the header
+   stays pinned; only the sidebar/tables scroll beneath it. */
+function lockHeader() {
+  try {
+    if (document.querySelector(".sticky-header")) return;
+    const app = document.querySelector(".app");
+    const bar = document.querySelector("header.appbar");
+    const fb = document.querySelector(".filterbar");
+    const strip = document.querySelector(".summary-strip");
+    if (app && bar) {
+      const wrap = document.createElement("div"); wrap.className = "sticky-header";
+      app.insertBefore(wrap, bar);
+      [bar, fb, strip].forEach(el => { if (el) wrap.appendChild(el); });
+    }
+  } catch (e) { Diag.warn("ui", "sticky header wrap failed", { msg: e.message }); }
+}
+
+/* ===================== BOOT ===================== */
+function boot() {
+  applyTheme(getStoredTheme());
+  document.getElementById("ver-label").textContent = `v${APP_VERSION}`;
+  if (IS_BETA && !IS_EXPORT) { document.getElementById("beta-badge").style.display = "inline-block"; document.querySelectorAll(".beta-only").forEach(b => b.style.display = "inline-block"); }
+  if (IS_EXPORT) {
+    ["reload-btn", "export-btn", "diag-btn", "features-btn", "promote-btn", "sync-btn", "load-btn"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    document.querySelectorAll(".filterbar .field").forEach(el => { if (!el.querySelector("#search")) el.style.display = "none"; });
+    const sub = document.querySelector(".ml-brand .subtitle"); if (sub) sub.textContent = "PO Receiving Report (Snapshot)";
+  }
+  lockHeader();
+  renderRecent();
+  syncDateInputs();
+  renderSitePanel();
+  renderTypePanel();
+
+  if (!IS_EXPORT) {
+    document.getElementById("site-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("site-panel").classList.toggle("open"); const tp = document.getElementById("type-panel"); if (tp) tp.classList.remove("open"); });
+    document.getElementById("site-panel").addEventListener("click", e => e.stopPropagation());
+    document.getElementById("type-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("type-panel").classList.toggle("open"); const sp = document.getElementById("site-panel"); if (sp) sp.classList.remove("open"); });
+    document.getElementById("type-panel").addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("click", () => { ["site-panel", "type-panel"].forEach(id => { const p = document.getElementById(id); if (p) p.classList.remove("open"); }); });
+    document.getElementById("mode").addEventListener("change", applyMode);
+    document.getElementById("preset").addEventListener("change", syncDateInputs);
+    document.getElementById("start-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("end-date").addEventListener("change", () => { document.getElementById("preset").value = "custom"; });
+    document.getElementById("load-btn").addEventListener("click", doLoad);
+    document.getElementById("po-input").addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); });
+    document.getElementById("vendor-input").addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); });
+    document.getElementById("reload-btn").addEventListener("click", doLoad);
+    document.getElementById("export-btn").addEventListener("click", e => { e.stopPropagation(); document.getElementById("export-menu").classList.toggle("open"); });
+    document.getElementById("export-menu").addEventListener("click", e => { const b = e.target.closest("button[data-export]"); if (!b) return; document.getElementById("export-menu").classList.remove("open"); const k = b.getAttribute("data-export"); if (k === "xlsx-full") exportFullXlsx(); else if (k === "xlsx-view") exportViewXlsx(); else if (k === "html") exportHtml(); });
+    document.addEventListener("click", () => document.getElementById("export-menu").classList.remove("open"));
+    document.getElementById("diag-btn").addEventListener("click", openDiag);
+    document.getElementById("features-btn").addEventListener("click", openFeatures);
+    document.getElementById("promote-btn").addEventListener("click", openPromote);
+    document.getElementById("sync-btn").addEventListener("click", openSync);
+    document.getElementById("promote-approve").addEventListener("click", approvePromote);
+    document.getElementById("sync-approve").addEventListener("click", approveSync);
+    document.getElementById("diag-copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(Diag.dump()); toast("Log copied", "success"); });
+    document.getElementById("diag-clear").addEventListener("click", () => { Diag.clear(); document.getElementById("diag-log").textContent = Diag.dump(); });
+    document.getElementById("diag-test").addEventListener("click", async () => { try { const r = await sqlQuery("SELECT 1 AS ok -- n:" + Date.now()); toast("DB OK: " + JSON.stringify(r[0]), "success"); } catch (e) { toast("DB test failed: " + e.message, "error"); } });
+  }
+  document.getElementById("theme-btn").addEventListener("click", () => { const t = getStoredTheme() === "dark" ? "light" : "dark"; setStoredTheme(t); applyTheme(t); });
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.getAttribute("data-close"))));
+  document.querySelectorAll(".modal").forEach(mo => mo.addEventListener("click", e => { if (e.target === mo) mo.classList.remove("open"); }));
+
+  let st; document.getElementById("search").addEventListener("input", e => { clearTimeout(st); st = setTimeout(() => { state.search = e.target.value.trim(); render(); }, 200); });
+  window.addEventListener("resize", () => { clearTimeout(window.__rz); window.__rz = setTimeout(setStickyOffsets, 120); });
+
+  document.getElementById("sidebar").addEventListener("click", e => { const a = e.target.closest("a.navlink"); if (!a) return; state.view = a.getAttribute("data-view"); render(); window.scrollTo(0, 0); });
+  document.getElementById("content").addEventListener("click", e => {
+    const thEl = e.target.closest("th[data-sort]"); if (thEl) { const key = thEl.getAttribute("data-sort"), view = thEl.getAttribute("data-view"); const cur = state.sort[view] || {}; state.sort[view] = { key, dir: (cur.key === key && cur.dir === "desc") ? "asc" : "desc" }; render(); }
+  });
+
+  if (IS_EXPORT) {
+    try {
+      const d = typeof window.__EMBEDDED_DATA__ === "string" ? JSON.parse(window.__EMBEDDED_DATA__) : window.__EMBEDDED_DATA__;
+      if (d && d.headers) {
+        RAW = d;
+        if (Array.isArray(d.siteSel) && d.siteSel.length) state.siteSel = new Set(d.siteSel);
+        state.model = processData(filteredRawFrom(d));
+        renderSidebar(); renderStrip(); render();
+      }
+    } catch (e) { Diag.error("boot", "embedded data parse failed", { msg: e.message }); }
+  }
+}
+/* ---------- Filters collapse (2026-09-28) ----------
+   Dave asked for the ROR tab's Filters button on every module. The class lands
+   on <html> rather than on the elements: the headline metrics are rebuilt by
+   innerHTML on every render, so an element-level class would not survive a
+   reload — and a root class is the one thing neither export builder carries,
+   so a collapsed state can never ship inside an exported snapshot.
+   This lives inside #mll-app on purpose: that script IS carried into the
+   export, so the Filters button works there too. */
+(function () {
+  function wire() {
+    var btn = document.getElementById("btn-filters");
+    if (!btn) return;
+    var FK = (typeof KEY_NS !== "undefined" ? KEY_NS : "mll_receiving_") + "filterbar_open";
+    function set(open) {
+      document.documentElement.classList.toggle("mll-fb-collapsed", !open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.title = open ? "Hide the filters and the headline metrics to give the table more room" : "Show the filters and the headline metrics";
+      try { localStorage.setItem(FK, open ? "1" : "0"); } catch (e) {}
+    }
+    var saved = "1"; try { saved = localStorage.getItem(FK) || "1"; } catch (e) {}
+    set(saved !== "0");
+    btn.addEventListener("click", function () {
+      set(document.documentElement.classList.contains("mll-fb-collapsed"));
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+</script>
+</body>
+</html>
+</body></html>

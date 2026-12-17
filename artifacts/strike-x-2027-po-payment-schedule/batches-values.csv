@@ -1,0 +1,5 @@
+Batch,Est. ship date,First payment,"Monthly @ $2,835","Monthly @ $2,890","Batch total @ $2,835","Batch total @ $2,890",Difference,Release basis
+Batch 1,2027-03-31,2027-04-30,47250.00,48166.67,283500.00,289000.00,5500.00,"Deliver on arrival, circa late March 2027"
+Batch 2,2027-08-02,2027-09-01,47250.00,48166.67,283500.00,289000.00,5500.00,"Hold for release, est. early August 2027"
+Batch 3,2027-11-01,2027-12-01,47250.00,48166.67,283500.00,289000.00,5500.00,"Hold for release, TBD (ship date is a placeholder)"
+Total (300 units),,,,,850500.00,867000.00,16500.00,

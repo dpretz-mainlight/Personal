@@ -1,0 +1,454 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>PO 730261 Reconciliation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root{
+  --paper:#eff1f3;
+  --surface:#ffffff;
+  --surface-2:#f7f8f9;
+  --ink:#14181c;
+  --muted:#5c646d;
+  --faint:#8a939c;
+  --line:#d7dce1;
+  --line-strong:#b9c1c9;
+  --accent:#a2551f;
+  --accent-soft:#f3e6da;
+  --ok:#1c6f47;
+  --ok-soft:#e2efe8;
+  --warn:#8a5d00;
+  --warn-soft:#f6ecd6;
+  --bad:#a72a1d;
+  --bad-soft:#f7e3e0;
+  --phase-a:#1b1f24;
+  --phase-b:#a72a1d;
+  --phase-c:#1c4b8f;
+  --shadow:0 1px 2px rgba(20,24,28,.05), 0 8px 28px -18px rgba(20,24,28,.35);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#101317;
+    --surface:#191d22;
+    --surface-2:#1f242a;
+    --ink:#e7eaed;
+    --muted:#a0a9b2;
+    --faint:#7d868f;
+    --line:#2b3238;
+    --line-strong:#3c444c;
+    --accent:#d98d55;
+    --accent-soft:#33231a;
+    --ok:#5fbd8e;
+    --ok-soft:#16281f;
+    --warn:#d3a54a;
+    --warn-soft:#2a2213;
+    --bad:#e58274;
+    --bad-soft:#2e1a18;
+    --phase-a:#c9ced4;
+    --phase-b:#e58274;
+    --phase-c:#6ea3e8;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 28px -18px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#101317;
+  --surface:#191d22;
+  --surface-2:#1f242a;
+  --ink:#e7eaed;
+  --muted:#a0a9b2;
+  --faint:#7d868f;
+  --line:#2b3238;
+  --line-strong:#3c444c;
+  --accent:#d98d55;
+  --accent-soft:#33231a;
+  --ok:#5fbd8e;
+  --ok-soft:#16281f;
+  --warn:#d3a54a;
+  --warn-soft:#2a2213;
+  --bad:#e58274;
+  --bad-soft:#2e1a18;
+  --phase-a:#c9ced4;
+  --phase-b:#e58274;
+  --phase-c:#6ea3e8;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 28px -18px rgba(0,0,0,.8);
+}
+
+*{box-sizing:border-box}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"Source Serif 4","Iowan Old Style",Georgia,serif;
+  font-size:16.5px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.phaserule{display:flex;height:5px}
+.phaserule i{flex:1}
+.phaserule i:nth-child(1){background:var(--phase-a)}
+.phaserule i:nth-child(2){background:var(--phase-b)}
+.phaserule i:nth-child(3){background:var(--phase-c)}
+
+.wrap{max-width:1000px;margin:0 auto;padding:0 26px 90px}
+section{margin-top:46px}
+
+h1,h2,h3,.eyebrow,.num,th,.tag,.btnish{font-family:Archivo,"Helvetica Neue",Arial,sans-serif}
+.num,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+header.masthead{padding-top:38px}
+.eyebrow{
+  font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+}
+.eyebrow span.sep{color:var(--line-strong)}
+h1{
+  font-size:clamp(30px,4.4vw,44px);font-weight:700;line-height:1.08;letter-spacing:-.021em;
+  margin:14px 0 0;text-wrap:balance;max-width:19ch;
+}
+.standfirst{margin:14px 0 0;max-width:62ch;color:var(--muted);font-size:18px}
+
+/* verdict */
+.verdict{
+  margin-top:28px;background:var(--surface);border:1px solid var(--line);
+  border-left:5px solid var(--bad);border-radius:3px;padding:20px 24px;box-shadow:var(--shadow);
+  display:flex;gap:26px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+}
+.verdict .say{font-size:20px;font-weight:600;max-width:52ch;line-height:1.4}
+.verdict .say em{font-style:normal;color:var(--bad);font-weight:600}
+.verdict .fig{text-align:right}
+.verdict .fig b{display:block;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
+  font-size:34px;font-weight:600;color:var(--bad);letter-spacing:-.02em;line-height:1}
+.verdict .fig small{display:block;margin-top:6px;font-size:12px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--faint);font-family:Archivo,sans-serif;font-weight:600}
+
+/* meta strip */
+.meta{
+  margin-top:22px;display:grid;gap:1px;background:var(--line);
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--line);border-radius:3px;overflow:hidden;
+}
+.meta div{background:var(--surface);padding:12px 14px}
+.meta dt{font-family:Archivo,sans-serif;font-size:10.5px;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--faint);margin:0}
+.meta dd{margin:4px 0 0;font-family:"IBM Plex Mono",monospace;font-size:14px;font-variant-numeric:tabular-nums}
+
+h2{
+  font-size:13px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 16px;padding-bottom:9px;border-bottom:1px solid var(--line-strong);
+  display:flex;justify-content:space-between;gap:16px;align-items:baseline;
+}
+h2 .h2note{letter-spacing:0;text-transform:none;font-weight:500;color:var(--faint);font-size:12.5px}
+h3{font-size:17px;font-weight:600;margin:0 0 8px;letter-spacing:-.01em}
+p{margin:0 0 14px;max-width:68ch}
+p:last-child{margin-bottom:0}
+
+/* ledger */
+.ledger{background:var(--surface);border:1px solid var(--line);border-radius:3px;box-shadow:var(--shadow)}
+.ledger .row{display:flex;justify-content:space-between;gap:20px;align-items:baseline;
+  padding:13px 22px;border-bottom:1px solid var(--line)}
+.ledger .row:last-child{border-bottom:0}
+.ledger .row .lbl{font-size:16px}
+.ledger .row .lbl small{display:block;color:var(--faint);font-size:12.5px;font-family:Archivo,sans-serif}
+.ledger .row .val{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
+  font-size:17px;white-space:nowrap}
+.ledger .row.total{background:var(--surface-2);border-top:2px solid var(--ink)}
+.ledger .row.total .lbl{font-family:Archivo,sans-serif;font-weight:600}
+.ledger .row.total .val{font-weight:600;font-size:19px}
+.ledger .row.gap{background:var(--bad-soft)}
+.ledger .row.gap .lbl{font-family:Archivo,sans-serif;font-weight:600;color:var(--bad)}
+.ledger .row.gap .val{color:var(--bad);font-weight:600;font-size:19px}
+.ledger .row.pos .val{color:var(--ok)}
+
+/* tables */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:3px;background:var(--surface);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14.5px}
+th{
+  font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);
+  text-align:right;padding:11px 12px;border-bottom:1px solid var(--line-strong);vertical-align:bottom;
+  white-space:normal;word-break:keep-all;line-height:1.25;background:var(--surface-2);
+}
+th.l,td.l{text-align:left}
+td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:right;
+  font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+td.l{font-family:"Source Serif 4",Georgia,serif}
+tbody tr:last-child td{border-bottom:0}
+tr.sum td{background:var(--surface-2);font-weight:600;border-top:1px solid var(--line-strong)}
+td .part{display:block;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--faint);margin-top:2px}
+.match{color:var(--ok);font-weight:600}
+.over{color:var(--bad);font-weight:600}
+
+/* discount bars */
+.bars{display:grid;gap:14px;margin:4px 0 20px}
+.bar{display:grid;grid-template-columns:minmax(120px,auto) 1fr minmax(96px,auto);gap:14px;align-items:center}
+.bar .bl{font-family:Archivo,sans-serif;font-size:12.5px;font-weight:600;color:var(--muted)}
+.bar .track{height:26px;display:flex;border-radius:2px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.bar .seg-net{background:var(--phase-c);opacity:.85}
+.bar .seg-taken{background:var(--accent)}
+.bar .seg-short{background:repeating-linear-gradient(135deg,var(--bad) 0 5px,transparent 5px 10px);border-left:1px solid var(--bad)}
+.bar .bv{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;font-size:13.5px;text-align:right}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-family:Archivo,sans-serif;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+/* flags */
+.flags{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.flag{border:1px solid var(--line);border-left:3px solid var(--line-strong);background:var(--surface);
+  border-radius:3px;padding:15px 17px}
+.flag.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.flag.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.flag .tag{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.flag h3{margin:7px 0 6px;font-size:15.5px}
+.flag p{font-size:14.5px;margin:0;color:var(--ink)}
+
+/* actions */
+ol.actions{list-style:none;counter-reset:a;padding:0;margin:0;display:grid;gap:12px}
+ol.actions li{counter-increment:a;display:grid;grid-template-columns:30px 1fr;gap:14px;
+  background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:15px 17px}
+ol.actions li::before{content:counter(a);font-family:Archivo,sans-serif;font-weight:700;font-size:14px;
+  color:var(--accent);border-right:1px solid var(--line);padding-right:12px;text-align:center}
+ol.actions li p{margin:6px 0 0;font-size:14.5px;color:var(--muted);max-width:none}
+ol.actions li strong{font-family:Archivo,sans-serif;font-size:15.5px;font-weight:600;color:var(--ink)}
+
+ul.checks{margin:0;padding-left:20px;display:grid;gap:9px}
+ul.checks li{max-width:70ch}
+ul.checks li strong{font-family:Archivo,sans-serif;font-size:14.5px}
+
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);
+  color:var(--faint);font-size:13px;font-family:Archivo,sans-serif}
+footer p{max-width:none;margin:0 0 6px}
+code{font-family:"IBM Plex Mono",monospace;font-size:.88em;background:var(--surface-2);
+  border:1px solid var(--line);border-radius:2px;padding:1px 5px}
+.hl{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-soft);border-radius:2px}
+td.adj{background:var(--accent-soft);color:var(--accent);font-weight:600}
+@media (max-width:640px){
+  .verdict{flex-direction:column;gap:14px}
+  .verdict .fig{text-align:left}
+  .bar{grid-template-columns:1fr;gap:6px}
+  .bar .bv{text-align:left}
+}
+</style>
+
+<div class="phaserule"><i></i><i></i><i></i></div>
+
+<div class="wrap">
+
+<header class="masthead">
+  <div class="eyebrow">
+    <span>Purchase order reconciliation</span><span class="sep">/</span>
+    <span>Main Light Tri-State — Teterboro, NJ</span><span class="sep">/</span>
+    <span>Re-run 09 Sep 2026, against PO as revised 11:41</span>
+  </div>
+  <h1>Do the two Motion Labs invoices match PO 730261?</h1>
+  <p class="standfirst">Quantities and list prices tie out perfectly. The discount does not — Motion has billed 5% against a PO now priced at 6.9138%.</p>
+
+  <div class="verdict">
+    <div class="say">Not yet. Invoices <span class="mono">759798-i</span> and <span class="mono">759844-i</span> total <span class="mono">$280,060.00</span> against the revised PO of <span class="mono">$274,418.20</span> — <em>$5,641.80 over</em>. That is the early-payment discount the PO prices in and the invoices do not apply.</div>
+    <div class="fig"><b>+$5,641</b><small>$5,641.80 · 2.06% over PO</small></div>
+  </div>
+
+  <dl class="meta">
+    <div><dt>Purchase order</dt><dd>730261</dd></div>
+    <div><dt>PO total (revised)</dt><dd>$274,418.20</dd></div>
+    <div><dt>Vendor</dt><dd>Motion Labs</dd></div>
+    <div><dt>Vendor ref</dt><dd>153070A</dd></div>
+    <div><dt>Sale order</dt><dd>754889-S</dd></div>
+    <div><dt>PO status</dt><dd>Received 216/216</dd></div>
+  </dl>
+</header>
+
+<section>
+  <h2>What changed since this morning <span class="h2note">PO repriced at 11:41 today</span></h2>
+  <p>PO 730261 has been revised. The three power distro lines now carry stacked unit costs and the order reads <span class="mono">$274,418.20</span> instead of the <span class="mono">$274,164.00</span> it was written at. Rental Advantage confirms it — the four line records were modified today between 11:41:28 and 11:41:40, and the database matches the printed PO to the cent.</p>
+  <div class="ledger">
+    <div class="row"><div class="lbl">PO as originally written<small>List less 5% + 2% added together = 7.00%</small></div><div class="val">274,164.00</div></div>
+    <div class="row total"><div class="lbl">PO as revised today<small>Three distro lines at list × 0.95 × 0.98; quad box held at $188.79</small></div><div class="val">274,418.20</div></div>
+    <div class="row"><div class="lbl">Change to PO value</div><div class="val">+254.20</div></div>
+  </div>
+  <p style="margin-top:14px;color:var(--muted);font-size:14.5px">Two knock-on effects worth noting. First, the revision landed on the per-line stacked figure rather than the whole-order stacked total — it sits <span class="mono">$40.60</span> below <span class="mono">$274,458.80</span>, because the held quad box line still carries the full 7% while the distros carry 6.90%. Second, the revision stripped the <span class="mono">"Note: $20,107 @ 5% Disc == …"</span> lines from the line descriptions, so the PO no longer records how its pricing was derived. This report is now that record.</p>
+</section>
+
+<section>
+  <h2>The bottom line <span class="h2note">All figures USD, tax-exempt, no freight billed</span></h2>
+  <div class="ledger">
+    <div class="row"><div class="lbl">Invoice 759798-i — 31 Jul 2026<small>16 power distros + 150 quad boxes, less a 5% order discount</small></div><div class="val">269,910.00</div></div>
+    <div class="row"><div class="lbl">Invoice 759844-i — 06 Aug 2026<small>Balance 50 quad boxes, no discount applied</small></div><div class="val">10,150.00</div></div>
+    <div class="row total"><div class="lbl">Total invoiced</div><div class="val">280,060.00</div></div>
+    <div class="row"><div class="lbl">PO 730261 as revised<small>Effective discount 6.9138% off list</small></div><div class="val">274,418.20</div></div>
+    <div class="row gap"><div class="lbl">Variance — invoiced over PO</div><div class="val">+5,641.80</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Line by line <span class="h2note">Every quantity and every list price agrees</span></h2>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="l">Item</th>
+          <th>PO qty</th>
+          <th>Invoiced qty</th>
+          <th>List price</th>
+          <th>PO unit cost<br>(revised)</th>
+          <th>Invoiced unit<br>(list)</th>
+          <th>PO extended</th>
+          <th>Invoiced extended</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="l">Rolling Rack PDU, 5-wire Cam in/thru, 400A main<span class="part">1302-M0008-20260422</span></td>
+          <td>2</td><td class="match">2</td><td>20,107.00</td><td>18,719.6170</td><td>20,107.00</td>
+          <td>37,439.23</td><td>40,214.00</td>
+        </tr>
+        <tr>
+          <td class="l">PDU 120/208Y 3PH Cam10, 400A main, 25-2 ATA<span class="part">1300-400A-25-2-01</span></td>
+          <td>10</td><td class="match">10</td><td>16,999.00</td><td>15,826.0690</td><td>16,999.00</td>
+          <td>158,260.69</td><td>169,990.00</td>
+        </tr>
+        <tr>
+          <td class="l">PDU 120/208Y 3PH Cam10, 200A main, 16-2 ATA<span class="part">1300-200A-16-2-03</span></td>
+          <td>4</td><td class="match">4</td><td>10,999.00</td><td>10,240.0690</td><td>10,999.00</td>
+          <td>40,960.28</td><td>43,996.00</td>
+        </tr>
+        <tr>
+          <td class="l">Quad box, rubber, True1 in/thru, 2× Edison duplex<span class="part">PO: DB20T1-SBPC &nbsp;·&nbsp; INV: A-22-001-0004</span></td>
+          <td>200</td><td class="match">150 + 50</td><td>203.00</td><td>188.7900</td><td>203.00</td>
+          <td>37,758.00</td><td>40,600.00</td>
+        </tr>
+        <tr class="sum">
+          <td class="l">Gross, before discount</td>
+          <td>216</td><td class="match">216</td><td></td><td></td><td></td>
+          <td>294,800.00</td><td>294,800.00</td>
+        </tr>
+        <tr>
+          <td class="l">Discount<span class="part">PO: priced into unit costs &nbsp;·&nbsp; INV: line 8750-001-0001 “5% Sales Discount”</span></td>
+          <td></td><td></td><td></td><td></td><td></td>
+          <td>−20,381.80</td><td>−14,740.00</td>
+        </tr>
+        <tr class="sum">
+          <td class="l">Net</td>
+          <td></td><td></td><td></td><td></td><td></td>
+          <td>274,418.20</td><td class="over">280,060.00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:14px;color:var(--muted);font-size:14.5px">Both sides start from the identical <span class="mono">$294,800.00</span> gross. Motion took the <em>whole</em> 5% — <span class="mono">$14,740.00</span>, calculated on all 200 quad boxes — on the first invoice, which is why the 50-piece balance shipment on 759844-i carries no discount line. That part is correct; nothing further is owed on invoice two.</p>
+</section>
+
+<section>
+  <h2>The variance is one number: the unapplied 2% <span class="h2note">5.00% billed vs 6.9138% priced</span></h2>
+  <p>PO 730261's terms read <strong>“5% Order Discount … 50% Prepay at order … 50% at Net 45, additional 2% discount if balance paid within Net 45 terms.”</strong> The revised PO prices both in, stacked. Motion's invoices bill the 5% only and treat the 2% as an early-payment term still to be earned.</p>
+
+  <div class="bars">
+    <div class="bar">
+      <span class="bl">PO 730261 (revised)</span>
+      <span class="track"><span class="seg-net" style="flex:0 0 93.086%"></span><span class="seg-taken" style="flex:0 0 6.914%"></span></span>
+      <span class="bv">274,418.20</span>
+    </div>
+    <div class="bar">
+      <span class="bl">Invoiced</span>
+      <span class="track"><span class="seg-net" style="flex:0 0 93.086%"></span><span class="seg-short" style="flex:0 0 1.914%"></span><span class="seg-taken" style="flex:0 0 5%"></span></span>
+      <span class="bv">280,060.00</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--phase-c);opacity:.85"></i>Net payable</span>
+      <span><i style="background:var(--accent)"></i>Discount applied</span>
+      <span><i style="background:var(--bad)"></i>Discount not applied — $5,641.80</span>
+    </div>
+  </div>
+
+  <div class="ledger">
+    <div class="row"><div class="lbl">Gross at list<small>2 × 20,107 + 10 × 16,999 + 4 × 10,999 + 200 × 203</small></div><div class="val">294,800.00</div></div>
+    <div class="row pos"><div class="lbl">Less discount billed — 5.00%<small>Applied in full on invoice 759798-i</small></div><div class="val">−14,740.00</div></div>
+    <div class="row pos"><div class="lbl">Less the balance the PO prices in — <strong>not billed</strong><small>Brings the total discount to 6.9138%</small></div><div class="val">−5,641.80</div></div>
+    <div class="row total"><div class="lbl">PO 730261 as revised</div><div class="val">274,418.20</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Settlement scenarios <span class="h2note">Where the order can land, and what each costs</span></h2>
+  <div class="tablewrap">
+    <table style="min-width:680px">
+      <thead>
+        <tr><th class="l">Settlement basis</th><th class="l">Mechanic</th><th>Order total</th><th>vs PO</th><th>Balance to remit</th></tr>
+      </thead>
+      <tbody>
+        <tr class="sum"><td class="l">PO 730261 as revised</td><td class="l">Credit of $5,641.80 — 2.0145% of the invoiced total</td><td>274,418.20</td><td>—</td><td>134,388.20</td></tr>
+        <tr><td class="l">Flat 2% credit on the order</td><td class="l">2% × $280,060 = $5,601.20. True whole-order stacked figure.</td><td>274,458.80</td><td>+40.60</td><td>134,428.80</td></tr>
+        <tr><td class="l">2% on the open balance only</td><td class="l">2% × $140,030 = $2,800.60</td><td class="over">277,259.40</td><td class="over">+2,841.20</td><td>137,229.40</td></tr>
+        <tr><td class="l">No further credit</td><td class="l">Pay both invoices as billed</td><td class="over">280,060.00</td><td class="over">+5,641.80</td><td>140,030.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:14px;color:var(--muted);font-size:14.5px">The first two rows are $40.60 apart and both are defensible. The PO's $5,641.80 is marginally more than a straight 2% because the held quad box line carries the full 7% while the distro lines carry 6.90%. If Motion computes a flat 2%, take it and move the PO up by $40.60 rather than argue the point. The third row is the one to push back on — the deposit already paid its share of the undiscounted amount, so crediting only the balance leaves $2,841.20 behind.</p>
+</section>
+
+<section>
+  <h2>Payment position <span class="h2note">$140,030.00 paid, $140,030.00 open</span></h2>
+  <div class="tablewrap">
+    <table style="min-width:640px">
+      <thead>
+        <tr><th class="l">Invoice</th><th class="l">Dated</th><th class="l">Due per invoice</th><th>Amount</th><th>Paid</th><th>Open</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="l">759798-i</td><td class="l">31 Jul 2026</td><td class="l">30 Aug 2026</td><td>269,910.00</td><td>140,030.00</td><td>129,880.00</td></tr>
+        <tr><td class="l">759844-i</td><td class="l">06 Aug 2026</td><td class="l">05 Sep 2026</td><td>10,150.00</td><td>—</td><td>10,150.00</td></tr>
+        <tr class="sum"><td class="l">Total</td><td class="l"></td><td class="l"></td><td>280,060.00</td><td>140,030.00</td><td>140,030.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flags" style="margin-top:18px">
+    <div class="flag bad">
+      <span class="tag">Timing — five days left</span>
+      <h3>Net 45 on invoice 759798-i runs out 14 Sep</h3>
+      <p>The PO grants the 2% for payment “within Net 45 terms.” Net 45 from 31 Jul is Monday 14 Sep — five days out. Invoice 759844-i runs to 20 Sep. Whatever is agreed has to be agreed and paid inside that window.</p>
+    </div>
+    <div class="flag warn">
+      <span class="tag">Terms conflict</span>
+      <h3>Motion's invoices say 30 days, not Net 45</h3>
+      <p>Both invoices read “2% discount if paid within 30 Days” and date the balance due 30 Aug and 5 Sep — both already passed. On Motion's own wording the discount is forfeit; on the PO's wording it is live until 14 Sep. That one sentence decides $5,641.80.</p>
+    </div>
+    <div class="flag">
+      <span class="tag">Deposit</span>
+      <h3>The 50% down ran high against the PO</h3>
+      <p>The deposit of $140,030.00 is exactly half of the invoiced $280,060.00. Half of the revised PO would have been $137,209.10, so the prepay already carried $2,820.90 of the discount that has not been applied.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Recommended path</h2>
+  <ol class="actions">
+    <li><div><strong>Get Dan Reynolds to confirm the Net 45 reading in writing — this week.</strong><p>The 30-day window on both invoices lapsed 30 Aug and 5 Sep; the PO's Net 45 runs to 14 Sep. Everything below depends on that being agreed, and there are five days left to agree it.</p></div></li>
+    <li><div><strong>Ask for a credit of $5,641.80 and remit $134,388.20.</strong><p>Total paid then lands on $274,418.20 — the revised PO to the dollar, no further adjustment anywhere. Remit with a note referencing PO 730261's terms so the short-pay reads as the contracted discount, not an underpayment.</p></div></li>
+    <li><div><strong>If Motion computes a flat 2% instead — $5,601.20 — take it.</strong><p>Remit $134,428.80 and raise the PO by $40.60 to $274,458.80. Forty dollars is not worth a week of email against a discount window that closes on 14 Sep.</p></div></li>
+    <li><div><strong>Do not accept 2% on the open balance alone.</strong><p>That is a $2,800.60 credit against a $5,641.80 entitlement. The deposit already paid its share of the undiscounted order; the credit belongs on the order value, not the remainder.</p></div></li>
+    <li><div><strong>Close the PO to whatever settles.</strong><p>The revision is in RA at $274,418.20 and the units are capitalized there. Whichever of the two figures lands, the PO and the invoice total have to agree before this clears AP.</p></div></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Rental Advantage cross-check <span class="h2note">PO 730261 · NJ · status Received</span></h2>
+  <p>RA now carries PO 730261 at <span class="mono">$274,418.20</span> with all four lines fully received at the revised unit costs — <span class="mono">18,719.6170 / 15,826.0690 / 10,240.0690 / 188.7900</span> — modified today at 11:41. The printed PO and the database agree exactly. The discount remains baked into unit cost: <code>amount_discount</code> and <code>percentage_discount</code> are both zero, so nothing in RA flags a discount that fails to materialize.</p>
+  <p>The NJ fleet additions are therefore capitalized at $274,418.20. Pay the invoices as billed and AP exceeds the received-PO value by $5,641.80, leaving the cost basis on these 216 units 2.06% light for book value and ROR. Settle at either of the two live figures and the gap is $0.00 or $40.60.</p>
+</section>
+
+<section>
+  <h2>Also worth a look</h2>
+  <ul class="checks">
+    <li><strong>Freight is unbilled on both invoices.</strong> Invoice one was customer pickup, but invoice two shipped FedEx Ground on tracking 875438033740 with no freight line. The PO says ship via Bestway. Watch for a separate freight invoice — it would sit outside the PO either way.</li>
+    <li><strong>Quad box part numbers still differ across the documents.</strong> The PO specifies Lex <span class="mono">DB20T1-SBPC</span>; Motion invoiced its own <span class="mono">A-22-001-0004</span> at the same $203.00 list and same description. Almost certainly the same unit under Motion's numbering, but worth confirming against what NJ actually received.</li>
+    <li><strong>The revised PO no longer shows its pricing derivation.</strong> The original line notes spelling out the 5% and 7% math were removed in the revision. If anyone asks later why a distro is costed at $15,826.0690, this report is the only trail.</li>
+    <li><strong>No sales tax on either invoice</strong>, consistent with the PO's tax-exempt lines. Nothing to chase.</li>
+    <li><strong>Bill-to suite differs.</strong> The PO bills to Suite C, Las Vegas; both invoices are addressed to Suite B. Cosmetic, but it's the kind of thing that misroutes a remittance.</li>
+    <li><strong>Both invoices reference sale order 754889-S and customer PO 730261</strong> — no risk of a third invoice hiding against this PO under a different reference.</li>
+  </ul>
+</section>
+
+<footer>
+  <p><strong>Sources:</strong> Purchase Order 730261 as revised (Rental Advantage export, 09 Sep 2026 11:41) · Motion Laboratories invoice 759798-i dated 31 Jul 2026 · Motion Laboratories invoice 759844-i dated 06 Aug 2026 · Rental Advantage <code>mli_purchase_orders</code> / <code>mli_purchase_order_items</code>, PO id <span class="mono">20329918-c0dc-4724-b6dc-d2d244148ee4</span>, line records modified 09 Sep 2026 11:41:28–11:41:40.</p>
+  <p>Prepared for Dave Pretz, National Asset Manager · Main Light, LLC · 09 September 2026</p>
+</footer>
+
+</div>
+
+</body></html>

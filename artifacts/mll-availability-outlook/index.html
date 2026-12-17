@@ -1,0 +1,2782 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>MLL Availability Outlook</title>
+<script type="application/json" id="cowork-artifact-meta">
+{"name":"MLL Availability Outlook","description":"12-week forward equipment availability by category","mcpTools":["mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query"],"mcpServerNames":["Rental Advantage DB"]}
+</script>
+<script id="core">
+(function () {
+  "use strict";
+
+  var APP_VERSION = "1.10.0";
+  var APP_BUILD = "2026-11-11";
+  var DB_TOOL = "mcp__fc73a3c1-c920-4f78-9f7e-7180e0f75b45__mysql_query";
+
+  // FL (2) is hard-dropped; TN (4) is never offered.
+  var SITES = { 1: "DE", 3: "NV", 5: "NJ", 7: "MC" };
+
+  // An internal transfer order lives on the LENDING site and names the BORROWING site as its customer —
+  // by company, because there is no site id on the far side of a loan. Verified live 2026-10-28 against
+  // every type-11 order in the forward window; "Main Light" (MC) is an exact match, never a prefix test.
+  var SISTER_COMPANY = { 1: "Main Light East", 3: "Main Light West", 5: "Main Light Tri-State", 7: "Main Light" };
+
+  var CATEGORIES = [
+    { key: "MOVLIGHT", label: "Moving lights", color: "#2a78d6" },
+    { key: "LEDLIGHT", label: "LEDs",          color: "#eb6834" },
+    { key: "CONSOLES", label: "Consoles",      color: "#1baf7a" },
+    { key: "DISTRO",   label: "Distro racks",  color: "#eda100" },
+    { key: "ASTERA",   label: "Astera",        color: "#e87ba4" },
+    { key: "MOTORS",   label: "Motors",        color: "#008300" }
+  ];
+
+  // Standing rule: never show data from before the 2021 acquisition.
+  var HISTORY_FLOOR = "2021-03-01";
+  var ORDER_TYPES = [1, 6, 8, 11, 12];
+  var PENCIL = 10;
+  var STALE_STATUSES = [3, 10];   // v1.9.0: CONFIRMED, PENCIL — past their ship date with nothing shipped
+  var COUNTED_STATUSES = [3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15];
+  // v1.4.0 (Dave, 2026-11-03): PART-STAGED-RET (14) and STAGED-RET (15) are gear on its way back, not back —
+  // they joined the still-out set. RETURNING_STATUSES are the ones where the gear has gone out and is coming
+  // back, so the units still scanned out (not the line quantity) are what is off the shelf.
+  var STILL_OUT_STATUSES = [5, 6, 9, 11, 14, 15];
+  var RETURNING_STATUSES = [5, 9, 11, 14, 15];
+  // v1.5.0 (Dave, 2026-11-03): the chart reads % BOOKED on each week's busiest day, uncapped, so an
+  // overbooking shows above 100%. AMBER_PCT and up is tight; above 100 is more booked than owned.
+  var AMBER_PCT = 90;
+  var RA_CONTRACT_URL = "https://portal.mainlight.com/advantage/orders/contract/Order.rental_contract_number:";
+
+  function checkSite(siteId) {
+    if (!Object.prototype.hasOwnProperty.call(SITES, siteId)) {
+      throw new Error("Site not in scope: " + siteId);
+    }
+    return Number(siteId);
+  }
+
+  function checkDate(s) {
+    if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      throw new Error("weekStart must be YYYY-MM-DD: " + s);
+    }
+    return s;
+  }
+
+  function addDays(ymd, n) {
+    var p = ymd.split("-");
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    return d.toISOString().slice(0, 10);
+  }
+
+  var DAY_MS = 86400000;
+  var WEEKS = 12;
+
+  // Whole days since the epoch for a YYYY-MM-DD string, read in UTC. Never goes through a local-time Date,
+  // so a timezone or a DST change cannot shift a week boundary. Rejects a malformed or non-calendar date
+  // (a 2026-02-31 would otherwise roll to March and shift a week silently).
+  function dayNum(ymd) {
+    if (typeof ymd !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+      throw new Error("Expected a YYYY-MM-DD date: " + ymd);
+    }
+    var p = ymd.split("-");
+    var ms = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    if (new Date(ms).toISOString().slice(0, 10) !== ymd) {
+      throw new Error("Not a calendar date: " + ymd);
+    }
+    return ms / DAY_MS;
+  }
+
+  // Whole days since the epoch for a Date's LOCAL calendar day — the day as the user reads it off the
+  // wall. Everything downstream is UTC date arithmetic, so no timezone or DST change can shift it.
+  function localDayNum(d) {
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS;
+  }
+
+  // The twelve Monday-Sunday week starts, week 0 being the Monday of the week containing `today`.
+  // `today` is a Date; its CALENDAR day as the user sees it (local components) picks the week, then
+  // everything after is UTC date arithmetic. Returns UTC-midnight Dates.
+  function weekStarts(today) {
+    var day = localDayNum(today);
+    var sinceMonday = (new Date(day * DAY_MS).getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+    var out = [];
+    for (var w = 0; w < WEEKS; w++) {
+      out.push(new Date((day - sinceMonday + w * 7) * DAY_MS));
+    }
+    return out;
+  }
+
+  // Days a line occupies within the week starting at `weekStart` (YYYY-MM-DD), 0..7.
+  // Occupancy is inclusive of the ship day AND the receive day, so the exclusive end used in the
+  // arithmetic is receive + 1; a same-day rental occupies 1 day, not 0.
+  function overlapDays(lineStart, lineEnd, weekStart) {
+    var ws = dayNum(weekStart);
+    var from = Math.max(dayNum(lineStart), ws);
+    var to = Math.min(dayNum(lineEnd) + 1, ws + 7);
+    return Math.max(0, to - from);
+  }
+
+  // Average daily units a BUCKETABLE line ({qty, start, end}; qty already the owned draw) puts on each
+  // week: qty * overlapDays / 7, the average across the seven days of the week, not the worst day.
+  function bucketLine(line, weekStartDates) {
+    return weekStartDates.map(function (d) {
+      return line.qty * overlapDays(line.start, line.end, d.toISOString().slice(0, 10)) / 7;
+    });
+  }
+
+  var CAT_LIST = CATEGORIES.map(function (c) { return "'" + c.key + "'"; }).join(",");
+
+  // v1.9.0 (Dave, 2026-11-06, Sales Hub red-team H8.3): accessories are not fixtures — AsteraBox CRMX
+  // transmitters ride along with Astera kits and monitors with consoles, and counting them diluted the Astera and
+  // Consoles percentages. Left out of every query (fleet, bookings, transfers, inbound). Add codes here to extend.
+  // v1.9.1 (Dave, 2026-11-09): also ETC network gateways (Consoles), beam clamps and chain falls (Motors) and
+  // ETC CC20 / R20 / TR20 dimmer-rack modules (Distro) — rigging hardware and rack parts, not rentable fixtures.
+  var ACCESSORY_CODES = ["ASTERABOX", "ASTERABOX-WIFI", "MONITOR24TOUCH", "MONITORLG274K",
+    "ETCGATEWAY4PORTDMX-RDM", "ETCGATEWAYMIDI", "ETCGATEWAYSMPTE",
+    "BEAMCLAMP3TON", "CHAINFALL1TON",
+    "ETCCC20", "ETCR20", "ETCTR20"];
+
+  // Item filter shared verbatim by both queries (alias i = mli_items, c = mli_item_categories).
+  var ITEM_FILTER =
+    "i.is_rent_item = 1 AND i.is_active = 1 " +
+    "AND i.title NOT IN (" + ACCESSORY_CODES.map(function (x) { return "'" + x + "'"; }).join(",") + ") " +
+    "AND i.is_excluded_from_rental_availability = 0 " +
+    "AND UPPER(TRIM(i.description)) NOT LIKE '%KIT' " +
+    "AND c.title IN (" + CAT_LIST + ")";
+
+  // One row per ItemCode: units = active barcodes at the site.
+  function buildFleetSql(opts) {
+    var siteId = checkSite(opts.siteId);
+    // v1.6.0 (Dave, 2026-11-03): `units` is the RENTABLE fleet — active barcodes at the site less those in an
+    // open repair, on used-sale hold, or scanned out on an open sale / used-sale order; the three exclusions
+    // come back as their own columns so the legend can say what was taken out. Items RA does not barcode take
+    // their count from the site's rent stock (mli_site_items.rent_stock) instead. The repair and open-sale
+    // barcode lists are built once and joined (per-barcode EXISTS lookups timed out on the connector).
+    // v1.10.0 (Dave, 2026-11-11, Sales Hub red-team M9): each open repair carries its promise date (date_promised,
+    // else ra_return_estimate_date). A barcode on two open repairs takes the later date, and one with no date on
+    // EITHER repair reads as undated. Live 2026-11-11: no open repair has a future promise date (113 header-level
+    // repairs carry none; the 3 line-level ones are promised for 2016), so today every repair stays out.
+    var REPS = "(SELECT x.bid, IF(SUM(x.dp IS NULL) > 0, NULL, MAX(x.dp)) AS dp FROM (" +
+      "SELECT ri.barcode_id AS bid, COALESCE(r.date_promised, r.ra_return_estimate_date) AS dp FROM mli_repair_items ri JOIN mli_repairs r ON r.id = ri.repair_id WHERE r.repair_completed = 0 AND ri.barcode_id IS NOT NULL " +
+      "UNION ALL SELECT rr.barcode_id, COALESCE(rr.date_promised, rr.ra_return_estimate_date) FROM mli_repair_repairs rr WHERE rr.repair_completed = 0 AND rr.barcode_id IS NOT NULL) x GROUP BY x.bid)";
+    var SOLDS = "(SELECT DISTINCT so.barcode_id AS bid FROM mli_scan_outs so JOIN mli_orders os ON os.id = so.order_id " +
+      "WHERE so.is_active = 1 AND so.scan_in_id IS NULL AND os.order_type_id IN (2,9) AND os.order_status_id NOT IN (1,7) AND os.site_id = " + siteId + ")";
+    return (
+      "SELECT x.itemcode, x.item_id, x.cat, SUM(x.ok) AS units, SUM(x.rep) AS in_repair, SUM(x.hold) AS on_hold, SUM(x.sold) AS on_sale, " +
+      "GROUP_CONCAT(x.rep_back ORDER BY x.rep_back SEPARATOR ',') AS repair_back FROM (" +
+      "SELECT i.title AS itemcode, i.id AS item_id, c.title AS cat, " +
+      "IF(rp.bid IS NOT NULL AND IFNULL(b.is_used_sale_hold, 0) = 0 AND sd.bid IS NULL, " + dateText("rp.dp") + ", NULL) AS rep_back, " +
+      "IF(rp.bid IS NULL, 0, 1) AS rep, IF(IFNULL(b.is_used_sale_hold, 0) = 1, 1, 0) AS hold, IF(sd.bid IS NULL, 0, 1) AS sold, " +
+      "IF(rp.bid IS NULL AND IFNULL(b.is_used_sale_hold, 0) = 0 AND sd.bid IS NULL, 1, 0) AS ok " +
+      "FROM mli_barcodes b " +
+      "JOIN mli_items i ON i.id = b.item_id " +
+      "JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "LEFT JOIN " + REPS + " rp ON rp.bid = b.id " +
+      "LEFT JOIN " + SOLDS + " sd ON sd.bid = b.id " +
+      "WHERE b.is_active = 1 AND b.site_id = " + siteId + " AND " + ITEM_FILTER + " " +
+      "UNION ALL " +
+      "SELECT i.title, i.id, c.title, NULL, 0, 0, 0, si.rent_stock " +
+      "FROM mli_site_items si JOIN mli_items i ON i.id = si.item_id JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "WHERE si.site_id = " + siteId + " AND i.is_barcoded = 0 AND si.rent_stock > 0 AND " + ITEM_FILTER +
+      ") x GROUP BY x.item_id, x.itemcode, x.cat ORDER BY x.cat, x.itemcode"
+    );
+  }
+
+
+  // The connector serialises a bare DATE() as a UTC-midnight ISO timestamp ("2026-12-01T00:00:00.000Z"), which
+  // dayNum() rightly rejects: found live while validating the inbound query, and it would have thrown inside
+  // aggregate on the first real load. Every date the SQL returns goes out as a plain YYYY-MM-DD string.
+  // (Comparisons in WHERE keep using the DATE expression itself.)
+  function dateText(expr) { return "DATE_FORMAT(" + expr + ", '%Y-%m-%d')"; }
+
+  // One row per order line overlapping the window. No aggregation: bucketing happens in the core.
+  // Lines already past due but still out (statuses 5,6,9,11) are kept so week 0 can count them,
+  // HISTORY_FLOOR clamps the OVERDUE branch only, deliberately. The in-window branch must NOT be floored:
+  // the chart is forward-looking, so a pre-2021 LTRENT still running into the window is a live commitment
+  // (units off the shelf), and dropping it would overstate availability. The overdue branch has no upper
+  // date bound, so without a floor a never-closed pre-acquisition order would count against week 0 forever.
+  function buildCommittedSql(opts) {
+    var siteId = checkSite(opts.siteId);
+    var weekStart = checkDate(opts.weekStart);
+    var weeks = Math.max(1, Math.floor(Number(opts.weeks) || 12));
+    var windowEnd = addDays(weekStart, weeks * 7 - 1);
+    // Pencils are ALWAYS fetched: the pencil toggle filters order_status_id in JS (aggregate), so it can never
+    // need a refetch. There is deliberately no SQL-side switch for it to drift from.
+    var statuses = COUNTED_STATUSES;
+    // v1.4.0 (Dave, 2026-11-03): gear leaves the shelf when it is PREPPED, not when it ships — the line's prep
+    // date, else the order's, else the ship date. And every line carries `still_out`: its order's units of that
+    // item scanned out and not yet scanned back in (mli_scan_outs), which aggregate() uses for returning orders.
+    var startExpr = "DATE(COALESCE(oi.date_prep, o.date_prep, oi.date_ship, o.date_ship))";
+    var shipExpr = "DATE(COALESCE(oi.date_ship, o.date_ship))";
+    var endExpr = "DATE(COALESCE(oi.date_extended, oi.date_receive, o.date_extended, o.date_receive))";
+    return (
+      "SELECT o.site_id, o.id AS order_id, o.rental_contract_number AS contract_no, o.order_type_id, sto.site_to_id AS xfer_to, c.title AS cat, i.title AS itemcode, i.id AS item_id, i.is_barcoded, " +
+      "oi.quantity, oi.subrent_quantity, oi.subrent_purchase_order_id, oi.subrent_order_item_id, " +
+      "oi.subrent_vendor_id, TRIM(vct.company) AS subrent_vendor, " +
+      "o.order_status_id, " + dateText(startExpr) + " AS line_start, " + dateText(endExpr) + " AS line_end, " +
+      dateText(shipExpr) + " AS ship_date, TRIM(occ.company) AS customer, " +
+      "IFNULL(so.n, 0) AS still_out, " +
+      // v1.10.0 (M8): a sub-rent PO behind the line, by any of RA's three links — the line's own
+      // subrent_purchase_order_id, a PO line pointing at this order line, or a PO raised on this order for the
+      // same item. Live 2026-11-11 the last two find POs on 24 of 91 outside-vendor lines the first misses.
+      "IF(IFNULL(oi.subrent_quantity, 0) > 0, (oi.subrent_purchase_order_id IS NOT NULL " +
+      "OR EXISTS (SELECT 1 FROM mli_purchase_order_items pa JOIN mli_purchase_orders pb ON pb.id = pa.purchase_order_id WHERE pa.order_item_id = oi.id AND pb.is_active = 1) " +
+      "OR EXISTS (SELECT 1 FROM mli_purchase_order_items pc JOIN mli_purchase_orders pd ON pd.id = pc.purchase_order_id WHERE pd.order_id = o.id AND pc.item_id = oi.item_id AND pd.is_active = 1)), 0) AS subrent_has_po " +
+      "FROM mli_order_items oi " +
+      "JOIN mli_orders o ON o.id = oi.order_id " +
+      "JOIN mli_items i ON i.id = oi.item_id " +
+      "JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "LEFT JOIN (SELECT s.order_id, s.item_id, COUNT(*) AS n FROM mli_scan_outs s JOIN mli_orders so2 ON so2.id = s.order_id " +
+      "WHERE s.is_active = 1 AND s.scan_in_id IS NULL AND so2.site_id = " + siteId + " GROUP BY s.order_id, s.item_id) so " +
+      "ON so.order_id = o.id AND so.item_id = oi.item_id " +
+      "LEFT JOIN mli_site_transfer_orders sto ON sto.order_id = o.id AND sto.is_active = 1 " +
+      "LEFT JOIN mli_vendors sv ON sv.id = oi.subrent_vendor_id LEFT JOIN mli_contacts vct ON vct.id = sv.contact_id " +
+      "LEFT JOIN mli_customers ocu ON ocu.id = o.customer_id LEFT JOIN mli_contacts occ ON occ.id = ocu.contact_id " +
+      "WHERE oi.is_active = 1 AND o.site_id = " + siteId + " " +
+      "AND o.order_type_id IN (" + ORDER_TYPES.join(",") + ") " +
+      "AND o.order_status_id IN (" + statuses.join(",") + ") " +
+      "AND " + ITEM_FILTER + " " +
+      "AND " + startExpr + " IS NOT NULL AND " + endExpr + " IS NOT NULL " +
+      "AND " + startExpr + " <= '" + windowEnd + "' " +
+      "AND (" + endExpr + " >= '" + weekStart + "' OR (o.order_status_id IN (" + STILL_OUT_STATUSES.join(",") + ") AND " + shipExpr + " >= '" + HISTORY_FLOOR + "'))"
+    );
+  }
+
+  // Units still to arrive on open equipment POs, one row per PO line. Same item filter as the other two.
+  //  - Remaining units, not ordered: a part-received line's received units are already barcodes in the fleet.
+  //  - Statuses 3,6,10,11 = the operational set the CapEx dashboard uses. DRAFT (1) is not an order yet and
+  //    RECEIVED (12) is already in the fleet.
+  //  - Receiving site: the LINE's site wins, else the header's (CapEx's rule).
+  //  - Expected date: the line's date_delivery_expected wins, else the header's `date` (Main Light writes the
+  //    EXPECTED date there, not the raise date). No date at all = cannot be placed in a week, so not returned.
+  //  - History floor on the expected date, as on the overdue branch: a never-closed pre-2021 line must not
+  //    count as arriving "now" forever. Window end bounds the rest; a line dated before week 0 is KEPT, since
+  //    an overdue inbound is still inbound (the core counts it from week 0 and says it is overdue).
+  // The select has neither `units` nor `site_id`, so it fails the other two shape predicates and they fail it.
+  var INBOUND_STATUSES = [3, 6, 10, 11];
+  function buildInboundSql(opts) {
+    var siteId = checkSite(opts.siteId);
+    var weekStart = checkDate(opts.weekStart);
+    var weeks = Math.max(1, Math.floor(Number(opts.weeks) || 12));
+    var windowEnd = addDays(weekStart, weeks * 7 - 1);
+    var dateExpr = "DATE(COALESCE(pol.date_delivery_expected, po.date))";
+    return (
+      "SELECT c.title AS cat, i.title AS itemcode, i.id AS item_id, " +
+      "(pol.quantity - pol.quantity_received) AS inbound_units, " + dateText(dateExpr) + " AS expected_date " +
+      "FROM mli_purchase_order_items pol " +
+      "JOIN mli_purchase_orders po ON po.id = pol.purchase_order_id " +
+      "JOIN mli_items i ON i.id = pol.item_id " +
+      "JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "WHERE pol.is_active = 1 AND po.is_active = 1 " +
+      "AND po.purchase_order_type_id = (SELECT id FROM mli_purchase_order_types WHERE title = 'XASSET' LIMIT 1) " +
+      "AND po.status_id IN (" + INBOUND_STATUSES.join(",") + ") " +
+      "AND COALESCE(pol.site_id, po.site_id) = " + siteId + " " +
+      "AND (pol.quantity - pol.quantity_received) > 0 " +
+      "AND " + ITEM_FILTER + " " +
+      "AND " + dateExpr + " IS NOT NULL " +
+      "AND " + dateExpr + " >= '" + HISTORY_FLOOR + "' " +
+      "AND " + dateExpr + " <= '" + windowEnd + "'"
+    );
+  }
+
+  // v1.6.0 — gear another site is TRANSFERRING here for good (type 8 with a different sending site), still open.
+  // It joins this site's fleet from its receive date. v1.8.0 (Sales Hub red-team, 2026-11-06): a received
+  // barcode is re-homed to this site at scan-in, so the fleet query already counts it — but RA can leave the
+  // transfer open afterwards (contract 184122 sat in PART-STAGED-RET with all 201 units scanned in at DE, which
+  // counted DE's motors twice). Units already scanned in on the transfer are therefore subtracted here.
+  function buildXferInSql(opts) {
+    var siteId = checkSite(opts.siteId);
+    var weekStart = checkDate(opts.weekStart);
+    var weeks = Math.max(1, Math.floor(Number(opts.weeks) || 12));
+    var windowEnd = addDays(weekStart, weeks * 7 - 1);
+    // Arrival = the receive date, unless it sits more than 30 days after the ship date — RA transfers often carry
+    // a two-year placeholder receive date (e.g. contract 183971, ships 12-10-26, "receive" 12-10-28); those land
+    // when they ship.
+    var shipD = "DATE(COALESCE(oi.date_ship, o.date_ship))", rcvD = "DATE(COALESCE(oi.date_receive, o.date_receive))";
+    var arrive = "IF(" + rcvD + " IS NULL OR DATEDIFF(" + rcvD + ", " + shipD + ") > 30, " + shipD + ", " + rcvD + ")";
+    return (
+      "SELECT c.title AS cat, i.title AS itemcode, i.id AS item_id, o.order_status_id, o.rental_contract_number AS contract_no, " +
+      "sto.site_from_id, " + dateText(arrive) + " AS arrive_date, " +
+      "GREATEST(0, SUM(GREATEST(0, oi.quantity - IFNULL(oi.subrent_quantity, 0))) - IFNULL(MAX(rcv.n), 0)) AS xfer_units " +
+      "FROM mli_order_items oi " +
+      "JOIN mli_orders o ON o.id = oi.order_id " +
+      "JOIN mli_site_transfer_orders sto ON sto.order_id = o.id AND sto.is_active = 1 " +
+      "LEFT JOIN (SELECT s.order_id, s.item_id, COUNT(*) AS n FROM mli_scan_outs s JOIN mli_orders xo ON xo.id = s.order_id " +
+      "WHERE xo.order_type_id = 8 AND s.is_active = 1 AND s.scan_in_id IS NOT NULL GROUP BY s.order_id, s.item_id) rcv " +
+      "ON rcv.order_id = o.id AND rcv.item_id = oi.item_id " +
+      "JOIN mli_items i ON i.id = oi.item_id " +
+      "JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "WHERE oi.is_active = 1 AND o.order_type_id = 8 AND sto.site_to_id = " + siteId + " AND sto.site_from_id <> " + siteId + " " +
+      "AND o.order_status_id IN (" + COUNTED_STATUSES.join(",") + ") " +
+      "AND " + ITEM_FILTER + " " +
+      "AND " + arrive + " IS NOT NULL AND " + arrive + " <= '" + windowEnd + "' AND " + arrive + " >= '" + HISTORY_FLOOR + "' " +
+      "GROUP BY c.title, i.title, i.id, o.order_status_id, o.rental_contract_number, sto.site_from_id, " + arrive
+    );
+  }
+  function SHAPE_XFER(rows) { return everyRowHas(rows, "xfer_units"); }
+
+  // Gear a SISTER site has written an internal transfer order (type 11) to lend TO the site under view.
+  // Windowed, statused and item-filtered exactly like buildCommittedSql — including its still-out branch, so
+  // an overdue loan still covers the overdue demand it was written for, and its HISTORY_FLOOR, so a
+  // never-closed pre-acquisition transfer cannot. A DRAFT or CANCELLED loan must never cover live demand,
+  // which is why the status list is shared rather than written out again.
+  function buildLentInSql(opts) {
+    var siteId = checkSite(opts.siteId);
+    var weekStart = checkDate(opts.weekStart);
+    var weeks = Math.max(1, Math.floor(Number(opts.weeks) || 12));
+    var windowEnd = addDays(weekStart, weeks * 7 - 1);
+    var startExpr = "DATE(COALESCE(oi.date_ship, o.date_ship))";
+    var endExpr = "DATE(COALESCE(oi.date_extended, oi.date_receive, o.date_extended, o.date_receive))";
+    return (
+      "SELECT c.title AS cat, i.title AS itemcode, i.id AS item_id, o.order_status_id, " +
+      "SUM(oi.quantity) AS lent_units " +
+      "FROM mli_order_items oi " +
+      "JOIN mli_orders o ON o.id = oi.order_id " +
+      "JOIN mli_items i ON i.id = oi.item_id " +
+      "JOIN mli_item_categories c ON c.id = i.item_category_id " +
+      "JOIN mli_customers cu ON cu.id = o.customer_id " +
+      "JOIN mli_contacts ct ON ct.id = cu.contact_id " +
+      "WHERE oi.is_active = 1 " +
+      "AND o.order_type_id = 11 " +
+      "AND o.site_id <> " + siteId + " " +
+      "AND o.site_id NOT IN (2,4) " +
+      "AND ct.company = '" + SISTER_COMPANY[siteId] + "' " +
+      "AND o.order_status_id IN (" + COUNTED_STATUSES.join(",") + ") " +
+      "AND " + ITEM_FILTER + " " +
+      "AND " + startExpr + " IS NOT NULL " +
+      "AND " + endExpr + " IS NOT NULL " +
+      "AND " + startExpr + " <= '" + windowEnd + "' " +
+      "AND (" + endExpr + " >= '" + weekStart + "' " +
+      "OR (o.order_status_id IN (" + STILL_OUT_STATUSES.join(",") + ") AND " + startExpr + " >= '" + HISTORY_FLOOR + "')) " +
+      "GROUP BY c.title, i.title, i.id, o.order_status_id"
+    );
+  }
+
+  // Sub-rented units do not draw on our fleet, whoever supplies them. The sourcing counters below are
+  // reporting only — never a second subtraction.
+  function ownedQty(line) {
+    return Math.max(0, Number(line.quantity) - (Number(line.subrent_quantity) || 0));
+  }
+
+  // Sub-rented units on a line that names no vendor PO. This is NOT "unsourced": most of these are lent by
+  // a sister site, and that loan is recorded on the LENDING site's own order (buildLentInSql), with no key
+  // pointing back here. `subrent_order_item_id` looks like such a key and is not one — RA has never written
+  // it on a sub-rent line (0 of 25,927, checked live 2026-10-28), so reading its emptiness as "no source"
+  // reported every inter-site loan as a sourcing hole. Only aggregate(), after netting the loans off per
+  // ItemCode, is entitled to the word unsourced.
+  function subrentNoVendorPo(line) {
+    var sub = Number(line.subrent_quantity) || 0;
+    return sub > 0 && line.subrent_purchase_order_id == null ? sub : 0;
+  }
+
+  // v1.10.0 (Dave, 2026-11-11, Sales Hub red-team M8) — sub-rented units that nothing secures yet. A sister-site
+  // loan never carries a PO (the lending site writes its own transfer order), so it stays covered; any other
+  // sub-rent — an outside vendor, or no vendor named — with no PO behind it (buildCommittedSql's subrent_has_po,
+  // which reads all three of RA's links) is a plan, not gear, and is drawn on OUR fleet until a PO is raised.
+  // Only for lines not yet shipped: once an order is out, whatever went went, and the scans say what was ours.
+  function subrentNoPoDraw(line, shipped) {
+    var sub = Number(line.subrent_quantity) || 0;
+    if (!(sub > 0) || shipped || !("subrent_vendor_id" in line)) return 0;
+    if (line.subrent_vendor_id != null && /^main light/i.test(line.subrent_vendor == null ? "" : String(line.subrent_vendor))) return 0;
+    var hasPo = "subrent_has_po" in line ? Number(line.subrent_has_po) === 1 : line.subrent_purchase_order_id != null;
+    return hasPo ? 0 : sub;
+  }
+
+  function ymdOf(d) { return d.toISOString().slice(0, 10); }
+
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+
+  // House MM-DD-YY, from a local Date and from a YYYY-MM-DD string respectively.
+  function fmtMDY(d) { return two(d.getMonth() + 1) + "-" + two(d.getDate()) + "-" + String(d.getFullYear()).slice(2); }
+  function fmtMDYString(ymd) { var p = ymd.split("-"); return p[1] + "-" + p[2] + "-" + p[0].slice(2); }
+
+  // When this chart was built. The time of day alone while it is still the same day — a date on a figure
+  // from twenty minutes ago is noise — and the date as soon as it is not, which is the case the stamp
+  // exists for. Formatted from local components rather than toLocaleTimeString so two people reading the
+  // same chart beside each other cannot see two different stamps because their locale settings differ.
+  function asOfText(loadedAt, now) {
+    var h = loadedAt.getHours();
+    var clock = (h % 12 === 0 ? 12 : h % 12) + ":" + two(loadedAt.getMinutes()) + " " + (h < 12 ? "AM" : "PM");
+    var sameDay = loadedAt.getFullYear() === now.getFullYear() &&
+      loadedAt.getMonth() === now.getMonth() && loadedAt.getDate() === now.getDate();
+    return "Loaded " + (sameDay ? "" : fmtMDY(loadedAt) + " ") + clock;
+  }
+
+  // Week 0 is frozen when the data is fetched, and so is the overdue rule that measures against today.
+  // Once the calendar week moves on, every figure on screen answers LAST week's question while still
+  // reading as current — the failure a rental agent cannot see. Compared by WEEK, never by elapsed time:
+  // an hour either side of midnight on Sunday is a new week, and four days inside one are not. Any
+  // mismatch counts, in either direction — a clock that jumped backwards leaves the arithmetic no safer.
+  // Asked again at every render rather than baked into the model, because the model is built once and
+  // what changes here is the passage of time, not the data.
+  function stalenessOf(loadedAt, now) {
+    var built = ymdOf(weekStarts(loadedAt)[0]);
+    var current = ymdOf(weekStarts(now)[0]);
+    if (built === current) return { stale: false, builtWeek: built, currentWeek: current, text: "" };
+    return {
+      stale: true, builtWeek: built, currentWeek: current,
+      text: "This chart was built for the week of " + fmtMDYString(built) + "; it is now the week of " +
+        fmtMDYString(current) + ". Reload for the current 12 weeks."
+    };
+  }
+
+  // Per-category ItemCode filter from the config menu. `cfg` maps a category to the ItemCodes that feed
+  // it; a category that is absent, null or undefined runs on every ItemCode, and an empty array is an
+  // explicit "none". The SAME filter gates the fleet rows and the committed lines — a trim that narrowed
+  // only one of them would leave a fraction whose numerator and denominator describe different gear.
+  function itemCodeAllower(cfg) {
+    if (!cfg) return function () { return true; };
+    return function (cat, itemcode) {
+      var list = cfg[cat];
+      return list == null || list.indexOf(itemcode) >= 0;
+    };
+  }
+
+  // Availability percentage per week: max(0, 1 - draw / fleet) * 100, rounded to a whole number.
+  // The denominator is read PER WEEK, from a twelve-entry series, not once for the category — the
+  // inbound-fleet toggle raises individual weeks as gear lands mid-window, and a category can have no
+  // fleet in week 0 and a fleet in week 6. A week with no fleet yields null: never NaN, never Infinity,
+  // never a misleading 0 or 100. Handed a single number instead of a series it yields all nulls rather
+  // than silently reusing that one figure for twelve weeks.
+  function availabilitySeries(weekly, fleetWeekly) {
+    return weekly.map(function (v, w) {
+      var f = Number(fleetWeekly[w]);
+      if (!(f > 0)) return null;
+      return Math.round(Math.max(0, 1 - v / f) * 100); // over-commitment clamps to 0, never negative
+    });
+  }
+
+  // Raw committed lines + fleet rows -> per-category weekly availability.
+  //   lines:    rows as buildCommittedSql returns them (line_start / line_end / quantity / ...).
+  //   fleet:    rows as buildFleetSql returns them (itemcode, item_id, cat, units), summed per category.
+  //   today:    a Date whose LOCAL calendar day is the intended day (weekStarts reads local components).
+  //   includePencil:  default true. Applied here, in JS, over already-fetched rows — the toggle must
+  //                   never force a refetch, so it is a filter on order_status_id, not a new query.
+  //   itemCodes:      optional {CAT: [ItemCode, ...]} trim; absent or null for a category means all.
+  //   stillOutStatuses: optional override of STILL_OUT_STATUSES, for tests and future callers.
+  //   includeInbound: default false. With it on, `inbound` rows (buildInboundSql's) raise fleetWeeks from the
+  //                   week each line's expected date falls in. A line dated before week 0 counts from week 0
+  //                   (and is tallied in inboundOverdue); one dated after week 11 is outside the window. The
+  //                   SAME itemCodes trim gates these rows, so a trimmed fleet and its arrivals agree.
+  //                   `fleet` stays the scalar on the shelf now whatever this says.
+  function aggregate(opts) {
+    var lines = opts.lines || [];
+    var fleetRows = opts.fleet || [];
+    var includePencil = opts.includePencil !== false;
+    var stillOut = opts.stillOutStatuses || STILL_OUT_STATUSES;
+    var allows = itemCodeAllower(opts.itemCodes);
+    var weekStartDates = weekStarts(opts.today);
+    var weekYmd = weekStartDates.map(ymdOf);
+    var week0 = weekYmd[0];
+    var week0End = addDays(week0, 6);
+    var todayDay = localDayNum(opts.today);
+
+    // Sub-rent demand and sister-site cover, both kept per ItemCode. Netting happens at that granularity
+    // and never across a category: lent Diablos must not cover demanded Auras just because both are
+    // moving lights.
+    var demandByCode = {};
+    var lentByCode = {};
+
+    // Every category appears, always. A site can write orders in a category it owns no units in, and
+    // hiding the category would hide the demand.
+    var byCategory = {};
+    CATEGORIES.forEach(function (c) {
+      byCategory[c.key] = {
+        fleet: 0,
+        fleetWeeks: weekYmd.map(function () { return 0; }),
+        inboundTotal: 0,
+        xferInTotal: 0, xferOutTotal: 0, inRepair: 0, onHold: 0, onSale: 0,
+        subSister: 0, subVendor: 0, subVendorNoPo: 0, subNone: 0, vendorKnown: false,
+        inboundOverdue: 0,
+        weeks: weekYmd.map(function () { return 0; }),
+        availability: weekYmd.map(function () { return null; }),
+        subrentNoVendorPo: 0,
+        subNoPoDraw: 0,      // v1.10.0 (M8): sub-rented units with no PO, drawn on our fleet
+        earlyOut: 0,         // v1.10.0 (M7): units scanned out before their prep date, counted from today
+        repairBack: 0,       // v1.10.0 (M9): in-repair units back on their promise date inside the window
+        repairNoDate: 0,     // v1.10.0 (M9): in-repair units with no promise date, or one already past
+        sisterCovered: 0,
+        unsourced: 0,
+        committedTotal: 0,
+        worst: null   // v1.9.0 (H8.1): the category's most-booked ItemCode over the window
+      };
+    });
+
+    // v1.5.0 — DAILY draw, per category (follows the pencil switch) and per ItemCode (with and without
+    // pencils, whatever the switch says), across the 84 days of the window. Weekly averages hide the
+    // busiest day, and pooling a category hides an ItemCode that is overbooked inside it.
+    var NDAYS = WEEKS * 7, w0n = dayNum(week0);
+    var zeros = function () { var a = []; for (var i = 0; i < NDAYS; i++) a.push(0); return a; };
+    var catDay = {};
+    CATEGORIES.forEach(function (c) { catDay[c.key] = zeros(); });
+    var items = {};
+    function itemOf(cat, code) {
+      var k = cat + "|" + code;
+      return items[k] || (items[k] = { cat: cat, code: code, fleet: 0, inb: zeros(), all: zeros(), conf: zeros(), lines: [] });
+    }
+
+    fleetRows.forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      bucket.fleet += Number(row.units) || 0;
+      itemOf(row.cat, row.itemcode).fleet += Number(row.units) || 0;
+      bucket.inRepair += Number(row.in_repair) || 0; bucket.onHold += Number(row.on_hold) || 0; bucket.onSale += Number(row.on_sale) || 0;
+    });
+
+    // v1.4.0 — a returning order draws only what is still scanned out. The scan count is per order + item, so
+    // when one order carries the same item on several lines it is shared out across them, never counted twice.
+    var scanLeft = {};
+    var scanEarly = {};   // v1.10.0 (M7): the same per order + item sharing, for units pulled before prep
+    var windowEndDay = addDays(week0, WEEKS * 7 - 1);
+    var todayYmd = addDays(week0, todayDay - dayNum(week0));
+    // v1.9.0 (Dave, 2026-11-06, Sales Hub red-team H8.2) — STALE BOOKINGS. A CONFIRMED or PENCIL order whose ship
+    // date has already passed never went out (shipping moves it to SHIPPED / PART-SHIP), so it is a booking nobody
+    // closed, not a commitment: live 2026-11-06, pencil 184657 held 18 DE fixtures through May 2027. Its lines are
+    // kept out of every booked figure and listed on their own, by contract, so they can be confirmed or canceled.
+    // Staged orders (12/13) are not stale: their gear has been pulled.
+    var stale = {};
+    lines.forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      if (STALE_STATUSES.indexOf(Number(row.order_status_id)) >= 0 && row.ship_date && dayNum(row.ship_date) < todayDay) {
+        var stk = row.contract_no == null ? "(no contract #)" : String(row.contract_no);
+        var stq = ownedQty(row);
+        var sr = stale[stk] || (stale[stk] = { no: row.contract_no == null ? "" : String(row.contract_no), status: Number(row.order_status_id),
+          ship: row.ship_date, end: row.line_end, customer: row.customer == null ? "" : String(row.customer), units: 0, items: {} });
+        sr.units += stq;
+        sr.items[row.itemcode] = (sr.items[row.itemcode] || 0) + stq;
+        if (row.ship_date < sr.ship) sr.ship = row.ship_date;
+        if (row.line_end > sr.end) sr.end = row.line_end;
+        return;
+      }
+      var isPencil = Number(row.order_status_id) === PENCIL;
+      var skipCat = !includePencil && isPencil;   // v1.5.0: pencils still feed the per-ItemCode "with pencils" figures
+
+      var start = row.line_start;
+      var end = row.line_end;
+      var status = Number(row.order_status_id);
+      var scanned = row.still_out != null && row.order_id != null && Number(row.is_barcoded) === 1;
+      var returning = scanned && RETURNING_STATUSES.indexOf(status) >= 0;
+      var lineQty = ownedQty(row);
+      if (returning) {
+        var sk = row.order_id + ":" + row.item_id;
+        if (!(sk in scanLeft)) scanLeft[sk] = Math.max(0, Number(row.still_out) || 0);
+        var take = Math.min(lineQty, scanLeft[sk]);
+        scanLeft[sk] -= take;
+        lineQty = take;
+        if (!(lineQty > 0) && !(Number(row.subrent_quantity) > 0)) return;   // all back: nothing off the shelf
+      }
+      // v1.10.0 (M8): sub-rents nothing secures yet draw on our fleet, and say so on the overbooked table.
+      var subDraw = subrentNoPoDraw(row, stillOut.indexOf(status) >= 0);
+      lineQty += subDraw;
+      // v1.10.0 (Dave, 2026-11-11, Sales Hub red-team M7) — gear already scanned out is off the shelf NOW, whatever
+      // the line's prep date says: live 2026-11-06, 184121 had 5 MACAURAPXL out that counted only from 11-10. Those
+      // units (shared across the order's lines for the item, as above) also occupy today up to the day before prep.
+      var early = 0;
+      if (scanned && dayNum(start) > todayDay) {
+        if (returning) early = lineQty;
+        else {
+          var ek = row.order_id + ":" + row.item_id;
+          if (!(ek in scanEarly)) scanEarly[ek] = Math.max(0, Number(row.still_out) || 0);
+          early = Math.min(ownedQty(row), scanEarly[ek]);
+          scanEarly[ek] -= early;
+        }
+      }
+      // Gear that has not come back. buildCommittedSql deliberately returns lines whose receive date has
+      // passed while the order sits in a shipped-but-not-returned status; those units are still off the
+      // shelf, so the spec treats them as occupying the CURRENT week. Without this extension every such
+      // line buckets to zero days in every week and the rule contributes nothing at all, silently.
+      // The end is moved to the Sunday closing week 0 and no further — it must not bleed into week 1.
+      // PASSED MEANS BEFORE TODAY, not before week 0's Monday. Testing against Monday puts a cliff in
+      // the middle of the current week: gear a day overdue would keep its one natural day of overlap
+      // while gear two days overdue took the whole week — the commonest overdue case reading as the
+      // most comfortable. A line due today has not passed, and keeps its own end.
+      // v1.4.0, option B (Dave, 2026-11-03): overdue gear that is still out stays out until it is scanned back,
+      // across the whole window — not just to the end of week 0. For barcoded items on a returning order the
+      // line has already been cut to the units still scanned out, so this only holds what has not come back.
+      if (stillOut.indexOf(status) >= 0 && dayNum(end) < todayDay) {
+        end = windowEndDay;
+      }
+      // v1.6.0 — a transfer to ANOTHER site is a permanent move: the units leave this fleet at prep and do not
+      // come back. A transfer whose two sites are the same (a long hold) keeps its own dates.
+      var xferOut = Number(row.order_type_id) === 8 && row.xfer_to != null && Number(row.xfer_to) !== Number(row.site_id);
+      if (xferOut) end = windowEndDay;
+
+      // Does the line touch the window? A date question, deliberately independent of quantity: a fully
+      // sub-rented line draws nothing yet still has unsourced units to report.
+      var occupies = weekYmd.some(function (w) { return overlapDays(start, end, w) > 0; });
+      if (!occupies && !(early > 0)) return;
+
+      var qty = lineQty;
+      // v1.10.0 (M7): the line's own span, plus (when gear went out early) today .. the day before prep
+      var segs = [{ qty: qty, start: start, end: end, sub: subDraw }];
+      if (early > 0) segs.push({ qty: early, start: todayYmd, end: addDays(start, -1), sub: 0, early: true });
+      segs.forEach(function (sg) {
+        var d0 = Math.max(dayNum(sg.start), w0n) - w0n, d1 = Math.min(dayNum(sg.end), w0n + NDAYS - 1) - w0n;
+        if (!(sg.qty > 0) || d1 < d0) return;
+        var it = itemOf(row.cat, row.itemcode);
+        for (var di = d0; di <= d1; di++) {
+          it.all[di] += sg.qty;
+          if (!isPencil) it.conf[di] += sg.qty;
+          if (!skipCat) catDay[row.cat][di] += sg.qty;
+        }
+        it.lines.push({ no: row.contract_no == null ? "" : String(row.contract_no), qty: sg.qty, d0: d0, d1: d1, pencil: isPencil, sub: sg.sub });
+      });
+      if (skipCat) return;
+      if (xferOut) bucket.xferOutTotal += qty;
+      bucket.committedTotal += qty;
+      bucket.subNoPoDraw += subDraw;
+      bucket.earlyOut += early;
+      // v1.7.0 (Dave, 2026-11-03): RA names the sub-rent vendor on each line (subrent_vendor_id), so sourcing is
+      // read, not inferred: a "Main Light …" vendor is a sister site, any other vendor is an outside sub-rental,
+      // and only a line with NO vendor is unsourced. The old netting below stays as the fallback for rows that
+      // predate the vendor column.
+      var subQ = Number(row.subrent_quantity) || 0;
+      if ("subrent_vendor_id" in row) {
+        bucket.vendorKnown = true;
+        if (subQ > 0) {
+          var vn = row.subrent_vendor == null ? "" : String(row.subrent_vendor);
+          if (row.subrent_vendor_id == null) bucket.subNone += subQ;
+          else if (/^main light/i.test(vn)) bucket.subSister += subQ;
+          else {
+            bucket.subVendor += subQ;
+            var poKnown = "subrent_has_po" in row ? Number(row.subrent_has_po) === 1 : row.subrent_purchase_order_id != null;
+            if (!poKnown) bucket.subVendorNoPo += subQ;
+          }
+        }
+      }
+      var noPo = subrentNoVendorPo(row);
+      if (noPo > 0) {
+        bucket.subrentNoVendorPo += noPo;
+        var demand = demandByCode[row.cat] || (demandByCode[row.cat] = {});
+        demand[row.itemcode] = (demand[row.itemcode] || 0) + noPo;
+      }
+      segs.forEach(function (sg) {
+        if (!(sg.qty > 0) || dayNum(sg.end) < dayNum(sg.start)) return;
+        var daily = bucketLine({ qty: sg.qty, start: sg.start, end: sg.end }, weekStartDates);
+        for (var w = 0; w < daily.length; w++) bucket.weeks[w] += daily[w];
+      });
+    });
+
+    // Loans in from sister sites. The SAME gates as the demand they offset: the ItemCode trim, and the
+    // pencil toggle — a pencilled loan stops covering demand exactly as a pencilled order stops drawing.
+    (opts.lentIn || []).forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      if (!includePencil && Number(row.order_status_id) === PENCIL) return;
+      var units = Number(row.lent_units) || 0;
+      if (!(units > 0)) return;
+      var lent = lentByCode[row.cat] || (lentByCode[row.cat] = {});
+      lent[row.itemcode] = (lent[row.itemcode] || 0) + units;
+    });
+
+    // Units arriving in each week, per category. Empty unless the inbound toggle is on.
+    var arrivals = {};
+    Object.keys(byCategory).forEach(function (key) { arrivals[key] = weekYmd.map(function () { return 0; }); });
+    var week0Day = dayNum(week0);
+    // v1.6.0 — transfers IN from another site join the fleet on their receive date, always (they are our own
+    // moves, not a PO that may slip); a penciled transfer only while pencils are counted. Overdue ones count
+    // from week 0. Per category by week, per ItemCode by day.
+    (opts.xferIn || []).forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      var isP = Number(row.order_status_id) === PENCIL;
+      var units = Number(row.xfer_units) || 0;
+      if (!(units > 0)) return;
+      var di = Math.max(0, dayNum(row.arrive_date) - week0Day);
+      if (di >= NDAYS) return;
+      var itx = itemOf(row.cat, row.itemcode);
+      for (var j = di; j < NDAYS; j++) { itx.inb[j] += units; if (isP) itx.inbP = itx.inbP || zeros(); }
+      if (isP) { for (var j2 = di; j2 < NDAYS; j2++) itx.inbP[j2] += units; }
+      if (isP && !includePencil) return;
+      arrivals[row.cat][Math.floor(di / 7)] += units;
+      bucket.xferInTotal += units;
+    });
+    // v1.10.0 (Dave, 2026-11-11, Sales Hub red-team M9) — units in repair rejoin the fleet on their repair's
+    // promise date, always (our own shop, not a PO). No date, or a promise already past, keeps them out for the
+    // whole window, and the legend counts them so the gap is visible rather than silent.
+    fleetRows.forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      var rep = Number(row.in_repair) || 0;
+      if (!(rep > 0)) return;
+      var dates = row.repair_back == null ? [] : String(row.repair_back).split(",").filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); });
+      var back = 0;
+      dates.forEach(function (d) {
+        if (dayNum(d) < todayDay) return;            // promise already broken: treat as undated
+        back++;
+        var di = dayNum(d) - week0Day;
+        if (di >= NDAYS) return;                      // promised, just after the window
+        var itr = itemOf(row.cat, row.itemcode);
+        for (var j = di; j < NDAYS; j++) itr.inb[j] += 1;
+        arrivals[row.cat][Math.floor(di / 7)] += 1;
+        bucket.repairBack += 1;
+      });
+      bucket.repairNoDate += Math.max(0, rep - back);
+    });
+    (opts.includeInbound === true ? (opts.inbound || []) : []).forEach(function (row) {
+      var bucket = byCategory[row.cat];
+      if (!bucket || !allows(row.cat, row.itemcode)) return;
+      var units = Number(row.inbound_units) || 0;
+      if (!(units > 0)) return;
+      var idx = Math.floor((dayNum(row.expected_date) - week0Day) / 7);
+      if (idx >= WEEKS) return;
+      // v1.7.0 (Dave, 2026-11-03): a PO already past its expected date is NOT counted until RA shows it received
+      // (received units become barcodes, which the fleet query counts). It is only tallied, for the legend.
+      if (dayNum(row.expected_date) < todayDay) { bucket.inboundOverdue += units; return; }
+      arrivals[row.cat][idx] += units;
+      var arr = itemOf(row.cat, row.itemcode).inb;   // v1.5.0: per ItemCode, from the week it lands
+      for (var j = idx * 7; j < NDAYS; j++) arr[j] += units;
+      bucket.inboundTotal += units;
+    });
+
+    Object.keys(byCategory).forEach(function (key) {
+      var b = byCategory[key];
+      // Net each ItemCode's sub-rent demand against what a sister site has written an order to lend. Cover
+      // is capped at the demand (a bigger loan does not create cover that was never needed) and the
+      // remainder — demand no vendor PO and no sister loan accounts for — is what may fairly be called
+      // unsourced. Window totals, matched on ItemCode: an inference, not a link, and the legend says so.
+      var demand = demandByCode[key] || {};
+      var lent = lentByCode[key] || {};
+      Object.keys(demand).forEach(function (code) {
+        var covered = Math.min(demand[code], lent[code] || 0);
+        b.sisterCovered += covered;
+        b.unsourced += demand[code] - covered;
+      });
+      // The fleet in force each week: what is on the shelf now, plus whatever has landed by then. With the
+      // inbound toggle off `arrivals` is all zeros and every week is the shelf count, as before.
+      var landed = 0;
+      b.fleetWeeks = b.fleetWeeks.map(function (_, w) { landed += arrivals[key][w]; return b.fleet + landed; });
+      b.availability = availabilitySeries(b.weeks, b.fleetWeeks);
+      // v1.5.0 — % booked on the busiest day of each week (uncapped), the weekly average beside it, the
+      // busiest day itself, and how many ItemCodes in the category go over their own fleet that week.
+      b.booked = []; b.bookedAvg = []; b.peakDay = []; b.peakUnits = []; b.overItems = [];
+      for (var w = 0; w < WEEKS; w++) {
+        var pk = -1, pi = 0;
+        for (var d = 0; d < 7; d++) { var v = catDay[key][w * 7 + d]; if (v > pk) { pk = v; pi = d; } }
+        var f = Number(b.fleetWeeks[w]);
+        b.booked.push(f > 0 ? pk / f * 100 : null);
+        b.bookedAvg.push(f > 0 ? b.weeks[w] / f * 100 : null);
+        b.peakDay.push(addDays(week0, w * 7 + pi));
+        b.peakUnits.push(pk);
+        b.overItems.push(0);
+      }
+    });
+
+    // Per ItemCode: days over its own fleet (fleet = on the shelf, plus inbound once landed when that switch
+    // is on), the busiest day by ratio, and the contracts on that day.
+    var overbooked = [];
+    Object.keys(items).forEach(function (k) {
+      var it = items[k], b = byCategory[it.cat];
+      var catArr = includePencil ? it.all : it.conf;
+      var fl = function (i) { return it.fleet + it.inb[i]; };
+      var flC = function (i) { return it.fleet + it.inb[i] - (it.inbP ? it.inbP[i] : 0); };   // confirmed view: penciled transfers not landed
+      var flCat = includePencil ? fl : flC;
+      for (var w = 0; w < WEEKS; w++) {
+        for (var d = 0; d < 7; d++) { var i = w * 7 + d; if (catArr[i] > flCat(i)) { b.overItems[w]++; break; } }
+      }
+      // v1.9.0 (Dave, 2026-11-06, Sales Hub red-team H8.1) — the category's worst ItemCode: its highest booked ÷ own
+      // fleet on any day, on the same pencil setting as the tile. The tile takes its colour from this when it is
+      // worse than the category, so an item maxed out inside a calm category still shows.
+      var wb = null;
+      for (var wi = 0; wi < NDAYS; wi++) {
+        var wa = catArr[wi]; if (!(wa > 0)) continue;
+        var wf = flCat(wi), wr = wf > 0 ? wa / wf : Infinity;
+        if (wb === null || wr > wb.r) wb = { r: wr, i: wi, a: wa, f: wf };
+      }
+      if (wb && (b.worst === null || wb.r > b.worst.r)) b.worst = { r: wb.r, code: it.code, day: addDays(week0, wb.i), a: wb.a, f: wb.f };
+      var best = null, daysOver = 0, firstOver = null, peakConf = 0, daysOverConf = 0;
+      for (var i = 0; i < NDAYS; i++) {
+        var f = fl(i), a = it.all[i], c = it.conf[i];
+        if (a > f) { daysOver++; if (firstOver === null) firstOver = i; }
+        if (c > flC(i)) daysOverConf++;
+        if (c > peakConf) peakConf = c;
+        var r = f > 0 ? a / f : (a > 0 ? Infinity : 0);
+        if (a > 0 && (best === null || r > best.r)) best = { r: r, i: i, a: a, f: f };
+      }
+      if (!best) return;
+      var pct = best.f > 0 ? best.a / best.f * 100 : null;
+      if (pct !== null && pct < AMBER_PCT) return;
+      var onDay = {};
+      it.lines.forEach(function (l) {
+        if (l.d0 <= best.i && best.i <= l.d1) {
+          var key = l.no || "(no contract #)";
+          var o = onDay[key] || (onDay[key] = { no: l.no, qty: 0, pencil: true, subNoPo: 0 });
+          o.qty += l.qty; if (!l.pencil) o.pencil = false;
+          o.subNoPo += l.sub || 0;
+        }
+      });
+      overbooked.push({
+        cat: it.cat, itemcode: it.code, fleet: best.f, peak: best.a, pct: pct, peakDay: addDays(week0, best.i),
+        daysOver: daysOver, firstOver: firstOver === null ? null : addDays(week0, firstOver),
+        peakConf: peakConf, pctConf: best.f > 0 ? peakConf / best.f * 100 : null, daysOverConf: daysOverConf,
+        contracts: Object.keys(onDay).map(function (x) { return onDay[x]; }).sort(function (x, y) { return y.qty - x.qty; })
+      });
+    });
+    overbooked.sort(function (x, y) { return (y.pct === null ? Infinity : y.pct) - (x.pct === null ? Infinity : x.pct) || y.daysOver - x.daysOver; });
+
+    var staleList = Object.keys(stale).map(function (k) { return stale[k]; }).sort(function (x, y) { return y.units - x.units || (x.ship < y.ship ? -1 : 1); });
+    return { byCategory: byCategory, overbooked: overbooked, stale: staleList };
+  }
+
+  // ===================================================================================================
+  // TRANSPORT. Pure and injectable: nothing below touches the DOM, `claude`, a timer or a clock except
+  // through a parameter, so test/core_test.js drives all of it with a fake connector and a virtual clock.
+  // The thin wrapper that resolves the real claude.use("mcp") lives in the DOM layer.
+  // ===================================================================================================
+
+  // The connector is addressed by DISPLAY NAME at run time; the tool name is the bare one the connector
+  // exposes. (DB_TOOL above is the install-specific id and only feeds the meta block.)
+  var DB_SERVER = "Rental Advantage DB";
+  var DB_TOOL_NAME = "mysql_query";
+
+  // Connector states no amount of unattended retrying can fix. Bail at once and put the one fixing action
+  // in front of the viewer. `upstream_error` is deliberately NOT here: see UPSTREAM_RETRY_CAP.
+  var FATAL_CODES = ["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest",
+    "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed",
+    "mcp_unavailable"]; // the last is ours: the page has no connector runtime at all
+
+  // `upstream_error` retries ONCE, then fails with the reconnect hint: not three attempts, not zero. Two things
+  // in this codebase's history pull opposite ways. (1) 2026-09-02: every live artifact failed with
+  // upstream_error for hours because the MCP server had dropped the session the client still presented; no
+  // number of retries fixed it, only disconnecting and reconnecting the connector did, so extra retries just
+  // make the user wait longer for the same dead end. (2) The database closes idle pooled connections after
+  // 10 minutes, so the FIRST call after a quiet spell routinely hits a dead socket and an immediate retry of
+  // the same query succeeds in milliseconds; the standing rule is to retry once before treating a connection
+  // error as real. One retry satisfies both: it absorbs the stale socket and reaches the hint fast when the
+  // session is genuinely gone. The hint says what to DO, because "upstream error" alone sends people debugging
+  // the artifact, which is never the fix for this one.
+  var UPSTREAM_RETRY_CAP = 2; // total attempts: the call, plus one retry
+  var UPSTREAM_HINT = "The connector call failed upstream (upstream_error) and failed again on a retry. This is " +
+    "almost always a dropped connector session, not the artifact. Fix: claude.ai > Settings > Connectors > " +
+    "disconnect and reconnect \"Rental Advantage DB\", then Retry load. If it still fails, open Diagnostics: a " +
+    "connector shown as connected with mysql_query exposed means the fault is server-side at the connector's host.";
+
+  // Every query declares the shape it expects, because the bridge has handed one in-flight call another
+  // call's payload before, and the artifact reported a confident wrong answer instead of an error. An EMPTY
+  // result is a legitimate answer to either query, so it satisfies both. The two payloads are mutually
+  // exclusive: the fleet query selects `units` and no `site_id`; the committed query the reverse.
+  function everyRowHas(rows, col) {
+    return rows.every(function (r) {
+      return r != null && typeof r === "object" && Object.prototype.hasOwnProperty.call(r, col);
+    });
+  }
+  function SHAPE_FLEET(rows) { return everyRowHas(rows, "units"); }
+  function SHAPE_LINES(rows) { return everyRowHas(rows, "site_id"); }
+  // The inbound query selects neither `units` nor `site_id`, so the three predicates reject one another's rows.
+  function SHAPE_INBOUND(rows) { return everyRowHas(rows, "inbound_units"); }
+  function SHAPE_LENT(rows) { return everyRowHas(rows, "lent_units"); }
+
+  function textBlock(content) {
+    for (var i = 0; i < content.length; i++) {
+      if (content[i] && typeof content[i].text === "string") return content[i].text;
+    }
+    return null;
+  }
+
+  function rowsFrom(p) {
+    if (Array.isArray(p)) return p;
+    if (p && typeof p === "object") {
+      if (p.error) throw new Error(String(typeof p.error === "object" && p.error.message ? p.error.message : p.error));
+      if (Array.isArray(p.rows)) {
+        var cols = p.columns;
+        return p.rows.map(function (row) {
+          if (!Array.isArray(row)) return row;
+          if (!Array.isArray(cols)) throw new Error("Unrecognised connector response: array rows without a columns list");
+          var o = {};
+          cols.forEach(function (c, i) { o[c] = row[i]; });
+          return o;
+        });
+      }
+    }
+    throw new Error("Unrecognised connector response: " + JSON.stringify(p).slice(0, 120));
+  }
+
+  // The connector's raw result -> an array of row OBJECTS. Reads the several envelopes the runtime and the
+  // two RA connectors have used. An unreadable response THROWS: [] is a legitimate answer ("no rows"), so
+  // coercing garbage into it would pass every shape predicate and render as a confident empty chart.
+  function parseResult(res) {
+    if (res == null) throw new Error("Empty connector response");
+    if (res.isError) throw new Error(Array.isArray(res.content) && textBlock(res.content) || "The connector reported an error");
+    var payload;
+    if (Array.isArray(res)) payload = res;
+    else if (res.payload !== undefined) payload = res.payload;
+    else if (res.structuredContent != null) payload = res.structuredContent;
+    else if (Array.isArray(res.content)) {
+      payload = textBlock(res.content);
+      if (payload == null) throw new Error("Unrecognised connector response: no readable content");
+    } else payload = res;
+    if (typeof payload === "string") {
+      try { payload = JSON.parse(payload); }
+      catch (e) { throw new Error("Unrecognised connector response (not JSON): " + payload.slice(0, 120)); }
+    }
+    return rowsFrom(payload);
+  }
+
+  // fatal: retrying cannot help. kind: fatal states, or what sort of transient failure this was.
+  // The database closes idle pooled connections after 10 minutes, so a dead socket on first use is routine
+  // and belongs on the retry side.
+  function classifyError(err) {
+    var code = err && typeof err === "object" && err.code ? String(err.code) : "";
+    var msg = typeof err === "string" ? err : (err && err.message ? String(err.message) : "");
+    if (FATAL_CODES.indexOf(code) >= 0) return { fatal: true, kind: "grant", code: code };
+    if (/allowlist|mcp_tools/i.test(msg)) return { fatal: true, kind: "allowlist", code: code };
+    if (code === "upstream_error") return { fatal: false, kind: "upstream", code: code, retryCap: UPSTREAM_RETRY_CAP };
+    if (code === "wrong_payload") return { fatal: false, kind: "payload", code: code };
+    if (code === "timeout") return { fatal: false, kind: "timeout", code: code };
+    if (/ECONNRESET|EPIPE|ETIMEDOUT|ECONNREFUSED|socket|connection (lost|closed|reset)|server closed|gone away|wait_timeout/i.test(msg)) {
+      return { fatal: false, kind: "connection", code: code };
+    }
+    if (/timed out|timeout/i.test(msg)) return { fatal: false, kind: "timeout", code: code };
+    return { fatal: false, kind: "other", code: code };
+  }
+
+  function defaultSleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // Distinct even when the clock does not move: two retries inside one millisecond must not collide, or
+  // the second is served the first one's cached bad response.
+  function makeNonce(now) {
+    var n = 0;
+    return function () {
+      n += 1;
+      return n.toString(36) + "." + Number(now()).toString(36) + "." + Math.random().toString(36).slice(2, 8);
+    };
+  }
+
+  // call(sql, {signal}) -> Promise<raw connector result>. Returns query(sql, label, shape) -> Promise<rows>.
+  //
+  // One call at a time, always. The runner queues, so even a caller that fires two queries together
+  // (a fast site switch, a future Promise.all) cannot open the crossed-response window.
+  // Retries append a nonce comment so the bridge's payload cache cannot answer them; the first attempt goes
+  // out untouched.
+  function makeQueryRunner(opts) {
+    opts = opts || {};
+    var call = opts.call;
+    if (typeof call !== "function") throw new Error("makeQueryRunner needs a call function");
+    var timeoutMs = opts.timeoutMs > 0 ? opts.timeoutMs : 30000;
+    var maxAttempts = opts.maxAttempts >= 1 ? Math.floor(opts.maxAttempts) : 3;
+    var backoffMs = opts.backoffMs || [500, 1500];
+    var now = opts.now || function () { return Date.now(); };
+    var sleep = opts.sleep || defaultSleep;
+    var log = opts.log || function () {};
+    var nonce = opts.nonce || makeNonce(now);
+    var chain = Promise.resolve();
+
+    // Runs start(ctx) under the timeout, aborting it through ctx.signal if it overruns. Used for EVERY
+    // connector call, queries and exclusive calls alike: the chain is shared, so one unbounded call would
+    // hold every later call behind it forever. A late answer after the timeout is ignored.
+    function timed(label, start) {
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      var ctx = ctrl ? { signal: ctrl.signal } : {};
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        function finish(fn, v) { if (settled) return; settled = true; fn(v); }
+        sleep(timeoutMs).then(function () {
+          if (settled) return;
+          // Cancel the abandoned call so it is not left running beside its own retry.
+          if (ctrl) { try { ctrl.abort(); } catch (e) { /* nothing to do */ } }
+          var e = new Error(label + " timed out after " + timeoutMs + "ms");
+          e.code = "timeout";
+          finish(reject, e);
+        });
+        var p;
+        try { p = Promise.resolve(start(ctx)); } catch (e) { p = Promise.reject(e); }
+        p.then(function (v) { finish(resolve, v); }, function (e) { finish(reject, e); });
+      });
+    }
+
+    function attempt(sql, label, shape) {
+      return timed(label, function (ctx) { return call(sql, ctx); }).then(function (raw) {
+        var rows = parseResult(raw);
+        if (shape && !shape(rows)) {
+          var msg = "WRONG PAYLOAD: " + label + " came back with rows that do not match its expected shape (" +
+            rows.length + " rows)";
+          log("error", "db", msg);
+          var w = new Error(msg);
+          w.code = "wrong_payload";
+          throw w;
+        }
+        return rows;
+      });
+    }
+
+    async function run(sql, label, shape) {
+      var lastErr = null;
+      for (var a = 1; a <= maxAttempts; a++) {
+        var text = a === 1 ? sql : sql + "\n-- r:" + nonce();
+        var t0 = now();
+        try {
+          var rows = await attempt(text, label, shape);
+          log("info", "db", label + ": " + rows.length + " rows in " + (now() - t0) + "ms" + (a > 1 ? " (attempt " + a + ")" : ""));
+          return rows;
+        } catch (err) {
+          var e = err && typeof err === "object" ? err : new Error(String(err));
+          var c = classifyError(e);
+          e.attempts = a;
+          lastErr = e;
+          log("warn", "db", label + ": attempt " + a + "/" + maxAttempts + " failed after " + (now() - t0) + "ms",
+            { kind: c.kind, code: c.code, msg: e.message });
+          if (c.fatal) {
+            e.fatal = true;
+            e.fatalCode = c.code || c.kind;
+            log("error", "db", label + ": fatal connector state (" + e.fatalCode + ") - retrying cannot help");
+            throw e;
+          }
+          var cap = Math.min(maxAttempts, c.retryCap || maxAttempts);
+          if (c.kind === "upstream" && a >= cap) e.hint = UPSTREAM_HINT;
+          if (a >= cap) break;
+          await sleep(Math.max(Number(e.retryAfterMs) || 0, backoffMs[Math.min(a - 1, backoffMs.length - 1)]));
+        }
+      }
+      throw lastErr;
+    }
+
+    function enqueue(fn) {
+      var p = chain.then(fn);
+      chain = p.then(function () {}, function () {});
+      return p;
+    }
+    function query(sql, label, shape) {
+      return enqueue(function () { return run(sql, label, shape); });
+    }
+    // Any other connector call (listTools) takes its place in the same line: the crossed-response window
+    // is about the connector, not about SELECTs, so nothing is allowed to overlap a query. It gets the same
+    // timeout and abort: listTools is called precisely when the connector is unhealthy, and a hang would
+    // otherwise wedge every query queued behind it. fn receives {signal}.
+    query.exclusive = function (fn, label) {
+      return enqueue(function () { return timed(label || "exclusive call", fn); });
+    };
+    return query;
+  }
+
+  // What the broker itself says about the RA connector (mcp.listTools()), read against whether the database
+  // round-trip just failed. THE COMBINATION THAT MATTERS: the connector listed, authenticated, exposing
+  // mysql_query, while the call still fails = the claude.ai broker cannot reach the MCP server behind it
+  // (firewall, IP allowlist on the broker's egress, or session handling at beta.mainlight.com). It is NOT
+  // the artifact, the grant or the client, and has cost real days of debugging the wrong thing.
+  //
+  // `failure` is the classifyError() result for the database call that failed, or null/undefined when it
+  // succeeded. The inventory looks identical whatever went wrong, so the broker's silence is only evidence
+  // of a SERVER fault when the failure itself is the kind a server fault produces. A publish or grant fault
+  // (not_in_manifest, not_granted, approval_required, capability_*, an allowlist rejection) is the
+  // artifact's own to fix, and this verdict must never talk someone out of republishing it.
+  function isServerSideFailure(failure) {
+    return !!failure && (failure.kind === "upstream" || failure.kind === "connection" || failure.kind === "timeout");
+  }
+
+  function interpretInventory(listing, failure) {
+    var dbFailed = !!failure;
+    var servers = listing && Array.isArray(listing.servers) ? listing.servers : [];
+    function toolNames(sv) {
+      return (sv.tools || []).map(function (t) { return t && typeof t === "object" ? t.name : t; });
+    }
+    var line = servers.length + " connector(s) visible: " + (servers.map(function (sv) {
+      var t = toolNames(sv);
+      return sv.server + " [" + (sv.authStatus || "?") + "] " + (t.length ? t.join(",") : "no tools");
+    }).join(" \u00b7 ") || "none");
+    var ra = null;
+    servers.forEach(function (sv) { if (sv.server === DB_SERVER) ra = sv; });
+    if (!ra) {
+      return { status: "bad", kind: "missing", line: line,
+        text: DB_SERVER + " is NOT in this viewer's connector list. Add or enable it in claude.ai Settings > Connectors." };
+    }
+    if (ra.authStatus === "needs_reauth") {
+      return { status: "bad", kind: "reauth", line: line,
+        text: DB_SERVER + " needs RE-AUTHENTICATION (not just a reconnect) in claude.ai Settings > Connectors." };
+    }
+    if (toolNames(ra).indexOf(DB_TOOL_NAME) < 0) {
+      return { status: "bad", kind: "no_tool", line: line,
+        text: DB_SERVER + " is connected but does not expose " + DB_TOOL_NAME + " to this page." };
+    }
+    if (isServerSideFailure(failure)) {
+      return { status: "warn", kind: "server_side", line: line,
+        text: DB_SERVER + " reports authStatus=" + (ra.authStatus || "?") + " and exposes " + DB_TOOL_NAME +
+          ", yet the database call failed. That means the failure is SERVER-SIDE at the connector's host " +
+          "(the claude.ai broker cannot reach beta.mainlight.com/mcp: firewall, IP allowlist or session handling), " +
+          "NOT this artifact. Do not debug the artifact; go to the connector server's logs." };
+    }
+    if (dbFailed) {
+      // Connector present and exposing the tool, but the failure is not one a server fault produces:
+      // the fault is on this side of the broker, and the database tile says which.
+      return { status: "ok", kind: "client_side", line: line, text: line };
+    }
+    return { status: "ok", kind: "healthy", line: line, text: line };
+  }
+
+  // Resolves the mcp namespace without caching a FAILED resolve: a one-off failure (a connector that was
+  // being reconnected) must not stick for the whole session, or the Retry load button the reconnect hint
+  // tells the user to press fails forever. A successful resolve IS cached. The last error is kept so its
+  // code can reach the diagnosis. `use()` returns the namespace, or null/undefined when there is no runtime.
+  function makeMcpResolver(use) {
+    var ns = null;
+    var lastError = null;
+    return {
+      get: async function () {
+        if (ns) return ns;
+        var got;
+        try { got = await use(); }
+        catch (e) { lastError = e; return null; }
+        lastError = null;
+        if (got) ns = got;
+        return got || null;
+      },
+      lastError: function () { return lastError; }
+    };
+  }
+
+  // The error mcpCall throws when there is no namespace. It keeps the ORIGINAL code when the resolve threw
+  // one (needs_reauth and the like are fatal and name their own fix), else mcp_unavailable.
+  function mcpUnavailableError(original, runtimePresent) {
+    var base = runtimePresent
+      ? "The mcp capability is unavailable on this view, so the page cannot reach the Rental Advantage DB connector."
+      : "window.claude is not present: this page is not running inside the claude.ai artifact viewer.";
+    var detail = original && original.message ? " (" + original.message + ")" : "";
+    var e = new Error(base + detail);
+    e.code = original && original.code ? String(original.code) : "mcp_unavailable";
+    if (original) e.cause = original;
+    return e;
+  }
+
+  // The three queries, strictly one after the other, never Promise.all. All are built BEFORE any is sent,
+  // so an out-of-scope site fails with nothing on the wire. Returns what aggregate() takes, plus the `today`
+  // the load was windowed on, so the caller aggregates against the same week 0 the query used.
+  // The lend query is part of the CORE load, not on-demand like inbound: without it every inter-site loan
+  // reads as a sourcing hole, and a silently inflated figure is worse than a slower load.
+  async function loadData(opts) {
+    var siteId = checkSite(opts.siteId);
+    var today = opts.today || new Date();
+    var weekStart = ymdOf(weekStarts(today)[0]);
+    var fleetSql = buildFleetSql({ siteId: siteId });
+    var committedSql = buildCommittedSql({ siteId: siteId, weekStart: weekStart, weeks: WEEKS });
+    var lentInSql = buildLentInSql({ siteId: siteId, weekStart: weekStart, weeks: WEEKS });
+    var fleet = await opts.query(fleetSql, "fleet", SHAPE_FLEET);
+    var lines = await opts.query(committedSql, "committed", SHAPE_LINES);
+    var lentIn = await opts.query(lentInSql, "lentIn", SHAPE_LENT);
+    var xferIn = await opts.query(buildXferInSql({ siteId: siteId, weekStart: weekStart, weeks: WEEKS }), "xferIn", SHAPE_XFER);
+    return { fleet: fleet, lines: lines, lentIn: lentIn, xferIn: xferIn, today: today };
+  }
+
+  // Identity of one inbound fetch: which site, and which week 0 it was windowed on. A cache entry is reusable
+  // only when BOTH still match what is on screen: a different site, or a load made in a later week, must refetch
+  // rather than reuse rows windowed on a Monday that is no longer this chart's week 0.
+  function inboundKey(siteId, today) {
+    return checkSite(siteId) + "|" + ymdOf(weekStarts(today)[0]);
+  }
+
+  // The third query, on demand: only the inbound toggle needs it, so a default load never pays for it and a
+  // failure here cannot take the chart down. Windowed on the same week 0 as the load it accompanies. It goes
+  // through the same serial runner as the other two (the caller passes `query`), never beside them.
+  async function loadInbound(opts) {
+    var siteId = checkSite(opts.siteId);
+    var today = opts.today || new Date();
+    var sql = buildInboundSql({ siteId: siteId, weekStart: ymdOf(weekStarts(today)[0]), weeks: WEEKS });
+    return opts.query(sql, "inbound", SHAPE_INBOUND);
+  }
+
+  // ===================================================================================================
+  // CONFIG. Per user, per browser: which ItemCodes feed each category. Every access is in try/catch because
+  // a private window or blocked site data makes localStorage throw on touch, and the page must then run on
+  // the full-category default. A category ABSENT from the stored object means every ItemCode; the full list is
+  // never written down, so a new ItemCode in RA joins a default category by itself.
+  // ===================================================================================================
+  var CONFIG_KEY = "mll_availability_config_v1";
+
+  // Known categories only; each value an array of strings (an empty array is an explicit "none", kept).
+  function sanitizeConfig(p) {
+    var out = {};
+    if (!p || typeof p !== "object" || Array.isArray(p)) return out;
+    CATEGORIES.forEach(function (c) {
+      var v = p[c.key];
+      if (Array.isArray(v)) out[c.key] = v.filter(function (x) { return typeof x === "string"; });
+    });
+    return out;
+  }
+
+  function readConfig() {
+    try {
+      var raw = localStorage.getItem(CONFIG_KEY);
+      return raw == null ? {} : sanitizeConfig(JSON.parse(raw));
+    } catch (e) { return {}; }
+  }
+
+  // True when the write took. A false is the caller's to report; it never raises.
+  function writeConfig(cfg) {
+    try {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(sanitizeConfig(cfg)));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // The ItemCodes that feed `cat`: the stored selection read against what exists at this site (a code the
+  // site does not carry drops out, and the site's own ordering wins), or all of them when nothing is stored.
+  function effectiveItemCodes(cat, cfg, allCodes) {
+    var list = cfg && cfg[cat];
+    if (!Array.isArray(list)) return allCodes.slice();
+    return allCodes.filter(function (code) { return list.indexOf(code) >= 0; });
+  }
+
+  // The config after the user sets `cat`'s selection at this site. Selecting every ItemCode here removes the
+  // category (a default category stores nothing). Otherwise the stored list becomes the selection PLUS any
+  // stored code this site does not carry: config is per category, not per site, so editing at DE must not
+  // erase what the same user picked for NJ. Returns a new object; `cfg` is not touched.
+  function applySelection(cfg, cat, allCodes, selected) {
+    var out = sanitizeConfig(cfg);
+    var picked = allCodes.filter(function (c) { return selected.indexOf(c) >= 0; });
+    if (picked.length === allCodes.length) { delete out[cat]; return out; }
+    var elsewhere = (out[cat] || []).filter(function (c) { return allCodes.indexOf(c) < 0; });
+    out[cat] = picked.concat(elsewhere);
+    return out;
+  }
+
+  // Everything one render needs, from the rows already fetched and the current controls. PURE: no I/O, so a
+  // pencil toggle or a trim can only reprocess what is in memory, never reach for the connector.
+  //   data: {fleet, lines, today} from loadData. inbound: loadInbound's rows, or null when not fetched.
+  //   controls: {includePencil, includeInbound}. config: readConfig()'s shape. siteName, theme as for the model.
+  // Returns {agg, model, categories}; categories[CAT] = {total, selected, trimmed, codes: [{itemcode, units,
+  // selected}]} lists every ItemCode seen for the category at this site (fleet, committed lines or inbound),
+  // with its unit count there, which is what the config editor shows.
+  function computeView(opts) {
+    var data = opts.data;
+    var controls = opts.controls || {};
+    var includePencil = controls.includePencil !== false;
+    var includeInbound = controls.includeInbound === true;
+    var cfg = opts.config || {};
+    var inbound = opts.inbound || [];
+
+    var seen = {}; // cat -> itemcode -> units
+    function note(cat, code, units) {
+      if (!cat || code == null) return;
+      var m = seen[cat] || (seen[cat] = {});
+      m[code] = (m[code] || 0) + units;
+    }
+    data.fleet.forEach(function (r) { note(r.cat, r.itemcode, Number(r.units) || 0); });
+    data.lines.forEach(function (r) { note(r.cat, r.itemcode, 0); });
+    inbound.forEach(function (r) { note(r.cat, r.itemcode, 0); });
+
+    var categories = {};
+    var itemCodes = {};
+    CATEGORIES.forEach(function (c) {
+      var names = Object.keys(seen[c.key] || {}).sort();
+      var chosen = effectiveItemCodes(c.key, cfg, names);
+      var trimmed = chosen.length < names.length;
+      if (trimmed) itemCodes[c.key] = chosen;
+      categories[c.key] = {
+        total: names.length, selected: chosen.length, trimmed: trimmed,
+        codes: names.map(function (n) { return { itemcode: n, units: seen[c.key][n], selected: chosen.indexOf(n) >= 0 }; })
+      };
+    });
+
+    var agg = aggregate({
+      lines: data.lines, fleet: data.fleet, lentIn: data.lentIn || [], xferIn: data.xferIn || [], today: data.today,
+      includePencil: includePencil, itemCodes: itemCodes, includeInbound: includeInbound, inbound: inbound
+    });
+    var model = buildOutlookModel({
+      agg: agg, today: data.today, siteName: opts.siteName, theme: opts.theme,
+      includePencil: includePencil, includeInbound: includeInbound, trimmed: categories
+    });
+    return { agg: agg, model: model, categories: categories };
+  }
+
+  // What the legend says about sub-rented gear. Two facts, and the agent needs both: how much is being
+  // supplied by a sister site (secured, just not ours) and how much nothing accounts for (a real hole).
+  // The sister figure is an INFERENCE — ItemCode and window matched against the lending site's transfer
+  // order, because RA records no link back from the borrowing line — so it says "appear" and never asserts
+  // a specific order. The unsourced figure stays approximate for its own reason: RA records a vendor PO per
+  // order LINE, not per unit, so a line part-covered by a PO reads as fully covered.
+  function sourcingLine(b) {
+    if (b.vendorKnown) {
+      var tot = b.subSister + b.subVendor + b.subNone;
+      if (!(tot > 0)) return "";
+      var parts = [];
+      if (b.subSister) parts.push(fmtCount(b.subSister) + " from sister sites");
+      if (b.subVendor) parts.push(fmtCount(b.subVendor) + " from outside vendors" + (b.subVendorNoPo ? " (" + fmtCount(b.subVendorNoPo) + " sub-rent, no PO)" : ""));
+      if (b.subNone) parts.push(fmtCount(b.subNone) + " with no vendor named (sub-rent, no PO)");
+      // v1.10.0 (M8): what the no-PO sub-rents cost the chart
+      var drawn = b.subNoPoDraw > 0 ? ". " + fmtCount(b.subNoPoDraw) + " not-yet-shipped " + unitWord(b.subNoPoDraw) + " with no PO counted against our fleet until a PO is raised" : "";
+      return "Sub-rented, next 12 wks: " + parts.join(" \u00b7 ") + drawn;
+    }
+    var u = b.unsourced, sis = b.sisterCovered;
+    var sisterPart = fmtCount(sis) + " appear sourced from a sister site";
+    if (u > 0 && sis > 0) return "~" + fmtCount(u) + " sub-rented " + unitWord(u) + " unsourced; " + sisterPart;
+    if (u > 0) return "~" + fmtCount(u) + " sub-rented " + unitWord(u) + " unsourced, next 12 wks (approx., per order line)";
+    if (sis > 0) return fmtCount(sis) + " sub-rented " + unitWord(sis) + " appear sourced from a sister site, next 12 wks";
+    return "";
+  }
+
+  // ===================================================================================================
+  // PRESENTATION MODEL. Pure: aggregate() output in, the things the chart, legend and tiles say out.
+  // Anything a reader could be misled by lives here so test/outlook_model_test.js can pin it; the DOM
+  // layer only paints what this returns.
+  // ===================================================================================================
+
+  // One dash pattern per category, alongside the fixed colour, so the chart survives colourblindness and
+  // a black-and-white print. Round caps (the house stroke style) add half the stroke width to each end of
+  // every dash and so eat 2px of every gap at a 2px stroke: every gap is at least 5 (the test enforces it).
+  var SERIES_DASH = {
+    MOVLIGHT: [],
+    LEDLIGHT: [],
+    CONSOLES: [],
+    DISTRO: [],
+    ASTERA: [],
+    MOTORS: []
+  };
+
+
+  // Dark-theme steps of the same six hues, validated against the dark surface (the light hexes in
+  // CATEGORIES fail the lightness band there). Same entity, same hue, a different step: colour follows
+  // the CATEGORY, and only the theme may change it. Motors passes as it is.
+  var SERIES_COLORS_DARK = {
+    MOVLIGHT: "#3987e5", LEDLIGHT: "#d95926", CONSOLES: "#199e70",
+    DISTRO: "#c98500", ASTERA: "#d55181", MOTORS: "#008300"
+  };
+  function seriesColor(cat, theme) {
+    return theme === "dark" ? SERIES_COLORS_DARK[cat.key] : cat.color;
+  }
+
+  // Legend/tile line sample. It MUST show the category's dash pattern, because colour alone is not an
+  // encoding (three of the six light colours are under 3:1 against the surface). The line is long enough
+  // for two full periods of the longest pattern, and carries no marker: a marker over the middle of a
+  // 34px line hid the pattern boundary of every pattern whose first dash exceeded 10px. All six patterns
+  // share one geometry so the swatches line up.
+  function dashPeriod(dash) {
+    return dash.reduce(function (a, b) { return a + b; }, 0) * (dash.length % 2 ? 2 : 1);
+  }
+  function swatchGeometry() {
+    var longest = Object.keys(SERIES_DASH).reduce(function (m, k) { return Math.max(m, dashPeriod(SERIES_DASH[k])); }, 0);
+    var len = longest * 2, pad = 2;
+    return { width: len + 2 * pad, height: 12, x1: pad, x2: pad + len, y: 6, strokeWidth: 2, lineLength: len };
+  }
+  // Everything the DOM needs to draw one swatch; the DOM applies it verbatim.
+  function swatchSpec(color, dash) {
+    var g = swatchGeometry();
+    return { width: g.width, height: g.height, x1: g.x1, x2: g.x2, y: g.y, strokeWidth: g.strokeWidth,
+      stroke: color, dasharray: dash.length ? dash.join(" ") : null };
+  }
+
+  // The legend's fleet figure is the SCALAR on the shelf now. The inbound-fleet toggle will make the
+  // per-week denominators differ from it, so the label names the basis instead of assuming one.
+  var FLEET_BASIS_SHELF = "on the shelf now";
+
+  function fmtCount(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  // MM-DD-YY, read in UTC like every other week date here (weekStarts hands back UTC-midnight Dates).
+  function formatWeekLabel(d) {
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate()) + "-" + two(d.getUTCFullYear() % 100);
+  }
+
+  // Draw in average daily units, one decimal, no trailing ".0".
+  // v1.7.0 — a booked share that rounds to 0 but is not 0 reads "<1%", never "0%"
+  function pctText(v) { v = Number(v); return v > 0 && v < 0.5 ? "<1%" : Math.round(v) + "%"; }
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function dayLabel(ymd) { var p = ymd.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]); return DOW[d.getDay()] + " " + p[1] + "-" + p[2]; }
+  function fmtDraw(n) { return String(Math.round(Number(n) * 10) / 10); }
+  function unitWord(n) { return Number(n) === 1 ? "unit" : "units"; }
+
+  // The tightest valid week of a category: index and rounded availability, or null when no week has a
+  // fleet. Ranked on the UNROUNDED draw-to-fleet ratio, because the rounded percentage collides (two weeks
+  // reading 72% when one is 71.6) and over-commitment clamps to 0% for every week at once, hiding which is
+  // worse. An exact tie goes to the earlier week, the one a customer on the phone runs into first.
+  function tightestWeek(availability, weeks, fleetWeeks) {
+    var best = null;
+    for (var w = 0; w < availability.length; w++) {
+      if (availability[w] == null) continue;
+      var f = Number(fleetWeeks[w]);
+      if (!(f > 0)) continue;
+      var ratio = Number(weeks[w]) / f;
+      if (best === null || ratio > best.ratio) best = { index: w, value: availability[w], ratio: ratio };
+    }
+    return best ? { index: best.index, value: best.value } : null;
+  }
+
+  // The two switches that move the whole chart, stated in words. Pencils are more than half the forward book,
+  // so "what am I looking at" must never depend on remembering which way a checkbox was left; and an inbound
+  // fleet is a planning view, not a promise (PO dates slip). One line, always shown above the chart.
+  function basisOf(includePencil, includeInbound) {
+    var pencilText = includePencil
+      ? "Pencils counted (confirmed + penciled orders)"
+      : "Pencils excluded (confirmed orders only)";
+    // v1.4.0 — how "out" is decided, stated with the other switches
+    var outText = "Out from prep date, or from today once scanned out; orders coming back count only units still scanned out; overdue gear stays out until scanned in; sub-rents with no PO count against our fleet";
+    var fleetText = includeInbound
+      ? "Fleet: on the shelf now plus units on open equipment POs, from their expected week (planning view, PO dates slip; late POs count only once received)"
+      : "Fleet: units on the shelf now";
+    fleetText += " (rentable: in repair, used-sale hold and open sales excluded, repairs back on their promise date; transfers between sites move it for good)";
+    return { pencil: includePencil, inbound: includeInbound, pencilText: pencilText, fleetText: fleetText, outText: outText,
+      text: pencilText + " \u00b7 " + fleetText + " \u00b7 " + outText };
+  }
+
+  // opts: { agg (aggregate output), today (Date), siteName, fleetBasis (default "on the shelf now"),
+  //         theme, includePencil (default true), includeInbound (default false),
+  //         trimmed ({CAT: {total, selected, trimmed}} from computeView, optional) }
+  function buildOutlookModel(opts) {
+    var byCat = opts.agg.byCategory;
+    var siteName = opts.siteName;
+    var fleetBasis = opts.fleetBasis || FLEET_BASIS_SHELF;
+    var includePencil = opts.includePencil !== false;
+    var includeInbound = opts.includeInbound === true;
+    var trimInfo = opts.trimmed || {};
+    var trimNotes = [];
+    var theme = opts.theme === "dark" ? "dark" : "light";
+    var weekDates = weekStarts(opts.today);
+    var weekLabels = weekDates.map(formatWeekLabel);
+    var series = [], legend = [], tiles = [], aria = [], unplotted = [], maxBooked = 0;
+
+    CATEGORIES.forEach(function (c) {
+      var b = byCat[c.key];
+      var dash = SERIES_DASH[c.key];
+      var plotted = (b.booked || b.availability).some(function (v) { return v != null; });
+      var zeroFleet = !(b.fleet > 0);
+      var color = seriesColor(c, theme);
+      var inboundOn = includeInbound;
+      var inboundPhrase = inboundOn
+        ? (b.inboundTotal > 0 ? "+" + fmtCount(b.inboundTotal) + " inbound" : "no inbound")
+        : "";
+      var ti = trimInfo[c.key];
+      var entry = {
+        key: c.key, label: c.label, color: color, dash: dash,
+        fleet: b.fleet, plotted: plotted, zeroFleet: zeroFleet,
+        // With inbound on, `fleet` (the scalar) and `fleetWeeks` differ, so the text keeps "on the shelf now"
+        // for the scalar and adds the arrivals beside it instead of quietly renaming the number.
+        fleetText: (zeroFleet ? "No fleet at " + siteName + (inboundOn && plotted ? " now" : "") : fmtCount(b.fleet) + " " + fleetBasis) +
+          (inboundPhrase && (zeroFleet ? plotted : true) ? ", " + inboundPhrase : "") +
+          (b.xferInTotal > 0 ? ", +" + fmtCount(b.xferInTotal) + " transferring in" : "") +
+          (b.xferOutTotal > 0 ? ", " + fmtCount(b.xferOutTotal) + " transferring out" : "") +
+          (b.repairBack > 0 ? ", +" + fmtCount(b.repairBack) + " back from repair" : ""),
+        excludedText: (b.inRepair || b.onHold || b.onSale)
+          ? "Not counted as fleet: " + [b.inRepair ? fmtCount(b.inRepair) + " in repair" +
+              (b.repairNoDate > 0 ? " (" + (b.repairNoDate === b.inRepair ? "all" : fmtCount(b.repairNoDate)) + " with no return date, out all 12 wks)" : "") : "", b.onHold ? fmtCount(b.onHold) + " on used-sale hold" : "",
+              b.onSale ? fmtCount(b.onSale) + " out on a sale" : ""].filter(Boolean).join(", ")
+          : "",
+        inboundText: "",
+        trimmed: !!(ti && ti.trimmed),
+        trimText: ti && ti.trimmed
+          ? "Trimmed list: " + ti.selected + " of " + ti.total + " ItemCodes (fleet and committed units count these only)"
+          : "",
+        committed: b.committedTotal,
+        committedText: "",
+        unsourced: b.unsourced,
+        sisterCovered: b.sisterCovered,
+        sourcingText: sourcingLine(b)
+      };
+      if (ti && ti.trimmed) trimNotes.push(c.label + " (" + ti.selected + " of " + ti.total + ")");
+      if (inboundOn && b.inboundOverdue > 0) {
+        entry.inboundText = fmtCount(b.inboundOverdue) + " more " + unitWord(b.inboundOverdue) + " on POs past their expected date, not counted until received in RA";
+      }
+      if (zeroFleet && plotted) {
+        // The line begins when the first inbound units land; say when, so a short line is not a mystery.
+        var first = 0;
+        while (first < b.fleetWeeks.length && !(b.fleetWeeks[first] > 0)) first++;
+        entry.inboundText = ("Line starts the week of " + weekLabels[first] + ", when the first inbound units land. " + entry.inboundText).trim();
+      }
+      if (zeroFleet && !plotted) {
+        entry.committedText = b.committedTotal > 0
+          ? fmtCount(b.committedTotal) + " " + unitWord(b.committedTotal) + " committed in the next 12 weeks, not plotted"
+          : "Nothing committed in the next 12 weeks, not plotted";
+      }
+      legend.push(entry);
+
+      if (plotted) {
+        // v1.5.0 — % booked on each week's busiest day, uncapped; the busiest week is the highest of them
+        series.push({ key: c.key, label: c.label, color: color, dash: dash,
+          data: b.booked.map(function (v) { return v == null ? null : Math.round(v * 10) / 10; }) });
+        var bw = -1;
+        for (var w = 0; w < b.booked.length; w++) if (b.booked[w] != null && (bw < 0 || b.booked[w] > b.booked[bw])) bw = w;
+        if (bw >= 0) {
+          var idle = b.weeks.every(function (v) { return !(v > 0); });
+          var pct = Math.round(b.booked[bw]);
+          maxBooked = Math.max(maxBooked, pct);
+          // v1.9.0 (H8.1) — tone = the worse of the category's busiest day and its worst ItemCode
+          var catTone = idle ? "" : pct > 100 ? "over" : pct >= AMBER_PCT ? "tight" : "";
+          var wst = idle ? null : b.worst, wpct = wst && isFinite(wst.r) ? Math.round(wst.r * 100) : null;
+          var itemTone = !wst ? "" : (wpct === null || wpct > 100) ? "over" : wpct >= AMBER_PCT ? "tight" : "";
+          var TONE_RANK = { "": 0, tight: 1, over: 2 };
+          tiles.push({
+            key: c.key, label: c.label, color: color, dash: dash, idle: idle,
+            tone: TONE_RANK[itemTone] > TONE_RANK[catTone] ? itemTone : catTone,
+            shortText: itemTone ? (wpct === null ? "Short: " + wst.code + " \u2014 " + fmtCount(wst.a) + " booked, none owned, on " + dayLabel(wst.day)
+              : (wpct > 100 ? "Short: " : "Tightest item: ") + wst.code + " " + wpct + "% on " + dayLabel(wst.day) + " (" + fmtCount(wst.a) + " of " + fmtCount(wst.f) + ")") : "",
+            weekIndex: idle ? null : bw, weekLabel: idle ? "" : weekLabels[bw], booked: pct,
+            headline: idle ? "Nothing committed in the next 12 weeks" : "Week of " + weekLabels[bw],
+            availabilityText: idle ? "" : pctText(b.booked[bw]) + " booked on " + dayLabel(b.peakDay[bw]) + (pct > 100 ? " \u2014 overbooked" : ""),
+            detail: idle ? "" : fmtCount(b.peakUnits[bw]) + " of " + fmtCount(b.fleetWeeks[bw]) + " " + unitWord(b.fleetWeeks[bw]) +
+              " that day \u00b7 week avg " + pctText(b.bookedAvg[bw]) +
+              (b.overItems[bw] ? " \u00b7 " + b.overItems[bw] + " item" + (b.overItems[bw] === 1 ? "" : "s") + " over 100%" : "")
+          });
+          aria.push(idle ? c.label + ", nothing committed in the next 12 weeks"
+            : c.label + ", busiest week of " + weekLabels[bw] + " at " + pct + "% booked");
+        }
+      } else {
+        unplotted.push(c.label);
+      }
+    });
+
+    var anyPlotted = series.length > 0;
+    series.forEach(function (sr) { sr.data.forEach(function (v) { if (v != null && v > maxBooked) maxBooked = v; }); });
+    var label = "Line chart of the share of each category's fleet booked on the busiest day of each week at " + siteName + " for the twelve weeks starting " +
+      weekLabels[0] + " through " + weekLabels[WEEKS - 1] + ". ";
+    label += anyPlotted ? aria.join("; ") + ". " : "No category has a fleet at " + siteName + ", so nothing is plotted. ";
+    if (anyPlotted && unplotted.length) label += unplotted.join(", ") + (unplotted.length === 1 ? " has" : " have") + " no fleet here and not plotted.";
+    return {
+      siteName: siteName, fleetBasis: fleetBasis, theme: theme, weekDates: weekDates, weekLabels: weekLabels,
+      basis: basisOf(includePencil, includeInbound),
+      trimNote: trimNotes.length ? "ItemCodes trimmed in: " + trimNotes.join(", ") : "",
+      series: series, legend: legend, tiles: tiles, anyPlotted: anyPlotted, maxBooked: maxBooked,
+      overbooked: opts.agg.overbooked || [], stale: opts.agg.stale || [], includePencil: includePencil,
+      ariaLabel: label.trim(), byCategory: byCat
+    };
+  }
+
+  // Every category's reading for one week, for the hover tooltip. Not-plotted categories are included:
+  // the tooltip is the one place a reader looks for "everything at that week", and a category with no
+  // fleet still has demand worth showing.
+  function tooltipRows(model, w) {
+    return CATEGORIES.map(function (c) {
+      var b = model.byCategory[c.key];
+      var plotted = (b.booked || b.availability)[w] != null;
+      var text = plotted && b.booked
+        ? "busiest day " + pctText(b.booked[w]) + " booked (" + dayLabel(b.peakDay[w]) + ", " + fmtCount(b.peakUnits[w]) + " of " + fmtCount(b.fleetWeeks[w]) + ")" +
+          " \u00b7 week avg " + pctText(b.bookedAvg[w]) + (b.overItems[w] ? " \u00b7 " + b.overItems[w] + " item" + (b.overItems[w] === 1 ? "" : "s") + " over 100%" : "")
+        : plotted
+        ? b.availability[w] + "% available, avg " + fmtDraw(b.weeks[w]) + " of " + fmtCount(b.fleetWeeks[w]) + " " + unitWord(b.fleetWeeks[w]) + " committed"
+        : "no fleet that week, avg " + fmtDraw(b.weeks[w]) + " " + unitWord(fmtDraw(b.weeks[w])) + " committed";
+      return { key: c.key, label: c.label, color: seriesColor(c, model.theme), plotted: plotted, text: text };
+    });
+  }
+
+  globalThis.MLLCore = {
+    APP_VERSION: APP_VERSION,
+    APP_BUILD: APP_BUILD,
+    DB_TOOL: DB_TOOL,
+    DB_SERVER: DB_SERVER,
+    DB_TOOL_NAME: DB_TOOL_NAME,
+    FATAL_CODES: FATAL_CODES,
+    UPSTREAM_HINT: UPSTREAM_HINT,
+    SHAPE_FLEET: SHAPE_FLEET,
+    SHAPE_LINES: SHAPE_LINES,
+    SHAPE_INBOUND: SHAPE_INBOUND,
+    SHAPE_LENT: SHAPE_LENT,
+    asOfText: asOfText,
+    stalenessOf: stalenessOf,
+    fmtMDY: fmtMDY,
+    parseResult: parseResult,
+    classifyError: classifyError,
+    makeQueryRunner: makeQueryRunner,
+    interpretInventory: interpretInventory,
+    makeMcpResolver: makeMcpResolver,
+    mcpUnavailableError: mcpUnavailableError,
+    loadData: loadData,
+    loadInbound: loadInbound,
+    inboundKey: inboundKey,
+    buildInboundSql: buildInboundSql,
+    buildLentInSql: buildLentInSql,
+    buildXferInSql: buildXferInSql,
+    INBOUND_STATUSES: INBOUND_STATUSES,
+    CONFIG_KEY: CONFIG_KEY,
+    readConfig: readConfig,
+    writeConfig: writeConfig,
+    effectiveItemCodes: effectiveItemCodes,
+    applySelection: applySelection,
+    computeView: computeView,
+    SITES: SITES,
+    CATEGORIES: CATEGORIES,
+    COUNTED_STATUSES: COUNTED_STATUSES,
+    STILL_OUT_STATUSES: STILL_OUT_STATUSES,
+    PENCIL: PENCIL,
+    buildFleetSql: buildFleetSql,
+    buildCommittedSql: buildCommittedSql,
+    weekStarts: weekStarts,
+    overlapDays: overlapDays,
+    bucketLine: bucketLine,
+    ownedQty: ownedQty,
+    subrentNoVendorPo: subrentNoVendorPo,
+    subrentNoPoDraw: subrentNoPoDraw,
+    availabilitySeries: availabilitySeries,
+    aggregate: aggregate,
+    SERIES_DASH: SERIES_DASH,
+    FLEET_BASIS_SHELF: FLEET_BASIS_SHELF,
+    formatWeekLabel: formatWeekLabel,
+    tightestWeek: tightestWeek,
+    buildOutlookModel: buildOutlookModel,
+    tooltipRows: tooltipRows,
+    dayLabel: dayLabel,
+    pctText: pctText,
+    AMBER_PCT: AMBER_PCT,
+    RA_CONTRACT_URL: RA_CONTRACT_URL,
+    SERIES_COLORS_DARK: SERIES_COLORS_DARK,
+    swatchGeometry: swatchGeometry,
+    swatchSpec: swatchSpec
+  };
+})();
+</script>
+
+<style id="app-style">
+:root {
+  color-scheme: light;
+  --ml-red: #E30613; --ml-red-dark: #c9050f;
+  --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #FAFAF8;
+  --text: #1a1a18; --muted: #6b6b66; --border: #e3e3de; --border-strong: #c9c9c2;
+  --ok: #1B7A2B; --ok-fill: #e6f4ea; --warn: #8a5a00; --warn-fill: #fff4d6; --bad: #b3261e; --bad-fill: #fdeceb;
+  --backdrop: rgba(0,0,0,0.5); --shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ml-red: #f04347; --ml-red-dark: #E30613;
+    --bg: #131312; --surface: #1E1E1C; --surface-2: #232321;
+    --text: #ecece8; --muted: #a2a29b; --border: #343431; --border-strong: #4a4a46;
+    --ok: #6fd08a; --ok-fill: #17301d; --warn: #f0c36a; --warn-fill: #3a2e10; --bad: #ff8b84; --bad-fill: #3b1a18;
+    --backdrop: rgba(0,0,0,0.7); --shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ml-red: #f04347; --ml-red-dark: #E30613;
+  --bg: #131312; --surface: #1E1E1C; --surface-2: #232321;
+  --text: #ecece8; --muted: #a2a29b; --border: #343431; --border-strong: #4a4a46;
+  --ok: #6fd08a; --ok-fill: #17301d; --warn: #f0c36a; --warn-fill: #3a2e10; --bad: #ff8b84; --bad-fill: #3b1a18;
+  --backdrop: rgba(0,0,0,0.7); --shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.45; }
+body { min-height: 100vh; }
+header.appbar { background: #000; color: #fff; padding: 12px 16px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 3px solid var(--ml-red); }
+header.appbar h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.04em; margin: 0; }
+header.appbar .actions { display: flex; gap: 8px; align-items: center; }
+button { font-family: inherit; font-size: 13px; padding: 7px 12px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); min-height: 34px; }
+button:hover { background: var(--surface-2); }
+button:focus-visible { outline: 2px solid var(--ml-red); outline-offset: 2px; }
+header.appbar button { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22); color: #fff; font-size: 12px; }
+header.appbar button:hover { background: rgba(255,255,255,0.18); }
+button.primary { background: var(--ml-red); border-color: var(--ml-red); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--ml-red-dark); }
+main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; box-shadow: var(--shadow); }
+.panel.bad { border-left: 4px solid var(--bad); }
+.panel.ok { border-left: 4px solid var(--ok); }
+.panel.warn { border-left: 4px solid var(--warn); }
+.panel .stale { color: var(--text); font-weight: 600; }
+.panel h2 { font-size: 14px; margin: 0 0 6px; }
+.panel p { margin: 0 0 8px; color: var(--muted); }
+.modal { display: none; position: fixed; inset: 0; background: var(--backdrop); z-index: 80; align-items: center; justify-content: center; padding: 16px; }
+.modal.open { display: flex; }
+.modal-card { background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  width: 100%; max-width: 860px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-card header { background: var(--ml-red); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+.modal-card header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.modal-card header h2 small { font-weight: 400; opacity: 0.85; margin-left: 8px; }
+.modal-card .x { background: transparent; border: 0; color: #fff; font-size: 22px; line-height: 1; padding: 2px 8px; min-height: 0; }
+.modal-card .x:hover { background: rgba(255,255,255,0.18); }
+.modal-card .body { padding: 14px 16px; overflow: auto; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tile { border: 1px solid var(--border); border-left: 4px solid var(--border-strong); border-radius: 4px; padding: 8px 10px; background: var(--surface-2); }
+.tile .k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.tile .v { font-size: 12.5px; margin-top: 3px; word-break: break-word; }
+.tile .s { font-weight: 700; margin-right: 6px; }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .s { color: var(--ok); }
+.tile.warn { border-left-color: var(--warn); } .tile.warn .s { color: var(--warn); }
+.tile.bad { border-left-color: var(--bad); } .tile.bad .s { color: var(--bad); }
+.tile.pending .s { color: var(--muted); }
+.verdict { border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+.verdict.warn { background: var(--warn-fill); color: var(--warn); border: 1px solid var(--warn); }
+.verdict.bad { background: var(--bad-fill); color: var(--bad); border: 1px solid var(--bad); }
+.verdict b { display: block; margin-bottom: 2px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.log { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+  font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
+.note { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+.outlook { margin-top: 12px; }
+.outlook.stale { opacity: 0.55; }
+.outlook h2 { font-size: 14px; margin: 0 0 2px; }
+.outlook h3 { font-size: 12px; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.chart-wrap { position: relative; height: 380px; margin-top: 10px; }
+.chart-missing { border: 1px dashed var(--border-strong); border-radius: 6px; padding: 14px; color: var(--muted); margin-top: 10px; }
+.legend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.legend li { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: start; border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 10px; background: var(--surface-2); }
+.legend .sw { margin-top: 3px; }
+.legend li.unplotted .sw { opacity: 0.4; }
+.legend .nm { display: block; font-weight: 600; }
+.legend .fl { display: block; color: var(--muted); }
+.legend .ex { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.wk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.wk-tile { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--surface-2); }
+.wk-tile .hd { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.wk-tile .wk { font-size: 20px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.wk-tile .wk.idle { font-size: 14px; font-weight: 600; }
+.wk-tile .av { font-size: 13px; margin-top: 1px; }
+.wk-tile .dt { font-size: 12px; color: var(--muted); margin-top: 1px; }
+/* v1.5.0 — booked tones and the overbooked table */
+.wk-tile.tight { border-left: 4px solid var(--warn); } .wk-tile.tight .av { color: var(--warn); font-weight: 600; }
+.wk-tile.over { border-left: 4px solid var(--bad); } .wk-tile.over .av { color: var(--bad); font-weight: 700; }
+.over-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+.over-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.over-tbl th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--surface-2); padding: 7px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.over-tbl td { padding: 6px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.over-tbl tr:last-child td { border-bottom: none; }
+.over-tbl .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.over-tbl .code { font-weight: 600; white-space: nowrap; }
+.over-tbl .code .cat { font-weight: 400; font-size: 11px; color: var(--muted); }
+.over-tbl tr.over td.pct { color: var(--bad); font-weight: 700; }
+.over-tbl tr.tight td.pct { color: var(--warn); font-weight: 600; }
+.over-tbl td.conf-over { color: var(--bad); font-weight: 600; }
+.over-tbl td.contracts { font-size: 12px; white-space: nowrap; }
+.over-tbl td.contracts .more { color: var(--muted); }
+/* v1.9.0 — worst-item line on the tiles (H8.1) and the stale-bookings table (H8.2) */
+.wk-tile .sh { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.wk-tile.tight .sh { color: var(--warn); } .wk-tile.over .sh { color: var(--bad); }
+.over-tbl td.items { font-size: 12px; }
+[hidden] { display: none !important; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-bottom: 12px; padding: 10px 16px; }
+.ctl { display: flex; align-items: center; gap: 8px; }
+.ctl-k { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--surface); min-width: 44px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--border-strong); }
+.seg button[aria-checked="true"] { background: var(--ml-red); color: #fff; }
+.seg button[aria-checked="true"]:hover { background: var(--ml-red-dark); }
+.ctl.chk { cursor: pointer; }
+.ctl.chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--ml-red); }
+.ctl .state { font-size: 12px; color: var(--muted); }
+.ctl .state.on { color: var(--text); font-weight: 600; }
+.basis { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--ml-red); background: var(--surface-2); font-size: 12.5px; font-weight: 600; }
+.trim-note { margin: 4px 0 0; font-size: 12px; color: var(--warn); font-weight: 600; }
+.refreshing { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--warn);
+  background: var(--warn-fill); border: 1px solid var(--warn); border-radius: 10px; padding: 1px 8px; vertical-align: middle; }
+.ctl-note { margin: -4px 0 12px; font-size: 12.5px; color: var(--warn); }
+.badge-trim { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-fill);
+  border: 1px solid var(--warn); border-radius: 10px; padding: 0 7px; }
+.legend .tr { grid-column: 1 / -1; font-size: 12px; color: var(--warn); font-weight: 600; margin-top: 2px; }
+.cfg-cat { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: var(--surface-2); }
+.cfg-cat > summary { cursor: pointer; padding: 8px 10px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cfg-cat .cfg-sub { font-weight: 400; color: var(--muted); font-size: 12px; }
+.cfg-cat .cfg-body { padding: 0 10px 10px; }
+.cfg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 14px; max-height: 260px; overflow: auto; margin-top: 8px; }
+.cfg-list label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; font-size: 12.5px; }
+.cfg-list .u { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.cfg-list label.off { color: var(--muted); }
+@media (max-width: 520px) { main { padding: 12px; } .modal { padding: 8px; } .chart-wrap { height: 320px; } }
+</style>
+
+<header class="appbar">
+  <h1>MLL Availability Outlook</h1>
+  <div class="actions">
+    <button id="ver-chip" type="button" aria-haspopup="dialog" title="Open Diagnostics">Diagnostics</button>
+    <button id="theme-btn" type="button" aria-label="Switch between light and dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <section id="controls" class="panel controls" aria-label="Chart controls">
+    <div class="ctl">
+      <span class="ctl-k" id="site-k">Site</span>
+      <div class="seg" id="site-seg" role="radiogroup" aria-labelledby="site-k"></div>
+    </div>
+    <label class="ctl chk">
+      <input type="checkbox" id="pencil-chk" checked>
+      <span>Include penciled orders</span>
+      <span class="state on" id="pencil-state"></span>
+    </label>
+    <label class="ctl chk">
+      <input type="checkbox" id="inbound-chk">
+      <span>Include inbound fleet</span>
+      <span class="state" id="inbound-state"></span>
+    </label>
+    <div class="ctl"><button type="button" id="cfg-btn" aria-haspopup="dialog">ItemCodes</button></div>
+  </section>
+  <p class="ctl-note" id="ctl-note" role="status" hidden></p>
+  <section id="status" class="panel" aria-live="polite">Starting...</section>
+  <section id="outlook" class="panel outlook" aria-labelledby="outlook-title" hidden>
+    <h2 id="outlook-title">Availability outlook</h2><span class="refreshing" id="refreshing" hidden></span>
+    <p class="note" id="outlook-sub"></p>
+    <p class="basis" id="basis"></p>
+    <p class="trim-note" id="trim-note" hidden></p>
+    <div class="chart-wrap" id="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Availability chart">Weekly availability by category for the next twelve weeks. The legend and tiles below carry the same figures.</canvas>
+    </div>
+    <div class="chart-missing" id="chart-missing" hidden></div>
+    <ul class="legend" id="legend" aria-label="Categories and fleet size"></ul>
+    <h3>Busiest week by category</h3>
+    <div class="wk-tiles" id="week-tiles"></div>
+    <h3>Overbooked and tight items</h3>
+    <p class="note" id="over-note"></p>
+    <div class="over-wrap" id="over-table"></div>
+    <h3>Stale bookings</h3>
+    <p class="note" id="stale-note"></p>
+    <div class="over-wrap" id="stale-table"></div>
+  </section>
+</main>
+
+<div class="modal" id="diag-modal" role="dialog" aria-modal="true" aria-labelledby="diag-title" hidden>
+  <div class="modal-card">
+    <header>
+      <h2 id="diag-title">Diagnostics<small id="diag-ver"></small></h2>
+      <button class="x" id="diag-close" type="button" aria-label="Close Diagnostics">&times;</button>
+    </header>
+    <div class="body">
+      <div class="tiles" id="diag-tiles"></div>
+      <div id="diag-verdict"></div>
+      <div class="btn-row">
+        <button type="button" id="diag-test" class="primary">Test connector</button>
+        <button type="button" id="diag-rerun">Re-run data load</button>
+        <button type="button" id="diag-copy">Copy log</button>
+        <button type="button" id="diag-download">Download log</button>
+        <button type="button" id="diag-clear">Clear log</button>
+      </div>
+      <p class="note" id="diag-note"></p>
+      <div class="log" id="diag-log" tabindex="0"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-title" hidden>
+  <div class="modal-card">
+    <header>
+      <h2 id="cfg-title">ItemCodes<small id="cfg-site"></small></h2>
+      <button class="x" id="cfg-close" type="button" aria-label="Close ItemCodes">&times;</button>
+    </header>
+    <div class="body">
+      <p class="note">Choose which ItemCodes feed each category. Every active, rentable ItemCode is on by default. A trim narrows the fleet and the committed units together, applies at once, and is saved in this browser only: nobody else sees it.</p>
+      <p class="ctl-note" id="cfg-note" role="status" hidden></p>
+      <div id="cfg-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script id="app">
+(function () {
+  "use strict";
+  var Core = globalThis.MLLCore;
+
+  var KEY_NS = "mll_availability_";
+  var DIAG_KEY = KEY_NS + "diag_v1";
+  var THEME_KEY = KEY_NS + "theme_v1";
+  var DIAG_MAX = 300;
+  var DEFAULT_SITE = 1; // DE
+  var SITE_ORDER = [1, 5, 3, 7]; // DE, NJ, NV, MC: the order agents say them in
+
+  function $(id) { return document.getElementById(id); }
+
+  // ---- storage: every access in try/catch; the page must work with it blocked ----
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function storageWorks() {
+    try { localStorage.setItem(KEY_NS + "probe", "1"); localStorage.removeItem(KEY_NS + "probe"); return true; }
+    catch (e) { return false; }
+  }
+
+  // ---- persisted log ----
+  var Diag = (function () {
+    var buf = [];
+    try { buf = JSON.parse(lsGet(DIAG_KEY) || "[]") || []; } catch (e) { buf = []; }
+    function add(level, tag, msg, extra) {
+      var e = { t: new Date().toISOString(), level: level, tag: tag, msg: msg };
+      if (extra !== undefined) e.extra = extra;
+      buf.push(e);
+      if (buf.length > DIAG_MAX) buf = buf.slice(-DIAG_MAX);
+      lsSet(DIAG_KEY, JSON.stringify(buf));
+      if (level === "error" && typeof console !== "undefined") console.error("[" + tag + "] " + msg, extra || "");
+    }
+    return {
+      info: function (t, m, x) { add("info", t, m, x); },
+      warn: function (t, m, x) { add("warn", t, m, x); },
+      error: function (t, m, x) { add("error", t, m, x); },
+      dump: function () {
+        var out = ["MLL Availability Outlook v" + Core.APP_VERSION + " (" + Core.APP_BUILD + ")"];
+        buf.forEach(function (e) {
+          out.push(e.t + " [" + e.level + "] (" + e.tag + ") " + e.msg + (e.extra !== undefined ? "  " + JSON.stringify(e.extra) : ""));
+        });
+        return out.join("\n");
+      },
+      clear: function () { buf = []; lsSet(DIAG_KEY, "[]"); }
+    };
+  })();
+  // The core's runner logs through (level, tag, msg, extra); the Diag methods share that shape.
+  function coreLog(level, tag, msg, extra) { (Diag[level] || Diag.info)(tag, msg, extra); }
+
+  // ---- theme ----
+  function applyTheme(t) {
+    if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+  }
+  function currentTheme() {
+    var t = document.documentElement.getAttribute("data-theme");
+    if (t) return t;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  // ---- connector transport: the thin wrapper around claude.use("mcp") ----
+  // Resolved by connector DISPLAY NAME, never by an install-specific tool id. UNTESTED outside the
+  // published artifact runtime: there is no claude.use here. Everything it feeds (retry, nonce, timeout,
+  // shape check, sequencing) is in the core and is tested against a fake caller.
+  var resolver = Core.makeMcpResolver(function () { return hasRuntime() ? window.claude.use("mcp") : null; });
+  function hasRuntime() { return !!(window.claude && typeof window.claude.use === "function"); }
+  function getMcp() { return resolver.get(); }
+  async function mcpCall(sql, ctx) {
+    var mcp = await getMcp();
+    if (!mcp) throw Core.mcpUnavailableError(resolver.lastError(), hasRuntime());
+    var opts = { cache: false }; // a chart of availability must never be served from the bridge's payload cache
+    if (ctx && ctx.signal) opts.signal = ctx.signal;
+    return mcp.callTool(Core.DB_SERVER, Core.DB_TOOL_NAME, { query: sql }, opts);
+  }
+  var query = Core.makeQueryRunner({ call: mcpCall, timeoutMs: 30000, maxAttempts: 3, log: coreLog });
+
+  // One plain sentence naming the one action that fixes a failed load.
+  function diagnoseLoadError(err) {
+    var code = err && (err.fatalCode || err.code) ? String(err.fatalCode || err.code) : "";
+    var msg = (err && err.message) || String(err);
+    if (code === "needs_reauth") return "The Rental Advantage DB connector needs to be reconnected for your account. Fix: claude.ai > Settings > Connectors > reconnect Rental Advantage DB, then re-run the load.";
+    if (code === "server_not_connected") return "Your claude.ai account does not have the Rental Advantage DB connector. Fix: claude.ai > Settings > Connectors > add Rental Advantage DB.";
+    if (code === "selection_required") return "More than one connector is named Rental Advantage DB and none is chosen for this page. Pick one in the prompt, then re-run the load.";
+    if (code === "not_in_manifest") return "This is a publish problem, not a data problem: the artifact's published capabilities do not cover Rental Advantage DB mysql_query. It needs to be republished with the connector declared.";
+    if (code === "blocked_by_policy" || code === "approval_required") return "Org policy is blocking this page from calling the Rental Advantage DB connector. An admin needs to allow it.";
+    if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed") return "The artifact runtime did not grant this page connector access. Reload the page; if it persists, the org's artifact-connectors setting is off or the artifact was published without the connector declared.";
+    if (code === "mcp_unavailable") return msg;
+    if (code === "wrong_payload") return "The connector returned another query's data and kept doing so after retries. Nothing was shown. Re-run the load; if it repeats, copy the Diagnostics log.";
+    if (code === "timeout") return "The query timed out three times. The database drops idle connections after ten minutes, so one retry is normal, but three means the connector or database is down.";
+    if (code === "upstream_error") return Core.UPSTREAM_HINT;
+    return "Unexpected failure. Open Diagnostics and copy the log so it can be traced.";
+  }
+
+  // ---- state + load ----
+  // Controls live in `state` and never in a query: pencils and the trim only reprocess rows already in memory
+  // (Core.computeView), the inbound toggle fetches ITS rows once per site, and only the site selector refetches.
+  var state = {
+    siteId: DEFAULT_SITE, data: null, view: null, aggSiteId: null, loading: false, lastLoad: null, lastError: null, loadSeq: 0,
+    includePencil: true, includeInbound: false, inbound: null, inboundLoading: false, inboundSeq: 0,
+    staleShown: false,
+    config: Core.readConfig()
+  };
+
+  function fmtInt(n) { return Number(n).toLocaleString("en-US"); }
+
+  function renderStatus() {
+    var el = $("status");
+    el.className = "panel";
+    el.textContent = "";
+    var staleNote = "";
+    var h = document.createElement("h2");
+    var p = document.createElement("p");
+    var siteName = Core.SITES[state.siteId];
+    if (state.loading) {
+      h.textContent = "Loading " + siteName + "...";
+      p.textContent = "Fleet, then committed order lines, one query at a time.";
+    } else if (state.lastError) {
+      el.className = "panel bad";
+      h.textContent = "Could not load " + siteName;
+      p.textContent = diagnoseLoadError(state.lastError);
+    } else if (state.data) {
+      // Both asked with a fresh clock, never read off the model: what changes between renders is the time,
+      // not the data. A tab open across a weekend is the case this exists for.
+      var now = new Date();
+      var stale = Core.stalenessOf(state.data.today, now);
+      state.staleShown = stale.stale;
+      el.className = stale.stale ? "panel warn" : "panel ok";
+      h.textContent = siteName + (stale.stale ? " - built for an earlier week" : " loaded");
+      p.textContent = fmtInt(state.data.fleet.length) + " ItemCodes with active units, " +
+        fmtInt(state.data.lines.length) + " committed order lines, in " + (state.lastLoad.ms / 1000).toFixed(1) + "s. " +
+        Core.asOfText(state.data.today, now) + ".";
+      if (stale.stale) staleNote = stale.text;
+    }
+    el.appendChild(h);
+    el.appendChild(p);
+    if (staleNote) {
+      var sp = document.createElement("p");
+      sp.className = "stale";
+      sp.textContent = staleNote;
+      el.appendChild(sp);
+      var sb = document.createElement("button");
+      sb.type = "button"; sb.textContent = "Reload " + siteName;
+      sb.addEventListener("click", function () { loadSite(state.siteId); });
+      el.appendChild(sb);
+    }
+    if (!state.loading && state.lastError) {
+      var rb = document.createElement("button");
+      rb.type = "button"; rb.textContent = "Retry load";
+      rb.addEventListener("click", function () { loadSite(state.siteId); });
+      el.appendChild(rb);
+    }
+    renderRefreshing();
+    Diag.info("render", "status: " + (state.loading ? "loading" : state.lastError ? "error" : state.data ? "loaded" : "idle") + " (" + siteName + ")");
+  }
+
+  async function loadSite(siteId) {
+    var seq = ++state.loadSeq;
+    // A reload supersedes any inbound fetch still in flight (it was windowed on the old load).
+    state.inboundSeq++; state.inboundLoading = false;
+    state.siteId = siteId;
+    state.loading = true;
+    state.lastError = null;
+    renderControls();
+    renderStatus();
+    var t0 = Date.now();
+    Diag.info("load", "loading " + Core.SITES[siteId]);
+    try {
+      var out = await Core.loadData({ query: query, siteId: siteId });
+      if (seq !== state.loadSeq) { Diag.info("load", "discarded a superseded load for " + Core.SITES[siteId]); return; }
+      state.data = out;
+      state.aggSiteId = siteId;
+      state.inbound = null; // fresh fleet and lines: PO rows from before this load are stale, even for the same site
+      state.view = buildView(); // inside the try: a row the core rejects is a load failure, not a stuck spinner
+      state.lastLoad = { siteId: siteId, ms: Date.now() - t0, fleetRows: out.fleet.length, lineRows: out.lines.length };
+      Diag.info("load", "loaded " + Core.SITES[siteId], state.lastLoad);
+    } catch (e) {
+      if (seq !== state.loadSeq) return;
+      state.data = null;
+      state.view = null;
+      state.lastError = e;
+      state.lastLoad = null;
+      Diag.error("load", "failed: " + ((e && e.message) || e), { code: e && (e.fatalCode || e.code), attempts: e && e.attempts });
+    }
+    state.loading = false;
+    renderStatus();
+    renderControls();
+    renderOutlook();
+    if ($("diag-modal").classList.contains("open")) renderTiles();
+    if (state.data) ensureInbound(); // the toggle may already be on: fetch this site's inbound POs
+  }
+
+  // The inbound rows for the site on screen, or null: never another site's, never when the toggle is off.
+  function inboundRows() {
+    return state.includeInbound && state.inbound && state.data &&
+      state.inbound.key === Core.inboundKey(state.aggSiteId, state.data.today) ? state.inbound.rows : null;
+  }
+  function buildView() {
+    var rows = inboundRows();
+    return Core.computeView({
+      data: state.data, inbound: rows,
+      // what is DRAWN, not what is wished for: until the rows are here the basis honestly reads shelf-only
+      controls: { includePencil: state.includePencil, includeInbound: rows !== null },
+      config: state.config, siteName: Core.SITES[state.aggSiteId], theme: currentTheme()
+    });
+  }
+  // Recompute from memory and repaint. Used by every control that does not need a query.
+  function rerender() {
+    if (state.data) {
+      try { state.view = buildView(); }
+      catch (e) {
+        Diag.error("render", "view failed: " + ((e && e.message) || e));
+        state.view = null; state.lastError = e;
+        renderStatus();
+      }
+    }
+    renderControls();
+    renderOutlook();
+    renderConfig();
+  }
+
+  function setNote(text) {
+    var n = $("ctl-note");
+    n.textContent = text || "";
+    n.hidden = !text;
+  }
+
+  // The inbound toggle's one fetch per site. A failure turns the toggle back OFF and says why: the chart keeps
+  // working on the shelf fleet instead of failing, and the basis line never claims inbound it does not have.
+  async function ensureInbound() {
+    if (!state.includeInbound || !state.data) return;
+    var sid = state.aggSiteId;
+    var key = Core.inboundKey(sid, state.data.today);
+    if (state.inbound && state.inbound.key === key) return;
+    var seq = ++state.inboundSeq;
+    state.inboundLoading = true;
+    renderControls(); renderRefreshing();
+    Diag.info("load", "loading inbound POs for " + Core.SITES[sid]);
+    try {
+      var rows = await Core.loadInbound({ query: query, siteId: sid, today: state.data.today });
+      if (seq !== state.inboundSeq) return;
+      state.inbound = { key: key, rows: rows };
+      Diag.info("load", "inbound POs for " + Core.SITES[sid] + ": " + rows.length + " lines");
+    } catch (e) {
+      if (seq !== state.inboundSeq) return;
+      state.includeInbound = false;
+      setNote("Could not load inbound POs, so the fleet shows units on the shelf only. " + diagnoseLoadError(e));
+      Diag.error("load", "inbound failed: " + ((e && e.message) || e), { code: e && (e.fatalCode || e.code), attempts: e && e.attempts });
+    }
+    state.inboundLoading = false;
+    rerender();
+    renderRefreshing();
+  }
+
+  function renderRefreshing() {
+    var r = $("refreshing");
+    var text = state.loading ? "Refreshing " + Core.SITES[state.siteId] + "..." : state.inboundLoading ? "Loading inbound POs..." : "";
+    r.textContent = text;
+    r.hidden = !text;
+    $("outlook").classList.toggle("stale", state.loading || state.inboundLoading);
+  }
+
+  // ---- chart, legend, tiles ----
+  // Everything these say is decided by Core.buildOutlookModel (tested). This layer only paints it.
+  var chart = null;
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  // A line sample in the series' colour AND dash pattern (geometry and attributes from Core.swatchSpec,
+  // tested), so the legend and tiles identify a category by more than colour, as the plotted line does.
+  function swatch(color, dash) {
+    var sp = Core.swatchSpec(color, dash);
+    var svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("width", String(sp.width)); svg.setAttribute("height", String(sp.height));
+    svg.setAttribute("viewBox", "0 0 " + sp.width + " " + sp.height); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "sw");
+    var ln = document.createElementNS(SVGNS, "line");
+    ln.setAttribute("x1", String(sp.x1)); ln.setAttribute("x2", String(sp.x2));
+    ln.setAttribute("y1", String(sp.y)); ln.setAttribute("y2", String(sp.y));
+    ln.setAttribute("stroke", sp.stroke); ln.setAttribute("stroke-width", String(sp.strokeWidth));
+    ln.setAttribute("stroke-linecap", "round");
+    if (sp.dasharray) ln.setAttribute("stroke-dasharray", sp.dasharray);
+    svg.appendChild(ln);
+    return svg;
+  }
+
+  function renderLegend(model) {
+    var ul = $("legend");
+    ul.textContent = "";
+    model.legend.forEach(function (e) {
+      var li = el("li", e.plotted ? "" : "unplotted");
+      li.appendChild(swatch(e.color, e.dash));
+      var main = el("div");
+      main.appendChild(el("span", "nm", e.label));
+      main.appendChild(el("span", "fl", e.fleetText));
+      li.appendChild(main);
+      if (e.committedText) li.appendChild(el("div", "ex", e.committedText));
+      if (e.inboundText) li.appendChild(el("div", "ex", e.inboundText));
+      if (e.trimText) li.appendChild(el("div", "tr", e.trimText));
+      if (e.excludedText) li.appendChild(el("div", "ex", e.excludedText));
+      if (e.sourcingText) li.appendChild(el("div", "ex", e.sourcingText));
+      ul.appendChild(li);
+    });
+  }
+
+  function renderWeekTiles(model) {
+    var box = $("week-tiles");
+    box.textContent = "";
+    if (!model.tiles.length) { box.appendChild(el("p", "note", "No category has a fleet at " + model.siteName + ".")); return; }
+    model.tiles.forEach(function (t) {
+      var d = el("div", "wk-tile" + (t.tone ? " " + t.tone : ""));
+      var hd = el("div", "hd");
+      hd.appendChild(swatch(t.color, t.dash));
+      hd.appendChild(el("span", null, t.label));
+      d.appendChild(hd);
+      d.appendChild(el("div", t.idle ? "wk idle" : "wk", t.headline));
+      if (t.availabilityText) d.appendChild(el("div", "av", t.availabilityText));
+      if (t.detail) d.appendChild(el("div", "dt", t.detail));
+      if (t.shortText) d.appendChild(el("div", "sh", t.shortText));
+      box.appendChild(d);
+    });
+  }
+
+  // v1.5.0 — every ItemCode at or above AMBER_PCT on any day of the window (with pencils), worst first.
+  function renderOverTable(model, site) {
+    var box = $("over-table"), note = $("over-note");
+    box.textContent = "";
+    var rows = model.overbooked;
+    var nOver = rows.filter(function (r) { return r.pct === null || r.pct > 100; }).length;
+    var nConf = rows.filter(function (r) { return r.daysOverConf > 0; }).length;
+    note.textContent = rows.length
+      ? nOver + " ItemCode" + (nOver === 1 ? "" : "s") + " over 100% on at least one day with pencils counted, " + nConf +
+        " on confirmed orders alone; " + (rows.length - nOver) + " more between " + Core.AMBER_PCT + "% and 100%. Peak = the busiest day, against " + site +
+        "'s fleet that day. Contracts are the largest bookings on that day; click one to open it in Rental Advantage."
+      : "No ItemCode reaches " + Core.AMBER_PCT + "% booked on any day in the next twelve weeks.";
+    if (!rows.length) return;
+    var t = el("table", "over-tbl"), th = el("thead"), hr = el("tr");
+    ["ItemCode", "Owned", "Peak booked", "%", "Busiest day", "Days over", "First over", "Peak, confirmed only", "Contracts on the busiest day"].forEach(function (h, i) {
+      var c = el("th", i >= 1 && i <= 7 ? "n" : null, h); hr.appendChild(c);
+    });
+    th.appendChild(hr); t.appendChild(th);
+    var tb = el("tbody");
+    var label = {}; Core.CATEGORIES.forEach(function (c) { label[c.key] = c.label; });
+    rows.forEach(function (r) {
+      var tr = el("tr", r.pct === null || r.pct > 100 ? "over" : "tight");
+      var ct = el("td", "code", r.itemcode); ct.appendChild(el("div", "cat", label[r.cat] || r.cat)); tr.appendChild(ct);
+      tr.appendChild(el("td", "n", fmtInt(r.fleet)));
+      tr.appendChild(el("td", "n", fmtInt(r.peak)));
+      tr.appendChild(el("td", "n pct", r.pct === null ? "none owned" : Math.round(r.pct) + "%"));
+      tr.appendChild(el("td", "n", Core.dayLabel(r.peakDay)));
+      tr.appendChild(el("td", "n", r.daysOver ? String(r.daysOver) : "\u2014"));
+      tr.appendChild(el("td", "n", r.firstOver ? Core.dayLabel(r.firstOver) : "\u2014"));
+      tr.appendChild(el("td", "n" + (r.daysOverConf ? " conf-over" : ""), fmtInt(r.peakConf) + (r.pctConf == null ? "" : " (" + Math.round(r.pctConf) + "%)") +
+        (r.daysOverConf ? ", " + r.daysOverConf + " day" + (r.daysOverConf === 1 ? "" : "s") + " over" : "")));
+      var cc = el("td", "contracts");
+      r.contracts.slice(0, 4).forEach(function (k) {
+        var line = el("div", "k");
+        if (k.no) { var a = el("a", null, k.no); a.href = Core.RA_CONTRACT_URL + encodeURIComponent(k.no); a.target = "_blank"; a.rel = "noopener"; a.title = "Open contract " + k.no + " in Rental Advantage"; line.appendChild(a); }
+        else line.appendChild(document.createTextNode("(no contract #)"));
+        line.appendChild(document.createTextNode(" \u00d7 " + fmtInt(k.qty) + (k.pencil ? " (pencil)" : "") +
+          (k.subNoPo > 0 ? " (incl. " + fmtInt(k.subNoPo) + " sub-rent, no PO)" : "")));
+        cc.appendChild(line);
+      });
+      if (r.contracts.length > 4) cc.appendChild(el("div", "k more", "+" + (r.contracts.length - 4) + " more"));
+      tr.appendChild(cc);
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); box.appendChild(t);
+  }
+
+  // v1.9.0 (H8.2) — confirmed / pencil orders past their ship date with nothing shipped; left out of every figure above.
+  function renderStaleTable(model, site) {
+    var box = $("stale-table"), note = $("stale-note");
+    box.textContent = "";
+    var rows = model.stale || [];
+    var units = rows.reduce(function (s, r) { return s + r.units; }, 0);
+    note.textContent = rows.length
+      ? rows.length + " confirmed or pencil order" + (rows.length === 1 ? "" : "s") + " at " + site + " still holding " + fmtInt(units) + " " + (units === 1 ? "unit" : "units") +
+        " in these categories although the ship date has passed and nothing shipped. They are LEFT OUT of the chart, the tiles and the table above; confirm, re-date or cancel them in Rental Advantage."
+      : "No confirmed or pencil order at " + site + " is past its ship date.";
+    if (!rows.length) return;
+    var t = el("table", "over-tbl"), th = el("thead"), hr = el("tr");
+    ["Contract", "Status", "Ship date", "Through", "Customer", "Units", "Items"].forEach(function (h, i) { hr.appendChild(el("th", i === 5 ? "n" : null, h)); });
+    th.appendChild(hr); t.appendChild(th);
+    var tb = el("tbody");
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      var ct = el("td", "code");
+      if (r.no) { var a = el("a", null, r.no); a.href = Core.RA_CONTRACT_URL + encodeURIComponent(r.no); a.target = "_blank"; a.rel = "noopener"; a.title = "Open contract " + r.no + " in Rental Advantage"; ct.appendChild(a); }
+      else ct.appendChild(document.createTextNode("(no contract #)"));
+      tr.appendChild(ct);
+      tr.appendChild(el("td", null, r.status === 10 ? "Pencil" : "Confirmed"));
+      tr.appendChild(el("td", null, Core.dayLabel(r.ship)));
+      tr.appendChild(el("td", null, Core.dayLabel(r.end)));
+      tr.appendChild(el("td", null, r.customer || "\u2014"));
+      tr.appendChild(el("td", "n", fmtInt(r.units)));
+      var codes = Object.keys(r.items).sort(function (x, y) { return r.items[y] - r.items[x]; });
+      tr.appendChild(el("td", "items", codes.slice(0, 4).map(function (k) { return k + " \u00d7 " + fmtInt(r.items[k]); }).join(", ") + (codes.length > 4 ? ", +" + (codes.length - 4) + " more" : "")));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); box.appendChild(t);
+  }
+
+  // Canvas cannot resolve CSS variables, so the tokens are read once per build from the computed style.
+  function chartTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(name) { return cs.getPropertyValue(name).trim(); }
+    return { text: v("--text"), muted: v("--muted"), grid: v("--border"), axis: v("--border-strong"), surface: v("--surface"),
+      warnFill: v("--warn-fill"), badFill: v("--bad-fill"), bad: v("--bad"), font: cs.fontFamily };
+  }
+
+  // Vertical hairline at the hovered week, drawn UNDER the markers.
+  var crosshair = {
+    id: "mllCrosshair",
+    beforeDatasetsDraw: function (c) {
+      var active = c.tooltip && c.tooltip.getActiveElements ? c.tooltip.getActiveElements() : [];
+      if (!active.length) return;
+      var x = active[0].element.x, area = c.chartArea, g = c.ctx;
+      g.save();
+      g.beginPath(); g.moveTo(x, area.top); g.lineTo(x, area.bottom);
+      g.lineWidth = 1; g.strokeStyle = c.options.plugins.mllCrosshair.color;
+      g.stroke(); g.restore();
+    }
+  };
+
+  // v1.5.0 — shading: amber from AMBER_PCT to 100%, red above 100%, and a dashed line at 100% (fully booked).
+  var bookedBands = {
+    id: "mllBands",
+    beforeDatasetsDraw: function (c) {
+      var o = c.options.plugins.mllBands, y = c.scales.y, a = c.chartArea, g = c.ctx;
+      if (!o || !y) return;
+      var y100 = y.getPixelForValue(100), yA = y.getPixelForValue(Core.AMBER_PCT);
+      g.save();
+      g.fillStyle = o.amber; g.fillRect(a.left, y100, a.right - a.left, yA - y100);
+      if (y100 > a.top) { g.fillStyle = o.red; g.fillRect(a.left, a.top, a.right - a.left, y100 - a.top); }
+      g.setLineDash([6, 4]); g.lineWidth = 1.5; g.strokeStyle = o.line;
+      g.beginPath(); g.moveTo(a.left, y100); g.lineTo(a.right, y100); g.stroke();
+      g.restore();
+    }
+  };
+
+  function destroyChart() { if (chart) { try { chart.destroy(); } catch (e) { /* already gone */ } chart = null; } }
+
+  function buildChart(model) {
+    var th = chartTheme();
+    var rowsAt = function (i) { return Core.tooltipRows(model, i); };
+    chart = new window.Chart($("chart"), {
+      type: "line",
+      plugins: [crosshair, bookedBands],
+      data: {
+        labels: model.weekLabels,
+        datasets: model.series.map(function (s) {
+          return {
+            key: s.key, label: s.label, data: s.data,
+            borderColor: s.color, backgroundColor: s.color, borderWidth: 2, borderDash: s.dash,
+            borderCapStyle: "round", borderJoinStyle: "round", tension: 0, spanGaps: false,
+            // 5px radius + a 2px ring leaves an 8px coloured disc; clip off so a point at 0% or 100% is not halved
+            pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: s.color,
+            pointBorderColor: th.surface, pointBorderWidth: 2, clip: false
+          };
+        })
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        layout: { padding: { top: 8, right: 6 } },
+        scales: {
+          x: {
+            offset: true,
+            grid: { display: false },
+            border: { color: th.axis },
+            ticks: { autoSkip: false, maxRotation: 90, minRotation: 0, color: th.muted, font: { size: 11, family: th.font } }
+          },
+          y: {
+            // v1.5.0 — % booked on the busiest day, uncapped: the axis grows past 100% when anything is overbooked
+            min: 0, max: Math.max(100, Math.ceil((model.maxBooked + 5) / 20) * 20),
+            grid: { color: th.grid },
+            border: { display: false },
+            ticks: { stepSize: 20, color: th.muted, font: { size: 11, family: th.font }, callback: function (v) { return v + "%"; } },
+            title: { display: true, text: "Booked, busiest day of the week", color: th.muted, font: { size: 11, family: th.font } }
+          }
+        },
+        plugins: {
+          legend: { display: false }, // the legend is HTML, outside the plot
+          mllCrosshair: { color: th.axis },
+          mllBands: { amber: th.warnFill, red: th.badFill, line: th.bad },
+          tooltip: {
+            backgroundColor: th.surface, titleColor: th.text, bodyColor: th.text, footerColor: th.muted,
+            borderColor: th.axis, borderWidth: 1, padding: 10, boxPadding: 4,
+            titleFont: { family: th.font, weight: "700" }, bodyFont: { family: th.font }, footerFont: { family: th.font, weight: "400" },
+            callbacks: {
+              title: function (items) { return items.length ? "Week of " + model.weekLabels[items[0].dataIndex] : ""; },
+              label: function (item) {
+                var r = rowsAt(item.dataIndex).filter(function (x) { return x.key === item.dataset.key; })[0];
+                return r ? r.label + ": " + r.text : item.dataset.label;
+              },
+              labelColor: function (item) { return { borderColor: item.dataset.borderColor, backgroundColor: item.dataset.borderColor, borderWidth: 0 }; },
+              // categories with no reading this week (no fleet) get no point, so list them here rather than drop them
+              footer: function (items) {
+                if (!items.length) return "";
+                return rowsAt(items[0].dataIndex).filter(function (x) { return !x.plotted; })
+                  .map(function (x) { return x.label + ": " + x.text; });
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderOutlook() {
+    var box = $("outlook");
+    destroyChart();
+    if (!state.view) { box.hidden = true; return; }
+    var site = Core.SITES[state.aggSiteId];
+    var model = state.view.model;
+    box.hidden = false;
+    $("outlook-title").textContent = "Availability outlook, " + site;
+    $("outlook-sub").textContent = "Share of each category's fleet booked on the busiest day of each week, for the twelve weeks from " +
+      model.weekLabels[0] + ", at " + site + ". Above 100% means more is booked than " + site + " owns; amber from " + Core.AMBER_PCT + "%.";
+    $("basis").textContent = "Basis: " + model.basis.text;
+    var tn = $("trim-note");
+    tn.textContent = model.trimNote;
+    tn.hidden = !model.trimNote;
+    renderLegend(model);
+    renderWeekTiles(model);
+    renderOverTable(model, site);
+    renderStaleTable(model, site);
+
+    var canvas = $("chart");
+    canvas.setAttribute("aria-label", model.ariaLabel);
+    canvas.textContent = model.ariaLabel;
+    var missing = $("chart-missing");
+    var wrap = $("chart-wrap");
+    if (!model.anyPlotted) {
+      wrap.hidden = true; missing.hidden = false;
+      missing.textContent = "Nothing to plot: no category has a fleet at " + site + ". Any committed units are listed with their category below.";
+      return;
+    }
+    if (typeof window.Chart !== "function") {
+      wrap.hidden = true; missing.hidden = false;
+      missing.textContent = "The chart library did not load (cdnjs may be blocked on this network). The legend and the tiles below carry the same figures.";
+      Diag.error("render", "Chart.js is not available");
+      return;
+    }
+    wrap.hidden = false; missing.hidden = true;
+    try { buildChart(model); }
+    catch (e) {
+      destroyChart();
+      wrap.hidden = true; missing.hidden = false;
+      missing.textContent = "The chart could not be drawn. The legend and the tiles below carry the same figures.";
+      Diag.error("render", "chart build failed: " + ((e && e.message) || e));
+    }
+  }
+
+  // ---- controls ----
+  function renderControls() {
+    var seg = $("site-seg");
+    if (!seg.firstChild) {
+      SITE_ORDER.forEach(function (id) {
+        var b = el("button", null, Core.SITES[id]);
+        b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("data-site", String(id));
+        b.setAttribute("title", "Load " + Core.SITES[id]);
+        seg.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(seg.children, function (b) {
+      b.setAttribute("aria-checked", Number(b.getAttribute("data-site")) === state.siteId ? "true" : "false");
+    });
+    $("pencil-chk").checked = state.includePencil;
+    var ps = $("pencil-state");
+    ps.textContent = state.includePencil ? "On: confirmed + penciled" : "Off: confirmed only";
+    ps.className = "state " + (state.includePencil ? "on" : "");
+    $("inbound-chk").checked = state.includeInbound;
+    $("inbound-chk").disabled = state.inboundLoading;
+    var is = $("inbound-state");
+    is.textContent = state.inboundLoading ? "Loading inbound POs..." : state.includeInbound ? "On: shelf + inbound POs" : "Off: shelf only";
+    is.className = "state " + (state.includeInbound && !state.inboundLoading ? "on" : "");
+    var trimmed = state.view ? Object.keys(state.view.categories).filter(function (k) { return state.view.categories[k].trimmed; }).length : 0;
+    $("cfg-btn").textContent = trimmed ? "ItemCodes (" + trimmed + " trimmed)" : "ItemCodes";
+  }
+
+  function onSite(id) {
+    if (id === state.siteId && !state.lastError) return;
+    setNote("");
+    Diag.info("ctl", "site " + Core.SITES[id]);
+    loadSite(id); // the one control that refetches: the fleet and the committed lines are per site
+  }
+  function onPencil(on) {
+    state.includePencil = on;
+    Diag.info("ctl", "pencils " + (on ? "counted" : "excluded") + " (reprocessed in memory, no query)");
+    rerender();
+  }
+  function onInbound(on) {
+    state.includeInbound = on;
+    setNote("");
+    Diag.info("ctl", "inbound fleet " + (on ? "on" : "off"));
+    if (on) ensureInbound();
+    else { state.inboundSeq++; state.inboundLoading = false; rerender(); renderRefreshing(); return; }
+    rerender();
+  }
+
+  // ---- config menu ----
+  var cfgOpen = {};
+  function openCfg() {
+    lastFocus = document.activeElement;
+    var m = $("cfg-modal");
+    m.hidden = false; m.classList.add("open");
+    renderConfig();
+    $("cfg-close").focus();
+  }
+  function closeCfg() {
+    var m = $("cfg-modal");
+    m.classList.remove("open"); m.hidden = true;
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  }
+
+  function onCodeToggle(cat, code, on) {
+    var info = state.view.categories[cat];
+    var all = info.codes.map(function (c) { return c.itemcode; });
+    var selected = info.codes.filter(function (c) { return c.selected && c.itemcode !== code; }).map(function (c) { return c.itemcode; });
+    if (on) selected.push(code);
+    if (!selected.length) {
+      $("cfg-note").textContent = "At least one ItemCode has to stay on in a category. To go back to everything, use Reset.";
+      $("cfg-note").hidden = false;
+      renderConfig(); // put the checkbox back
+      return;
+    }
+    saveConfig(Core.applySelection(state.config, cat, all, selected), cat);
+  }
+  function onReset(cat) {
+    var all = state.view.categories[cat].codes.map(function (c) { return c.itemcode; });
+    saveConfig(Core.applySelection(state.config, cat, all, all), cat);
+  }
+  function saveConfig(next, cat) {
+    state.config = next;
+    var ok = Core.writeConfig(next);
+    var note = $("cfg-note");
+    note.textContent = ok ? "" : "This browser is blocking site storage, so the selection holds until the page is reloaded and then resets to every ItemCode.";
+    note.hidden = ok;
+    Diag.info("ctl", "config " + cat + ": " + (next[cat] ? next[cat].length + " selected" : "full category") + (ok ? ", saved" : ", NOT saved (storage blocked)"));
+    rerender();
+  }
+
+  // A rebuild must not cost the user their place: the lists run to dozens of ItemCodes and a click in the middle
+  // of one rebuilds everything. Remember the dialog's scroll, each list's scroll and the focused control, then
+  // put them back.
+  function configViewState() {
+    var scroller = $("cfg-modal").querySelector(".body");
+    var lists = {};
+    Array.prototype.forEach.call($("cfg-body").querySelectorAll(".cfg-list"), function (l) { lists[l.getAttribute("data-cat")] = l.scrollTop; });
+    var a = document.activeElement;
+    var focus = a && $("cfg-body").contains(a) ? { cat: a.getAttribute("data-cat"), code: a.getAttribute("data-code"), reset: a.hasAttribute("data-reset") } : null;
+    return { top: scroller.scrollTop, lists: lists, focus: focus };
+  }
+  function restoreConfigView(v) {
+    $("cfg-modal").querySelector(".body").scrollTop = v.top;
+    Array.prototype.forEach.call($("cfg-body").querySelectorAll(".cfg-list"), function (l) {
+      var t = v.lists[l.getAttribute("data-cat")];
+      if (t) l.scrollTop = t;
+    });
+    if (!v.focus) return;
+    var els = $("cfg-body").querySelectorAll("[data-cat]");
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      var hit = v.focus.reset ? e.hasAttribute("data-reset") && e.getAttribute("data-cat") === v.focus.cat
+        : e.getAttribute("data-cat") === v.focus.cat && e.getAttribute("data-code") === v.focus.code;
+      if (hit && !e.disabled) { e.focus({ preventScroll: true }); return; }
+    }
+  }
+
+  function renderConfig() {
+    var body = $("cfg-body");
+    if (!$("cfg-modal").classList.contains("open")) return;
+    var keep = configViewState();
+    body.textContent = "";
+    if (!state.view) { body.appendChild(el("p", "note", "Load a site first: the ItemCodes listed are the ones it carries.")); return; }
+    $("cfg-site").textContent = Core.SITES[state.aggSiteId];
+    state.view.model.legend.forEach(function (lg) {
+      var info = state.view.categories[lg.key];
+      var d = el("details", "cfg-cat");
+      d.open = !!cfgOpen[lg.key];
+      d.addEventListener("toggle", function () { cfgOpen[lg.key] = d.open; });
+      var sm = el("summary");
+      sm.appendChild(swatch(lg.color, lg.dash));
+      sm.appendChild(el("span", null, lg.label));
+      sm.appendChild(info.trimmed
+        ? el("span", "badge-trim", "Trimmed: " + info.selected + " of " + info.total)
+        : el("span", "cfg-sub", info.total ? "Default: all " + info.total + (info.total === 1 ? " ItemCode" : " ItemCodes") : "No ItemCodes here"));
+      d.appendChild(sm);
+      var b = el("div", "cfg-body");
+      var reset = el("button", null, "Reset to full category");
+      reset.type = "button"; reset.disabled = !info.trimmed;
+      reset.setAttribute("data-cat", lg.key); reset.setAttribute("data-reset", "1");
+      reset.addEventListener("click", function () { onReset(lg.key); });
+      b.appendChild(reset);
+      var list = el("div", "cfg-list");
+      list.setAttribute("data-cat", lg.key);
+      info.codes.forEach(function (c) {
+        var lab = el("label", c.selected ? "" : "off");
+        var cb = document.createElement("input");
+        cb.type = "checkbox"; cb.checked = c.selected;
+        cb.setAttribute("data-cat", lg.key); cb.setAttribute("data-code", c.itemcode);
+        cb.addEventListener("change", function () { onCodeToggle(lg.key, c.itemcode, cb.checked); });
+        lab.appendChild(cb);
+        lab.appendChild(el("span", null, c.itemcode));
+        lab.appendChild(el("span", "u", fmtInt(c.units) + " " + (c.units === 1 ? "unit" : "units")));
+        list.appendChild(lab);
+      });
+      b.appendChild(list);
+      d.appendChild(b);
+      body.appendChild(d);
+    });
+    restoreConfigView(keep);
+  }
+
+  // ---- Diagnostics ----
+  var checks = {}; // id -> {status: pending|ok|warn|bad, text}
+  var checkSeq = 0;
+  var verdictNode = null;
+  var TILE_ORDER = [["bridge", "Bridge"], ["db", "Connector (database)"], ["inventory", "Connector inventory"], ["load", "Last data load"], ["storage", "Storage"]];
+  var MARK = { ok: "PASS", warn: "WARN", bad: "FAIL", pending: "..." };
+
+  function setCheck(id, status, text) { checks[id] = { status: status, text: text }; renderTiles(); }
+
+  function renderTiles() {
+    // Last load and storage are derived from state, so they are always current.
+    if (state.loading) checks.load = { status: "pending", text: "loading " + Core.SITES[state.siteId] };
+    else if (state.lastError) checks.load = { status: "bad", text: Core.SITES[state.siteId] + ": " + ((state.lastError && state.lastError.message) || state.lastError) };
+    else if (state.lastLoad) checks.load = { status: "ok", text: Core.SITES[state.lastLoad.siteId] + ": " + fmtInt(state.lastLoad.fleetRows) + " fleet rows, " + fmtInt(state.lastLoad.lineRows) + " order lines, " + state.lastLoad.ms + "ms" };
+    else checks.load = { status: "pending", text: "not run" };
+    var box = $("diag-tiles");
+    box.textContent = "";
+    TILE_ORDER.forEach(function (pair) {
+      var c = checks[pair[0]] || { status: "pending", text: "not run" };
+      var d = document.createElement("div");
+      d.className = "tile " + c.status;
+      var k = document.createElement("div"); k.className = "k"; k.textContent = pair[1];
+      var v = document.createElement("div"); v.className = "v";
+      var s = document.createElement("span"); s.className = "s"; s.textContent = MARK[c.status];
+      v.appendChild(s); v.appendChild(document.createTextNode(c.text));
+      d.appendChild(k); d.appendChild(v);
+      box.appendChild(d);
+    });
+    $("diag-log").textContent = Diag.dump();
+  }
+
+  function showVerdict(kind, title, text) {
+    var box = $("diag-verdict");
+    box.textContent = "";
+    if (!kind) return;
+    var d = document.createElement("div");
+    d.className = "verdict " + kind;
+    var b = document.createElement("b"); b.textContent = title;
+    d.appendChild(b); d.appendChild(document.createTextNode(text));
+    box.appendChild(d);
+  }
+
+  async function runChecks() {
+    var seq = ++checkSeq;
+    var live = function () { return seq === checkSeq; };
+    showVerdict(null);
+    setCheck("bridge", "pending", "resolving");
+    setCheck("db", "pending", "waiting");
+    setCheck("inventory", "pending", "waiting");
+    checks.storage = storageWorks() ? { status: "ok", text: "localStorage readable and writable" } : { status: "warn", text: "localStorage blocked: the log and settings will not persist" };
+    var mcp = await getMcp();
+    if (!live()) return;
+    if (mcp) setCheck("bridge", "ok", "claude runtime present, mcp capability ready");
+    else setCheck("bridge", "bad", hasRuntime() ? "claude runtime present but the mcp capability is unavailable on this view" : "no claude runtime: not running inside the artifact viewer");
+
+    var dbFailure = { kind: "other", code: "" }; // no round-trip yet counts as failed, of no known kind
+    if (mcp) {
+      var t0 = Date.now();
+      try {
+        // the comment makes the probe unique; the runner adds its own on a retry
+        await query("SELECT 1 AS ok -- n:" + Date.now(), "probe", function (rows) { return rows.length === 1 && rows[0] != null && "ok" in rows[0]; });
+        dbFailure = null;
+        if (live()) setCheck("db", "ok", "SELECT 1 round-trip " + (Date.now() - t0) + "ms");
+      } catch (e) {
+        dbFailure = Core.classifyError(e);
+        Diag.error("diag", "database round-trip failed: " + ((e && e.message) || e), { code: e && (e.fatalCode || e.code), kind: dbFailure.kind });
+        if (live()) {
+          setCheck("db", "bad", ((e && (e.fatalCode || e.code)) ? (e.fatalCode || e.code) + ": " : "") + ((e && e.message) || e));
+          showVerdict("bad", "The database call failed.", diagnoseLoadError(e));
+        }
+      }
+    } else if (live()) setCheck("db", "bad", "skipped: no connector runtime");
+    if (!live()) return;
+
+    if (!mcp || typeof mcp.listTools !== "function") {
+      setCheck("inventory", "warn", "listTools is not available in this runtime");
+      return;
+    }
+    try {
+      var listing = await query.exclusive(function () { return mcp.listTools(); }, "listTools");
+      if (!live()) return;
+      var v = Core.interpretInventory(listing, dbFailure);
+      setCheck("inventory", v.status, v.status === "ok" ? v.line : (v.kind === "server_side" ? "connected, mysql_query exposed. " + v.line : v.text));
+      Diag.info("diag", "inventory: " + v.line, { kind: v.kind });
+      // The diagnosis that has cost days: inventory healthy, call failing.
+      if (v.kind === "server_side") showVerdict("warn", "Server-side failure, not the artifact.", v.text + " " + v.line);
+      else if (dbFailure && v.status === "bad") showVerdict("bad", "The database call failed, and the inventory says why.", v.text + " " + v.line);
+    } catch (e) {
+      if (live()) setCheck("inventory", "bad", "listTools itself failed: " + ((e && e.code) ? e.code + " " : "") + ((e && e.message) || e));
+    }
+  }
+
+  var lastFocus = null;
+  function openDiag() {
+    lastFocus = document.activeElement;
+    $("diag-ver").textContent = "v" + Core.APP_VERSION + " (" + Core.APP_BUILD + ")";
+    $("diag-note").textContent = "Retries, backoff and the 30s timeout are in the transport. If the database call fails but the inventory shows the connector present with mysql_query, the fault is at the connector's host.";
+    var m = $("diag-modal");
+    m.hidden = false;
+    m.classList.add("open");
+    renderTiles();
+    $("diag-close").focus();
+    runChecks();
+  }
+  function closeDiag() {
+    var m = $("diag-modal");
+    m.classList.remove("open");
+    m.hidden = true;
+    checkSeq++; // stop a running check from painting into a closed dialog
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  }
+
+  async function copyLog() {
+    var text = Diag.dump();
+    try {
+      await navigator.clipboard.writeText(text);
+      $("diag-copy").textContent = "Copied";
+    } catch (e) {
+      // clipboard can be blocked in a sandboxed frame; leave the log selected so Cmd/Ctrl+C works
+      try {
+        var r = document.createRange(); r.selectNodeContents($("diag-log"));
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      } catch (e2) { /* nothing more to try */ }
+      $("diag-copy").textContent = "Select + copy";
+    }
+    setTimeout(function () { $("diag-copy").textContent = "Copy log"; }, 1800);
+  }
+
+  // Saving goes through the runtime's downloads capability (the viewer's sandbox blocks page-initiated
+  // downloads); the anchor path is the fallback for a copy opened outside the viewer. The capability has to
+  // be DECLARED when the artifact is published.
+  async function downloadLog() {
+    var text = Diag.dump();
+    var name = "mll-availability-diagnostics.txt";
+    try {
+      var dl = hasRuntime() ? await window.claude.use("downloads") : null;
+      if (dl) {
+        try { await dl.save({ filename: name, data: text }); Diag.info("diag", "log saved via downloads capability"); return; }
+        catch (e) {
+          if (e && e.code === "declined") return;
+          Diag.warn("diag", "downloads.save failed, trying the direct path", { code: e && e.code, msg: e && e.message });
+        }
+      }
+      var url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      var a = document.createElement("a"); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    } catch (e) { Diag.error("diag", "download failed: " + ((e && e.message) || e)); }
+  }
+
+  function wire() {
+    $("ver-chip").addEventListener("click", openDiag);
+    $("diag-close").addEventListener("click", closeDiag);
+    $("diag-modal").addEventListener("click", function (ev) { if (ev.target === $("diag-modal")) closeDiag(); });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Escape") return;
+      if ($("cfg-modal").classList.contains("open")) closeCfg();
+      else if ($("diag-modal").classList.contains("open")) closeDiag();
+    });
+    $("diag-test").addEventListener("click", runChecks);
+    $("site-seg").addEventListener("click", function (ev) {
+      var b = ev.target.closest ? ev.target.closest("button[data-site]") : null;
+      if (b) onSite(Number(b.getAttribute("data-site")));
+    });
+    $("pencil-chk").addEventListener("change", function (ev) { onPencil(ev.target.checked); });
+    $("inbound-chk").addEventListener("change", function (ev) { onInbound(ev.target.checked); });
+    $("cfg-btn").addEventListener("click", openCfg);
+    $("cfg-close").addEventListener("click", closeCfg);
+    $("cfg-modal").addEventListener("click", function (ev) { if (ev.target === $("cfg-modal")) closeCfg(); });
+    $("diag-rerun").addEventListener("click", function () { loadSite(state.siteId); renderTiles(); });
+    $("diag-copy").addEventListener("click", copyLog);
+    $("diag-download").addEventListener("click", downloadLog);
+    $("diag-clear").addEventListener("click", function () { Diag.clear(); renderTiles(); });
+    $("theme-btn").addEventListener("click", function () {
+      var next = currentTheme() === "dark" ? "light" : "dark";
+      applyTheme(next);
+      lsSet(THEME_KEY, next);
+      rerender(); // the canvas cannot read CSS variables, and the series colours are per theme: rebuild both
+    });
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      var onScheme = function () { if (!document.documentElement.getAttribute("data-theme")) rerender(); };
+      if (mq.addEventListener) mq.addEventListener("change", onScheme);
+    }
+  }
+
+  function boot() {
+    var saved = lsGet(THEME_KEY);
+    if (saved === "dark" || saved === "light") applyTheme(saved);
+    Diag.info("boot", "MLL Availability Outlook v" + Core.APP_VERSION + " starting", { runtime: hasRuntime() ? "claude.use present" : "no claude runtime" });
+    wire();
+    renderControls();
+    loadSite(DEFAULT_SITE);
+    watchStaleness();
+  }
+
+  // A chart does not become wrong when the user touches something; it becomes wrong when the week turns
+  // under an untouched tab. So this is the one thing on a timer. It re-renders the status panel and
+  // NOTHING else -- no refetch, ever: reloading is the user's call, on the button the panel then offers.
+  // It fires only when the verdict CHANGES, so an open tab does not write a diagnostics line a minute.
+  function watchStaleness() {
+    setInterval(function () {
+      if (!state.data || state.loading) return;
+      if (Core.stalenessOf(state.data.today, new Date()).stale !== state.staleShown) renderStatus();
+    }, 60000);
+  }
+
+  boot();
+})();
+</script>
+
+</body></html>
+</body></html>

@@ -1,0 +1,190 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>RA Connector Probe</title>
+<style>
+:root { color-scheme: light;
+  --bg:#F6F5F2; --surface:#FFFFFF; --surface-2:#F0EEE9; --border:#DDD9D0; --border-strong:#BDB8AD;
+  --text:#1B1B1A; --muted:#6B6963; --red:#E30613; --red-dark:#C9050F; --bar:#000; --bar-text:#fff;
+  --ok-fill:#DDF2E0; --ok-text:#1D6B2A; --bad-fill:#F9D9D9; --bad-text:#9A1C1C; --warn-fill:#FBEFC9; --warn-text:#8A5600;
+  --mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark;
+  --bg:#131312; --surface:#1E1E1C; --surface-2:#252523; --border:#363531; --border-strong:#4B4A45;
+  --text:#ECECE6; --muted:#9C9B95; --red:#F04347; --red-dark:#E30613;
+  --ok-fill:#1F3A26; --ok-text:#86D192; --bad-fill:#3F1D1D; --bad-text:#F09A9A; --warn-fill:#3A3010; --warn-text:#E3B74E; } }
+:root[data-theme="dark"] { color-scheme: dark;
+  --bg:#131312; --surface:#1E1E1C; --surface-2:#252523; --border:#363531; --border-strong:#4B4A45;
+  --text:#ECECE6; --muted:#9C9B95; --red:#F04347; --red-dark:#E30613;
+  --ok-fill:#1F3A26; --ok-text:#86D192; --bad-fill:#3F1D1D; --bad-text:#F09A9A; --warn-fill:#3A3010; --warn-text:#E3B74E; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.bar { background:var(--bar); color:var(--bar-text); border-bottom:3px solid #E30613; padding:12px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.bar .brand { font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; }
+.bar .sub { font-size:11px; color:#bbb; text-transform:uppercase; letter-spacing:.12em; }
+.bar .actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+button { font:inherit; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:7px 14px; border-radius:3px; border:1px solid transparent; cursor:pointer; }
+button.primary { background:var(--red); color:#fff; } button.primary:hover { background:var(--red-dark); }
+button.ghost { background:transparent; color:var(--bar-text); border-color:rgba(255,255,255,.3); } button.ghost:hover { border-color:#fff; }
+button:disabled { opacity:.6; cursor:progress; }
+button:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
+main { padding: 18px 20px 40px; max-width: 1200px; margin: 0 auto; }
+.summary { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
+.tile { background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--border-strong); padding:10px 14px; }
+.tile .k { font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+.tile .v { font-size:20px; font-weight:800; margin-top:4px; font-variant-numeric: tabular-nums; }
+.tile.ok { border-left-color:#1D6B2A; } .tile.bad { border-left-color:var(--red); }
+.env { font-size:12px; color:var(--muted); margin: 0 0 14px; overflow-wrap:anywhere; }
+.env code { font-family:var(--mono); font-size:11px; color:var(--text); }
+.wrap { overflow-x:auto; border:1px solid var(--border); background:var(--surface); }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th { text-align:left; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); padding:9px 10px; border-bottom:2px solid var(--text); background:var(--surface-2); white-space:nowrap; }
+td { padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+td.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.chip { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border-radius:9px; white-space:nowrap; }
+.chip.pending { background:var(--surface-2); color:var(--muted); border:1px solid var(--border); }
+.chip.ok { background:var(--ok-fill); color:var(--ok-text); } .chip.bad { background:var(--bad-fill); color:var(--bad-text); } .chip.warn { background:var(--warn-fill); color:var(--warn-text); }
+.tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.tag { font-size:10px; padding:1px 6px; border:1px solid var(--border-strong); border-radius:3px; color:var(--muted); }
+.id { font-family:var(--mono); font-size:12px; font-weight:700; }
+details { margin-top:4px; } summary { cursor:pointer; font-size:11px; color:var(--muted); }
+pre { margin:6px 0 0; font-family:var(--mono); font-size:11px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--surface-2); padding:8px; border:1px solid var(--border); max-height:220px; overflow:auto; }
+.err { font-family:var(--mono); font-size:11px; color:var(--bad-text); overflow-wrap:anywhere; }
+.okmsg { font-family:var(--mono); font-size:11px; color:var(--ok-text); }
+.note { font-size:12px; color:var(--muted); margin-top:14px; line-height:1.55; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+
+<div class="bar">
+  <span class="brand">Main Light</span><span class="sub">RA Connector Probe</span>
+  <div class="actions">
+    <button class="ghost" id="btn-inv">Inventory</button>
+    <button class="ghost" id="btn-copy">Copy report</button>
+    <button class="primary" id="btn-run">Run all probes</button>
+  </div>
+</div>
+<main>
+  <p class="env" id="env">Runs each query below once through the artifact runtime's <code>mcp</code> capability against <code>Rental Advantage DB :: mysql_query</code>, with <code>{cache:false}</code>, no timeout signal, no retries — one clean round trip per row. Green = rows came back; red = the call rejected (code + message shown). Row 0 is a <b>control</b>: a different connector (Microsoft 365, read-only profile lookup) through the same artifact broker — green there with red below means the broker is fine and the refusal is specific to Main Light's server. The RA rows are ordered simple → complex.</p>
+  <div class="summary">
+    <div class="tile" id="t-run"><div class="k">Probes</div><div class="v" id="v-run">—</div></div>
+    <div class="tile ok" id="t-ok"><div class="k">Passed</div><div class="v" id="v-ok">—</div></div>
+    <div class="tile bad" id="t-bad"><div class="k">Failed</div><div class="v" id="v-bad">—</div></div>
+    <div class="tile" id="t-inv"><div class="k">Connector inventory</div><div class="v" id="v-inv" style="font-size:13px;font-weight:600">not checked</div></div>
+  </div>
+  <div class="wrap"><table>
+    <thead><tr><th>#</th><th>Status</th><th>Probe</th><th>Exercises</th><th class="n">Len</th><th class="n">ms</th><th>Result</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <p class="note" id="note">Query text is the exact SQL each dashboard sends: <b>capex-Q_YTD</b> and <b>capex-Q_OPEN</b> are the CapEx Report's two queries verbatim; <b>overdue-Q</b> is the Overdue Sales Orders query verbatim. Nothing here writes to the database.</p>
+</main>
+
+<script>
+(function(){
+"use strict";
+const PROBES = [{"id": "select-1", "sql": "SELECT 1 AS ok", "tags": ["no table"]}, {"id": "now", "sql": "SELECT NOW() AS now", "tags": ["no table", "function"]}, {"id": "count-sites", "sql": "SELECT COUNT(*) AS n FROM mli_sites", "tags": ["mli_ table"]}, {"id": "in-list", "sql": "SELECT id, title FROM mli_sites WHERE id IN (1,3,5)", "tags": ["IN"]}, {"id": "curdate", "sql": "SELECT CURDATE() AS d FROM mli_sites LIMIT 1", "tags": ["CURDATE"]}, {"id": "concat-year", "sql": "SELECT CONCAT(YEAR(CURDATE()), '-01-01') AS y FROM mli_sites LIMIT 1", "tags": ["CONCAT", "YEAR", "CURDATE", "quoted literal"]}, {"id": "not-in", "sql": "SELECT COUNT(*) AS n FROM mli_sites WHERE title NOT IN ('FL','TN')", "tags": ["NOT IN", "quoted literals"]}, {"id": "left-join", "sql": "SELECT COUNT(*) AS n FROM mli_sites s LEFT JOIN mli_users u ON u.id = 0", "tags": ["LEFT JOIN"]}, {"id": "subquery", "sql": "SELECT COUNT(*) AS n FROM mli_sites WHERE id = (SELECT MIN(id) FROM mli_sites)", "tags": ["subquery"]}, {"id": "sum", "sql": "SELECT SUM(purchase_cost) AS s FROM mli_items WHERE id < 100", "tags": ["SUM"]}, {"id": "dash-comment", "sql": "SELECT 1 AS ok -- probe", "tags": ["-- comment"]}, {"id": "retry-nonce", "sql": "SELECT 1 AS ok\n-- retry:1234567890", "tags": ["-- comment", "newline"]}, {"id": "multiline-ws", "sql": "\n    SELECT\n      COUNT(*) AS n\n    FROM mli_sites\n    WHERE id > 0\n  ", "tags": ["leading/trailing whitespace", "newlines"]}, {"id": "padded-6k", "sql": "SELECT 1 AS ok                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ", "tags": ["6 KB of spaces"]}, {"id": "capex-Q_YTD", "sql": "\n    SELECT SUM(i.purchase_cost) AS ytd_received\n    FROM mli_barcodes b\n    JOIN mli_items i ON i.id = b.item_id\n    LEFT JOIN mli_item_categories ic ON ic.id = i.item_category_id\n    WHERE b.created >= CONCAT(YEAR(CURDATE()), '-01-01')\n      AND ic.title NOT IN ('ACCESSORIES','CABLEACCESSORIES','CASE','HARDWARE','SKIDS')", "tags": ["CapEx query #1 (fails in the artifact)"]}, {"id": "capex-Q_OPEN", "sql": "\n    SELECT\n      po.id AS po_id,\n      po.number AS po_number,\n      DATE_FORMAT(po.date, '%Y-%m-%d') AS po_date,\n      COALESCE(c.company, TRIM(CONCAT(COALESCE(c.first_name,''),' ',COALESCE(c.last_name,''))), CONCAT('[Vendor #',v.id,']')) AS vendor,\n      s.title AS header_status,\n      po.status_id AS status_id,\n      LEFT(COALESCE(po.description,''), 300) AS po_description,\n      pt.title AS payment_terms,\n      COALESCE(pt.deposit_percent, 0) AS deposit_pct,\n      COALESCE(pt.term_days, 0) AS term_days,\n      pol.id AS line_id,\n      pol.sort_order,\n      LEFT(COALESCE(pol.description,''), 200) AS line_description,\n      pol.quantity,\n      pol.quantity_received,\n      (pol.quantity - pol.quantity_received) AS qty_open,\n      pol.amount AS unit_amount,\n      ((pol.quantity - pol.quantity_received) * pol.amount) AS open_amount,\n      DATE_FORMAT(pol.date_delivery_expected, '%Y-%m-%d') AS est_delivery,\n      pol.site_id AS line_site_id,\n      po.site_id  AS po_site_id,\n      -- Receiving site: the line item's site wins; fall back to the PO header site.\n      COALESCE(site_line.title, site_po.title) AS recv_site,\n      CASE WHEN pol.site_id IS NOT NULL THEN 1 ELSE 0 END AS recv_site_from_line\n    FROM mli_purchase_orders po\n    JOIN mli_purchase_order_items pol ON pol.purchase_order_id = po.id AND pol.is_active = 1\n    LEFT JOIN mli_vendors v ON v.id = po.vendor_id\n    LEFT JOIN mli_contacts c ON c.id = v.contact_id\n    LEFT JOIN mli_statuses s ON s.id = po.status_id\n    LEFT JOIN mli_sites site_line ON site_line.id = pol.site_id\n    LEFT JOIN mli_sites site_po   ON site_po.id   = po.site_id\n    LEFT JOIN mli_payment_terms pt ON pt.id = COALESCE(po.payment_term_id, v.payment_term_id)\n    WHERE po.purchase_order_type_id = (SELECT id FROM mli_purchase_order_types WHERE title='XASSET' LIMIT 1)\n      AND po.status_id IN (1,3,6,10,11)\n      AND po.is_active = 1\n      AND pol.amount > 0.01\n      AND (pol.quantity - pol.quantity_received) > 0\n    ORDER BY vendor, po.number, pol.sort_order", "tags": ["CapEx query #2 (never reached)"]}, {"id": "overdue-Q", "sql": "\n    SELECT\n      o.sale_invoice_number, o.name AS order_name,\n      ot.title AS order_type, os2.title AS order_status,\n      s.title AS site, u.full_name AS salesperson,\n      c.company AS customer_company,\n      o.date_sales_ship, o.date_sales_required, o.date_confirmed,\n      o.is_invoiced, o.created AS order_created, o.modified AS order_modified,\n      po.number AS po_number,\n      CASE pos.id\n        WHEN 1 THEN 'DRAFT'        WHEN 2 THEN 'UNAPPROVED'\n        WHEN 3 THEN 'APPROVED'     WHEN 4 THEN 'SENT'\n        WHEN 5 THEN 'CANCELED'     WHEN 6 THEN 'CONFIRMED'\n        WHEN 7 THEN 'PART-SHIPPED' WHEN 8 THEN 'SHIPPED'\n        WHEN 9 THEN 'PART-RECEIVED' WHEN 10 THEN 'RECEIVED'\n        WHEN 11 THEN 'PART-RECEIVED' WHEN 12 THEN 'RECEIVED'\n        WHEN 13 THEN 'RETURNED'    ELSE st.title\n      END AS po_status,\n      po.modified AS po_last_modified,\n      po.date AS po_deliver_by\n    FROM mli_orders o\n    JOIN mli_order_types ot     ON o.order_type_id = ot.id\n    JOIN mli_order_statuses os2 ON o.order_status_id = os2.id\n    JOIN mli_sites s             ON o.site_id = s.id\n    LEFT JOIN mli_users u        ON o.salesperson_user_id = u.id\n    LEFT JOIN mli_customers cust ON o.customer_id = cust.id\n    LEFT JOIN mli_contacts c     ON cust.contact_id = c.id\n    LEFT JOIN mli_purchase_orders po ON po.order_id = o.id AND po.is_active = 1\n    LEFT JOIN mli_purchase_order_statuses pos ON po.status_id = pos.id\n    LEFT JOIN mli_statuses st    ON pos.status_id = st.id\n    WHERE (ot.is_sale = 1 OR ot.title = 'USED')\n      AND o.is_active = 1\n      AND o.order_status_id IN (3, 6)\n      AND (\n        (o.date_sales_ship IS NOT NULL AND DATE(o.date_sales_ship) <= CURDATE())\n        OR (o.date_sales_required IS NOT NULL AND DATE(o.date_sales_required) <= CURDATE())\n      )\n    ORDER BY o.date_sales_ship ASC, o.id ASC, po.number ASC", "tags": ["Overdue Sales query (works in its artifact)"]}];
+const SERVER = "Rental Advantage DB", TOOL = "mysql_query";
+/* Control: a different connector through the same artifact broker. If this passes while every RA
+   row fails, the broker is healthy and the refusal is specific to beta.mainlight.com. */
+const CONTROL = { id: "control: Microsoft 365 :: get_me", server: "Microsoft 365", tool: "get_me", input: {}, tags: ["different connector, same broker"] };
+const $ = s => document.querySelector(s);
+const state = { results: {}, inventory: null, control: null };
+let mcpNs;
+async function getMcp(){ if (mcpNs !== undefined) return mcpNs; try { mcpNs = (window.claude && typeof window.claude.use === "function") ? await window.claude.use("mcp") : null; } catch(e){ mcpNs = null; } return mcpNs; }
+function payloadRows(res){ let p = res && res.payload !== undefined ? res.payload : (res && res.structuredContent); if (p == null){ const t = res && res.content && res.content[0] && res.content[0].text; if (t){ try { p = JSON.parse(t); } catch(e){ p = null; } } } if (typeof p === "string"){ try { p = JSON.parse(p); } catch(e){} } if (Array.isArray(p)) return p; if (p && Array.isArray(p.rows)) return p.rows; return p == null ? null : [p]; }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function errInfo(e){ return { code: e && e.code ? String(e.code) : "(no code)", message: e && e.message ? String(e.message) : String(e), retryable: !!(e && e.retryable), retryAfterMs: e && e.retryAfterMs, result: e && e.result ? e.result : null }; }
+
+function render(){
+  const tb = $("#rows"); tb.innerHTML = "";
+  let ok = 0, bad = 0, run = 0;
+  { const r = state.control;
+    const chip = !r ? '<span class="chip pending">…</span>' : r.ok ? '<span class="chip ok">PASS</span>' : '<span class="chip bad">FAIL</span>';
+    const result = !r ? "" : r.ok ? `<span class="okmsg">${esc(r.summary)}</span>` : `<span class="err">${esc(r.err.code)}: ${esc(r.err.message)}</span>`;
+    tb.insertAdjacentHTML("beforeend", `<tr style="background:var(--surface-2)"><td class="n">0</td><td>${chip}</td><td><div class="id">${esc(CONTROL.id)}</div></td><td><div class="tags">${CONTROL.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div></td><td class="n">—</td><td class="n">${r ? r.ms : ""}</td><td>${result}</td></tr>`); }
+  PROBES.forEach((p, i) => {
+    const r = state.results[p.id];
+    if (r){ run++; if (r.ok) ok++; else bad++; }
+    const chip = !r ? '<span class="chip pending">…</span>' : r.ok ? '<span class="chip ok">PASS</span>' : '<span class="chip bad">FAIL</span>';
+    const result = !r ? "" : r.ok
+      ? `<span class="okmsg">${r.rows} row${r.rows === 1 ? "" : "s"}${r.first ? " · " + esc(r.first) : ""}</span>`
+      : `<span class="err">${esc(r.err.code)}: ${esc(r.err.message)}${r.err.retryable ? " · retryable" : ""}</span>${r.err.result ? `<details><summary>tool result envelope</summary><pre>${esc(JSON.stringify(r.err.result, null, 1)).slice(0, 4000)}</pre></details>` : ""}`;
+    tb.insertAdjacentHTML("beforeend", `<tr>
+      <td class="n">${i + 1}</td><td>${chip}</td>
+      <td><div class="id">${esc(p.id)}</div><details><summary>SQL</summary><pre>${esc(p.sql.length > 3000 ? p.sql.slice(0, 3000) + "\n…" : p.sql)}</pre></details></td>
+      <td><div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div></td>
+      <td class="n">${p.sql.length.toLocaleString()}</td>
+      <td class="n">${r ? r.ms : ""}</td>
+      <td>${result}</td></tr>`);
+  });
+  $("#v-run").textContent = `${run} / ${PROBES.length}`; $("#v-ok").textContent = String(ok); $("#v-bad").textContent = String(bad);
+  $("#v-inv").textContent = state.inventory || "not checked";
+}
+
+async function runProbe(p){
+  const mcp = await getMcp();
+  const t0 = Date.now();
+  if (!mcp) return { ok: false, ms: 0, err: { code: "no-mcp", message: "window.claude.use('mcp') resolved null — not inside the claude.ai viewer or capability not granted" } };
+  try {
+    const res = await mcp.callTool(SERVER, TOOL, { query: p.sql }, { cache: false });
+    const rows = payloadRows(res);
+    const first = rows && rows[0] ? JSON.stringify(rows[0]).slice(0, 80) : "";
+    return { ok: true, ms: Date.now() - t0, rows: rows ? rows.length : 0, first };
+  } catch(e){ return { ok: false, ms: Date.now() - t0, err: errInfo(e) }; }
+}
+
+async function runControl(){
+  const mcp = await getMcp(); const t0 = Date.now();
+  if (!mcp){ state.control = { ok: false, ms: 0, err: { code: "no-mcp", message: "mcp capability unavailable" } }; return; }
+  try {
+    const res = await mcp.callTool(CONTROL.server, CONTROL.tool, CONTROL.input, { cache: false });
+    const p = res && res.payload !== undefined ? res.payload : (res && res.content && res.content[0] && res.content[0].text);
+    const who = p && typeof p === "object" ? (p.displayName || p.userPrincipalName || "profile returned") : (typeof p === "string" ? p.slice(0, 60) : "answered");
+    state.control = { ok: true, ms: Date.now() - t0, summary: "answered — " + who };
+  } catch(e){ state.control = { ok: false, ms: Date.now() - t0, err: errInfo(e) }; }
+}
+async function runAll(){
+  const btn = $("#btn-run"); btn.disabled = true; btn.textContent = "Running…";
+  state.results = {}; state.control = null; render();
+  await runControl(); render();
+  for (const p of PROBES){ state.results[p.id] = await runProbe(p); render(); }
+  btn.disabled = false; btn.textContent = "Run all probes";
+}
+
+async function inventory(){
+  const mcp = await getMcp();
+  if (!mcp){ state.inventory = "mcp unavailable"; render(); return; }
+  try {
+    const r = await mcp.listTools();
+    const s = (r && r.servers || []).map(x => `${x.server} [${x.authStatus}] ${(x.tools || []).map(t => t.name).join(",") || "(no tools)"}`).join(" · ");
+    state.inventory = s || "no connectors callable from this frame";
+  } catch(e){ const i = errInfo(e); state.inventory = `listTools rejected: ${i.code} ${i.message}`; }
+  render();
+}
+
+function report(){
+  const L = [];
+  L.push("RA Connector Probe — " + new Date().toISOString());
+  L.push("URL: " + location.href);
+  L.push("UA: " + navigator.userAgent);
+  L.push("Inventory: " + (state.inventory || "not checked"));
+  { const r = state.control; L.push("0. " + CONTROL.id + "  " + (!r ? "not run" : r.ok ? `PASS  ${r.ms}ms  ${r.summary}` : `FAIL  ${r.ms}ms  ${r.err.code}: ${r.err.message}`)); }
+  L.push("");
+  PROBES.forEach((p, i) => {
+    const r = state.results[p.id];
+    if (!r){ L.push(`${i + 1}. ${p.id}  —  not run`); return; }
+    L.push(`${i + 1}. ${p.id}  ${r.ok ? "PASS" : "FAIL"}  ${r.ms}ms  len=${p.sql.length}  [${p.tags.join("; ")}]` + (r.ok ? `  rows=${r.rows}` : `  ${r.err.code}: ${r.err.message}${r.err.retryable ? " (retryable)" : ""}`));
+  });
+  return L.join("\n");
+}
+async function copyReport(){
+  const txt = report();
+  try { await navigator.clipboard.writeText(txt); $("#btn-copy").textContent = "Copied"; setTimeout(() => $("#btn-copy").textContent = "Copy report", 1500); }
+  catch(e){ window.prompt("Copy the report:", txt); }
+}
+
+$("#btn-run").addEventListener("click", runAll);
+$("#btn-inv").addEventListener("click", inventory);
+$("#btn-copy").addEventListener("click", copyReport);
+render();
+(async () => { await inventory(); await runAll(); })();
+})();
+</script>
+
+</body></html>
