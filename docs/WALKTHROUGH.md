@@ -74,6 +74,27 @@ brew --version
 ```
 prints `Homebrew 4.x` (or newer).
 
+> **If the install fails with `RPC failed; curl 18 Transferred a partial file`, `early EOF` or
+> `Connection reset by peer`:** the network is cutting off the big download (common on office
+> Wi-Fi or a VPN). Press **Control-C** to stop it, then try these in order:
+> 1. Run `git config --global http.version HTTP/1.1`, turn off the VPN or switch to home Wi-Fi or
+>    your phone's hotspot, and run the installer command again.
+> 2. Or skip the big download: in Safari go to **github.com/Homebrew/brew/releases/latest**,
+>    download **Homebrew-x.y.z.pkg** under *Assets*, and double-click it to install like any Mac app.
+>    It's fine if the failed attempt already created `/opt/homebrew`.
+>
+> Either way, then run these three lines one at a time so Terminal can find `brew`:
+> ```bash
+> echo >> ~/.zprofile
+> ```
+> ```bash
+> echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
+> ```
+> ```bash
+> eval "$(/opt/homebrew/bin/brew shellenv)"
+> ```
+> Then do the ✅ check above.
+
 ### Step 2.3 — GitHub command-line tool, and download this project
 The project lives in your private GitHub repo **dpretz-mainlight/personal**.
 ```bash
