@@ -162,6 +162,13 @@ def _connect():
             "RA database user is not configured. Put RA_DB_HOST, RA_DB_USER etc. in "
             f"{CONFIG_FILE} (see docs/WALKTHROUGH.md, Part 5)."
         )
+    if "://" in DB_HOST or "/" in DB_HOST or "\\" in DB_HOST:
+        raise RuntimeError(
+            f"RA_DB_HOST in {CONFIG_FILE} is '{DB_HOST}', which looks like a web address. "
+            "It must be the MySQL database server's bare host name or IP address from IT "
+            "(for example db.example.com or 10.0.0.5): no https://, no slashes, no path. "
+            "The RA website address is not the database server."
+        )
     kwargs = dict(
         host=DB_HOST, port=DB_PORT, user=DB_USER, password=_password(), database=DB_NAME,
         charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor,
