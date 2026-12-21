@@ -57,6 +57,16 @@
         "url": "https://beta.mainlight.com/mcp/mysql",
         "codemode": false,
         "disabled": true
+      },
+      // Email (READ + DRAFT only) and approval spreadsheets: mail-mcp/. Uses the Mac Mail app.
+      // Settings: ~/.config/mail-mcp/mail.env. Tools: mail_list_messages, mail_read_message,
+      // mail_create_draft, mail_notify_review, mail_list_spreadsheets, mail_read_spreadsheet.
+      // There is no send / delete / move tool. See docs/WALKTHROUGH.md, Part 11.
+      "mail": {
+        "type": "local",
+        "command": ["uv", "run", "--quiet", "mail-mcp/mail_mcp.py"],
+        "cwd": ".",
+        "codemode": false
       }
     }
   },
@@ -86,14 +96,31 @@
     { "action": "ra_describe_table", "resource": "*", "effect": "allow" },
     { "action": "ra_remote_mysql_query", "resource": "*", "effect": "allow" },
 
+    // Email: reading is allowed; every draft and every review notice asks you first
+    { "action": "mail_list_messages", "resource": "*", "effect": "allow" },
+    { "action": "mail_read_message", "resource": "*", "effect": "allow" },
+    { "action": "mail_list_spreadsheets", "resource": "*", "effect": "allow" },
+    { "action": "mail_read_spreadsheet", "resource": "*", "effect": "allow" },
+    { "action": "mail_create_draft", "resource": "*", "effect": "ask" },
+    { "action": "mail_notify_review", "resource": "*", "effect": "ask" },
+
     // Privacy: no web search (queries could carry company data); ask before fetching a URL
     { "action": "websearch", "resource": "*", "effect": "deny" },
     { "action": "webfetch", "resource": "*", "effect": "ask" },
 
     // Never publish code or secrets from here
     { "action": "shell", "resource": "git push *", "effect": "deny" },
+    // No way around the mail connector's limits: block Mac automation and mail commands
+    { "action": "shell", "resource": "*osascript*", "effect": "deny" },
+    { "action": "shell", "resource": "*shortcuts *", "effect": "deny" },
+    { "action": "shell", "resource": "*sendmail*", "effect": "deny" },
+    { "action": "shell", "resource": "*mail -s*", "effect": "deny" },
+    { "action": "shell", "resource": "*mailto:*", "effect": "deny" },
     { "action": "read", "resource": "*.env", "effect": "deny" },
-    { "action": "read", "resource": "*ra.env", "effect": "deny" }
+    { "action": "read", "resource": "*ra.env", "effect": "deny" },
+    { "action": "edit", "resource": "*mail.env", "effect": "deny" },
+    { "action": "edit", "resource": "*mail_mcp.py", "effect": "deny" },
+    { "action": "edit", "resource": "*opencode.jsonc", "effect": "deny" }
   ],
 
   // Don't create public share links for chats

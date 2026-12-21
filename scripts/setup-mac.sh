@@ -32,6 +32,7 @@ ok ".venv ready (openpyxl, pytz)"
 
 say "4/7  Preparing the Rental Advantage connector"
 uv run --quiet ra-mcp/ra_mcp.py --selftest
+uv run --quiet mail-mcp/mail_mcp.py --selftest
 mkdir -p "$HOME/.config/ra-mcp"
 if [ ! -f "$HOME/.config/ra-mcp/ra.env" ]; then
   cp ra-mcp/ra.env.example "$HOME/.config/ra-mcp/ra.env"
@@ -41,10 +42,20 @@ else
 fi
 chmod 600 "$HOME/.config/ra-mcp/ra.env"
 
+mkdir -p "$HOME/.config/mail-mcp"
+if [ ! -f "$HOME/.config/mail-mcp/mail.env" ]; then
+  cp mail-mcp/mail.env.example "$HOME/.config/mail-mcp/mail.env"
+  ok "Created ~/.config/mail-mcp/mail.env (walkthrough Part 11)"
+else
+  ok "~/.config/mail-mcp/mail.env already exists (left unchanged)"
+fi
+chmod 600 "$HOME/.config/mail-mcp/mail.env"
+
 say "5/7  Creating report folders on the Desktop"
 mkdir -p "$HOME/Desktop/Claude/Current Reports" "$HOME/Desktop/Claude/Archive" \
-         "$HOME/Desktop/Claude/Aging Reports" "$HOME/Desktop/Claude/data" "$HOME/Desktop/Claude/uploads"
-ok "~/Desktop/Claude/{Current Reports, Archive, Aging Reports, data, uploads}"
+         "$HOME/Desktop/Claude/Aging Reports" "$HOME/Desktop/Claude/data" "$HOME/Desktop/Claude/uploads" \
+         "$HOME/Desktop/Claude/Mail Review"
+ok "~/Desktop/Claude/{Current Reports, Archive, Aging Reports, data, uploads, Mail Review}"
 
 say "6/7  Pi / Oh-My-Pi config (optional — only used if you try Pi)"
 mkdir -p "$HOME/.pi/agent"

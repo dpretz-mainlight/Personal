@@ -1,6 +1,7 @@
 # Secrets & local settings — never commit
 *.env
 !ra-mcp/ra.env.example
+!mail-mcp/mail.env.example
 .env*
 *.key
 *.pem

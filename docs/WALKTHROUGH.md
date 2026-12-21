@@ -392,10 +392,79 @@ SKILL.md into `.opencode/skills/<name>/` and keep the "Running locally" note at 
 | `/mcps` shows **ra failed** | Run `cd ~/local-ai && uv run ra-mcp/ra_mcp.py --selftest --db` and read the error: wrong host/user → fix `~/.config/ra-mcp/ra.env`; "Access denied" → re-save the Keychain password (Part 5 step 3, use `-U` to update); timeout → connect the VPN. |
 | Changed `ra.env` or the password but OpenCode still uses the old one | OpenCode keeps a background service running. Restart it: `opencode service restart` |
 | Report: "No module named openpyxl" | The model used the wrong Python. Tell it: "use .venv/bin/python". Or re-run `./scripts/setup-mac.sh`. |
+| Mail tools say **macOS blocked access to Mail** | System Settings → Privacy & Security → Automation → turn on Mail for Terminal / opencode, then `opencode service restart` |
+| Mail tools say **Mail isn't running** or time out | Open Mail and let it finish syncing |
 | Report recalc step says **skipped** | LibreOffice isn't installed — fine, Excel calculates on open. Optional: `brew install --cask libreoffice` |
 | The model picks the wrong report or invents a table name | Name the skill explicitly ("use the outstanding-po-report skill"), and start a `/new` session for each report. |
 | Mac gets hot / slow | Normal during long answers. Close other big apps; unload when done: `lms unload --all` |
 | Artifact viewer page says "RA database user is not configured" | Plan B isn't set up yet (Part 5). |
+
+---
+
+## Part 11 — Email connector (read + draft only) (20 min)
+
+The `mail` connector lets the model **read** your email in the Mac's **Mail** app, save reply
+**drafts** for you to send yourself, put emails on a **"needs review" list** with a Mac
+notification, and **read** approval spreadsheets in one OneDrive folder. It cannot send, delete,
+move, forward or mark email as read: those tools don't exist, and OpenCode blocks the
+workarounds. First use: barcode (BC) approval request emails.
+
+**Safeguards built in**
+
+| Risk | What stops it |
+|---|---|
+| Model sends or deletes mail | No send/delete/move/forward tool; the Mail scripts contain no such command (tested) |
+| A tricky email tells the model what to do | Email text is labelled untrusted; AGENTS.md says only you give instructions |
+| Draft to an outsider | Drafts only to `mainlight.com` addresses, max 10 recipients, no attachments |
+| Runaway drafting | Every draft and review notice asks you first; max 20 drafts a session |
+| Model scripts Mail directly | `osascript`, Shortcuts and mail commands are blocked in OpenCode |
+| Reads the wrong mail or files | Only the accounts, mailboxes and spreadsheet folders you list |
+| No record of what it did | Every action is logged in `~/Library/Logs/local-ai/mail-mcp.log` (no email text) |
+
+### Step 11.1 — Add your work email to Mail
+1. Open **Mail** (Applications). If your Main Light account isn't there: **Mail → Add Account →
+   Microsoft Exchange**, sign in with your work email. If sign-in is blocked, ask Ben: company
+   policy may need to allow it.
+2. Wait until the Inbox has finished downloading.
+3. Note the account's name exactly as it appears in **Mail → Settings → Accounts** (for example
+   `Exchange` or `Main Light`).
+
+### Step 11.2 — Get the update and fill in the settings
+```bash
+cd ~/local-ai && git pull && ./scripts/setup-mac.sh
+```
+```bash
+open -e ~/.config/mail-mcp/mail.env
+```
+- `MAIL_ACCOUNTS=` the account name from 11.1.
+- `MAIL_MAILBOXES=Inbox` (leave as is).
+- `SPREADSHEET_DIRS=` the OneDrive folder with the BC approval sheet. In Finder, right-click
+  the folder, hold **Option**, choose **Copy "…" as Pathname**, paste it here. Leave blank until
+  you know it.
+- Save with **⌘S**.
+
+### Step 11.3 — Allow Terminal and OpenCode to use Mail
+```bash
+cd ~/local-ai && uv run mail-mcp/mail_mcp.py --selftest --mail
+```
+macOS asks **"Terminal wants to control Mail"** → click **Allow**. You should see
+`mail connector self-test: PASSED` and `Mail connection: OK` with your newest subjects.
+If you clicked Don't Allow: **System Settings → Privacy & Security → Automation → Terminal →
+turn on Mail**. Then restart OpenCode's background service:
+```bash
+opencode service restart
+```
+
+### Step 11.4 — Try it
+Start `opencode` in `~/local-ai`, type `/mcps` (you should see **mail — connected**), then:
+- `List BC approval emails from the last 3 days.`
+- `Read the newest one and check its barcodes against the approval sheet.`
+- `Draft a reply saying they're approved.` → OpenCode asks first → the draft appears in
+  Mail's **Drafts**. Read it there and send it yourself.
+- `Put the ones that aren't on the sheet on my review list.` → a Mac notification, and
+  `~/Desktop/Claude/Mail Review/needs-review.md` lists them.
+
+If macOS asks **"opencode wants to control Mail"** the first time, click **Allow**.
 
 ---
 
@@ -435,6 +504,7 @@ Ben's team standardizes on it.
 | `context/mainlight/` | Main Light shared context (company overview, glossary, workflows) |
 | `.opencode/skills/` | Your 18 report skills + ml-radb / ml-help, ported (`.agents/skills` points here for Pi) |
 | `ra-mcp/ra_mcp.py` | The read-only Rental Advantage connector (Plan B) |
+| `mail-mcp/` | Email connector: read + draft only, approval spreadsheets (Part 11) |
 | `tools/recalc.py` | Excel formula check (LibreOffice, optional) |
 | `tools/artifact_viewer.py` + `artifact_shim.js` | Runs your saved artifacts locally |
 | `artifacts/` | Backups of all 35 artifacts + `INVENTORY.md` |

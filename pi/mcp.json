@@ -4,6 +4,11 @@
       "command": "uv",
       "args": ["run", "--quiet", "__REPO__/ra-mcp/ra_mcp.py"],
       "exposure": "direct"
+    },
+    "mail": {
+      "command": "uv",
+      "args": ["run", "--quiet", "__REPO__/mail-mcp/mail_mcp.py"],
+      "exposure": "direct"
     }
   }
 }
